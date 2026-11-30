@@ -406,11 +406,22 @@
   .time-with-brt input{width:auto; flex:none;}
   .time-with-brt span{font-size:12.5px; white-space:nowrap;}
   .form-field.span2{grid-column:span 2;}
-  .cc-set-hl-sum{cursor:pointer; font-size:12.5px; font-weight:500; color:var(--ink); text-transform:none; letter-spacing:0;}
-  .cc-set-hl-list{display:flex; flex-direction:column; gap:8px; margin-top:10px;}
-  .cc-set-hl{display:flex; align-items:center; gap:10px; text-transform:none; letter-spacing:0; font-size:12.5px; color:var(--muted);}
-  .cc-set-hl span{flex:none; width:86px; font-weight:500; color:var(--ink);}
-  .cc-set-hl input{flex:1; min-width:0;}
+  .cc-hl-top{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; min-height:30px;}
+  .cc-seg{display:inline-flex; padding:3px; gap:2px; background:var(--neutral-bg); border-radius:999px;}
+  .cc-seg[hidden], .cc-hl-foot[hidden], .cc-set-hl-list[hidden], #ccHeadline[hidden]{display:none;}
+  .cc-seg button{border:none; background:none; color:var(--muted); font:inherit; font-size:12.5px; font-weight:500; padding:6px 13px; border-radius:999px; cursor:pointer; text-transform:none; letter-spacing:0;}
+  .cc-seg button.on{background:var(--surface-raised); color:var(--ink); box-shadow:var(--shadow);}
+  .cc-set-hl-list{display:flex; flex-direction:column; border:1px solid var(--line); border-radius:var(--radius-md); overflow:hidden;}
+  .cc-set-hl{display:grid; grid-template-columns:26px minmax(0,1fr) 34px; align-items:center; gap:10px; padding:4px 12px 4px 10px; border-bottom:1px solid var(--line);}
+  .cc-set-hl:last-child{border-bottom:none;}
+  .cc-set-hl:focus-within{background:var(--neutral-bg);}
+  .cc-set-hl b{width:24px; height:24px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:600; background:var(--neutral-bg); color:var(--muted); font-variant-numeric:tabular-nums;}
+  .cc-set-hl.filled b{background:var(--accent); color:var(--accent-ink);}
+  .cc-set-hl input{border:none !important; background:transparent !important; box-shadow:none !important; padding:10px 0 !important; border-radius:0 !important; width:100%; min-width:0;}
+  .cc-set-hl input:focus{outline:none;}
+  .cc-set-hl small{font-size:11px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums;}
+  .cc-hl-foot{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px;}
+  .cc-hl-foot button{border:none; background:none; color:var(--muted); text-decoration:underline; font:inherit; font-size:12px; cursor:pointer; padding:0;}
   .checkbox-row{display:flex; flex-wrap:wrap; gap:10px 16px;}
   .checkbox-row label{display:flex; align-items:center; gap:5px; font-size:12.5px; font-weight:400; text-transform:none; letter-spacing:0; color:var(--ink);}
   .create-log{padding:10px 12px; font-size:11.5px; font-family:"IBM Plex Mono",monospace; white-space:pre-wrap; max-height:200px; overflow-y:auto; background:var(--bg); border:1px solid var(--line); border-radius:var(--radius-sm);}
@@ -2230,18 +2241,15 @@
             </div>
             <div class="form-grid">
               <div class="form-field span2">
-                <label for="ccHeadline">Título</label>
+                <div class="cc-hl-top"><label for="ccHeadline" id="ccHlLabel">Título</label>
+                  <div class="cc-seg" id="ccHlMode" hidden><button type="button" data-hlmode="one" class="on">Um para todos</button><button type="button" data-hlmode="each">Um por conjunto</button></div></div>
                 <input type="text" id="ccHeadline">
+                <div class="cc-set-hl-list" id="ccSetHeadlines" hidden></div>
+                <div class="cc-hl-foot" id="ccHlFoot" hidden><span class="cell-muted" id="ccSetHeadlinesNote"></span><button type="button" id="ccHlRepeat">Repetir o 1º nos vazios</button></div>
               </div>
               <div class="form-field span2">
                 <label for="ccDescription">Descrição</label>
                 <input type="text" id="ccDescription">
-              </div>
-              <div class="form-field span2" id="ccSetHeadlinesWrap" hidden>
-                <details id="ccSetHeadlinesDetails" open>
-                  <summary class="cc-set-hl-sum">Título diferente em cada conjunto <span class="cell-muted" id="ccSetHeadlinesNote"></span></summary>
-                  <div class="cc-set-hl-list" id="ccSetHeadlines"></div>
-                </details>
               </div>
             </div>
             <div style="padding:0 18px 16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -7222,7 +7230,10 @@
   function usePreset(id){
     const p = copyPresets.find(x => x.id === id);
     if (!p) return;
-    document.getElementById('ccHeadline').value = p.headline;
+    if (ccHlEach()) { // goes into the line you were on, else the first empty one
+      const v = ccHlValues(), at = ccHlFocus != null && ccHlFocus < v.length ? ccHlFocus : Math.max(0, v.findIndex(x => !x));
+      ccSetHeadlines[at] = p.headline; ccSetHeadlinesRendered = 0; ccHlFocus = at + 1 < v.length ? at + 1 : at;
+    } else document.getElementById('ccHeadline').value = p.headline;
     document.getElementById('ccDescription').value = p.description;
     renderCcSummary();
   }
@@ -7249,7 +7260,7 @@
   }
 
   document.getElementById('presetSaveBtn').addEventListener('click', () => {
-    const headline = document.getElementById('ccHeadline').value.trim();
+    const headline = ccCurrentHeadline();
     const description = document.getElementById('ccDescription').value.trim();
     const note = document.getElementById('presetSaveNote');
     if (!selectedNiche){ note.textContent = 'Selecione um nicho primeiro.'; return; }
@@ -8077,25 +8088,74 @@ function ccPreviewLines(adsets, nameOf){
     }));
   }
 
-  // Different headline per ad set (same creative, e.g. 1 campaign - 4 ad sets - 1 ad): empty = the main headline above.
-  let ccSetHeadlines = [], ccSetHeadlinesRendered = 0;
-  // With 2+ ad sets and a headline typed for EVERY one of them, the main headline is never used (and is not required).
-  function ccMainHeadlineNeeded(){ const S = ccS(); return !(S > 1 && Array.from({ length: S }).every((_, j) => (ccSetHeadlines[j] || '').trim())); }
-  function ccSetHeadlinesNote(){
-    const S = ccS(), n = ccSetHeadlines.slice(0, S).filter(x => x && x.trim()).length;
-    document.getElementById('ccSetHeadlinesNote').textContent = n === S ? '· todos os ' + S + ' conjuntos têm título próprio — o título principal acima não será usado' : n ? '· ' + n + ' de ' + S + ' com título próprio (os outros usam o título principal)' : '· (vazio = o título principal vale pra todos)';
+  // Headlines: "Um para todos" (the single field) or "Um por conjunto" (one line per ad set, same creative).
+  let ccSetHeadlines = [], ccSetHeadlinesRendered = 0, ccHlMode = loadPref('ccHlMode', 'one'), ccHlFocus = null;
+  const ccHlEach = () => ccHlMode === 'each' && ccS() > 1;
+  const ccHlValues = () => Array.from({ length: ccS() }, (_, j) => String(ccSetHeadlines[j] || '').trim());
+  // what is still missing, in words ('' = ok)
+  function ccHeadlineMissing(){
+    if (!ccHlEach()) return document.getElementById('ccHeadline').value.trim() ? '' : 'título';
+    const empty = ccHlValues().map((v, j) => v ? 0 : j + 1).filter(Boolean);
+    return !empty.length ? '' : empty.length === ccS() ? 'os títulos dos conjuntos' : 'título do' + (empty.length > 1 ? 's conjuntos ' : ' conjunto ') + empty.join(', ');
+  }
+  // the headline a preset is saved from / the fallback of the run
+  function ccCurrentHeadline(){
+    if (!ccHlEach()) return document.getElementById('ccHeadline').value.trim();
+    const v = ccHlValues();
+    return (ccHlFocus != null && v[ccHlFocus]) || v.find(Boolean) || '';
+  }
+  function ccHlPaint(){
+    const v = ccHlValues();
+    document.querySelectorAll('#ccSetHeadlines [data-set-hl]').forEach(inp => {
+      const j = Number(inp.dataset.setHl), row = inp.closest('.cc-set-hl');
+      row.classList.toggle('filled', !!v[j]); row.querySelector('small').textContent = v[j] ? v[j].length : '';
+    });
+    const n = v.filter(Boolean).length;
+    document.getElementById('ccSetHeadlinesNote').textContent = n + ' de ' + v.length + ' preenchidos · dica: cole várias linhas de uma vez';
+    document.getElementById('ccHlRepeat').hidden = !(v[0] && n < v.length);
   }
   function renderSetHeadlines(){
-    const S = ccS(), wrap = document.getElementById('ccSetHeadlinesWrap'), box = document.getElementById('ccSetHeadlines');
-    wrap.hidden = S < 2;
-    if (S < 2) return;
+    const S = ccS(), each = ccHlEach(), el = (id) => document.getElementById(id);
+    el('ccHlMode').hidden = S < 2;
+    el('ccHlMode').querySelectorAll('[data-hlmode]').forEach(b => b.classList.toggle('on', b.dataset.hlmode === (each ? 'each' : 'one')));
+    el('ccHlLabel').textContent = each ? 'Títulos' : 'Título';
+    el('ccHeadline').hidden = each; el('ccSetHeadlines').hidden = !each; el('ccHlFoot').hidden = !each;
+    if (!each) return;
     if (ccSetHeadlinesRendered !== S) {
-      box.innerHTML = Array.from({ length: S }).map((_, j) => '<label class="cc-set-hl"><span>Conjunto ' + (j + 1) + '</span><input type="text" data-set-hl="' + j + '" value="' + ccEsc(ccSetHeadlines[j] || '') + '" placeholder="(vazio = usa o título principal)"></label>').join('');
-      box.querySelectorAll('[data-set-hl]').forEach(inp => inp.addEventListener('input', () => { ccSetHeadlines[Number(inp.dataset.setHl)] = inp.value; ccSetHeadlinesNote(); renderCcSummary(); }));
+      const box = el('ccSetHeadlines');
+      box.innerHTML = Array.from({ length: S }, (_, j) => '<div class="cc-set-hl"><b>' + (j + 1) + '</b><input type="text" data-set-hl="' + j + '" value="' + ccEsc(ccSetHeadlines[j] || '') + '" placeholder="Título do conjunto ' + (j + 1) + '" aria-label="Título do conjunto ' + (j + 1) + '"><small></small></div>').join('');
+      box.querySelectorAll('[data-set-hl]').forEach(inp => {
+        const j = Number(inp.dataset.setHl);
+        inp.addEventListener('focus', () => { ccHlFocus = j; });
+        inp.addEventListener('input', () => { ccSetHeadlines[j] = inp.value; renderCcSummary(); });
+        inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const next = box.querySelector('[data-set-hl="' + (j + 1) + '"]'); if (next) next.focus(); });
+        // pasting a list: one line per ad set, starting at this row
+        inp.addEventListener('paste', (e) => {
+          const lines = String((e.clipboardData && e.clipboardData.getData('text')) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+          if (lines.length < 2) return;
+          e.preventDefault();
+          lines.slice(0, S - j).forEach((t, k) => { ccSetHeadlines[j + k] = t; box.querySelector('[data-set-hl="' + (j + k) + '"]').value = t; });
+          renderCcSummary();
+          if (lines.length > S - j) { const left = lines.length - (S - j); document.getElementById('ccSetHeadlinesNote').textContent = 'Colei ' + (S - j) + '; ' + (left === 1 ? 'sobrou 1 linha' : 'sobraram ' + left + ' linhas') + ' (aumente os conjuntos se quiser usar).'; }
+        });
+      });
       ccSetHeadlinesRendered = S;
     }
-    ccSetHeadlinesNote();
+    ccHlPaint();
   }
+  document.getElementById('ccHlMode').querySelectorAll('[data-hlmode]').forEach(b => b.addEventListener('click', () => {
+    const main = document.getElementById('ccHeadline');
+    ccHlMode = b.dataset.hlmode; savePref('ccHlMode', ccHlMode);
+    // what was already typed travels with the switch
+    if (ccHlMode === 'each' && main.value.trim() && !String(ccSetHeadlines[0] || '').trim()) { ccSetHeadlines[0] = main.value.trim(); ccSetHeadlinesRendered = 0; }
+    if (ccHlMode === 'one' && !main.value.trim()) main.value = ccHlValues().find(Boolean) || '';
+    renderCcSummary();
+  }));
+  document.getElementById('ccHlRepeat').addEventListener('click', () => {
+    const first = ccHlValues()[0]; if (!first) return;
+    for (let j = 1; j < ccS(); j++) if (!String(ccSetHeadlines[j] || '').trim()) ccSetHeadlines[j] = first;
+    ccSetHeadlinesRendered = 0; renderCcSummary();
+  });
   function renderCcSummary(){
     renderSetHeadlines();
     const accounts = allSubAccounts.filter(a => selectedSubAccountIds.indexOf(a.id) !== -1);
@@ -8153,7 +8213,7 @@ function ccPreviewLines(adsets, nameOf){
     if (endDayKey !== null && laWallTimeToEpoch(endDayKey, document.getElementById('ccEndTime').value || '23:59') <= laWallTimeToEpoch(startDayKey, document.getElementById('ccStartTime').value || '05:00')) missing.push('o término precisa ser depois do início');
     if (endDayKey !== null && laWallTimeToEpoch(endDayKey, document.getElementById('ccEndTime').value || '23:59') <= Math.floor(Date.now() / 1000)) missing.push('o término já passou (a campanha seria encerrada na hora)');
     if (!accounts.length) missing.push('marque pelo menos uma conta');
-    if (ccMainHeadlineNeeded() && !document.getElementById('ccHeadline').value.trim()) missing.push('título (ou um título em cada conjunto)');
+    if (ccHeadlineMissing()) missing.push(ccHeadlineMissing());
     if (!document.getElementById('ccBrandDefault').value.trim()) missing.push('marca padrão');
     if (!document.getElementById('ccDescription').value.trim()) missing.push('descrição');
     const withoutLink = accounts.filter(a => !linkFor(a.id, selectedNiche));
@@ -8528,12 +8588,12 @@ function ccPreviewLines(adsets, nameOf){
     const endTime = endDayKey === null
       ? 2146878847
       : laWallTimeToEpoch(endDayKey, document.getElementById('ccEndTime').value || '23:59');
-    const headline = document.getElementById('ccHeadline').value.trim();
+    const headline = ccCurrentHeadline();
     const brandName = document.getElementById('ccBrandDefault').value.trim();
     const description = document.getElementById('ccDescription').value.trim();
 
     if (!selectedSubAccountIds.length) { ccLog('Marca pelo menos uma sub-conta.', 'err'); btn.disabled = false; return; }
-    if ((ccMainHeadlineNeeded() && !headline) || !brandName || !description) { ccLog('Preenche título, marca padrão e descrição.', 'err'); btn.disabled = false; return; }
+    if (ccHeadlineMissing() || !brandName || !description) { ccLog('Preenche título, marca padrão e descrição.', 'err'); btn.disabled = false; return; }
     if (endTime <= startTime) { ccLog('A hora de término precisa ser depois da hora de início.', 'err'); btn.disabled = false; return; }
     if (dayKey < todayKeyBR()) { ccLog('O dia de início escolhido (' + fmtDateShort(dayKey) + ') já passou. Escolha o dia de novo — não criei nada.', 'err'); btn.disabled = false; return; }
     if (endDayKey !== null && endTime <= Math.floor(Date.now() / 1000)) { ccLog('O horário de término já passou — a campanha seria encerrada na hora. Ajuste o dia/hora de término.', 'err'); btn.disabled = false; return; }
@@ -8557,7 +8617,7 @@ function ccPreviewLines(adsets, nameOf){
     { const w1 = ccWhen(dayKey, timeStr, 'sobe'); const w2 = endDayKey === null ? null : ccWhen(endDayKey, document.getElementById('ccEndTime').value || '23:59', 'termina');
       ccLog('Agendamento enviado: início ' + w1.text + ' (' + timeStr + ' PDT)' + (w2 ? ' · fim ' + w2.text : ' · sem término') + '.'); }
 
-    const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, headline, brandName, description, setHeadlines: ccSetHeadlines.slice(0, ccS()).map(x => String(x || '').trim()) };
+    const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
     const runs = [];
     accountList.forEach(acc => {
       ccPlanFor(baseNameFor(acc)).forEach(camp => {
