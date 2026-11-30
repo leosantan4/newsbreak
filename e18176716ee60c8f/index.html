@@ -652,6 +652,26 @@
   .gal-row.bad .gal-state{color:var(--bad);}
   .gal-x{border:none; background:none; color:var(--muted); cursor:pointer; font-size:18px; line-height:1;}
   @media (max-width:700px){ .gal-row{grid-template-columns:44px minmax(0,1fr) 28px;} .gal-state{grid-column:2 / -1; text-align:left;} }
+  .ccgal-card{max-width:1100px !important; width:min(1100px, 96vw) !important; height:min(86vh, 820px); display:flex; flex-direction:column; gap:10px; padding:16px 0 0 !important; overflow:hidden;}
+  .ccgal-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 18px;}
+  .ccgal-head .assign-sheet-title{margin:0;}
+  .ccgal-x{border:none; background:none; color:var(--muted); font-size:20px; cursor:pointer; line-height:1;}
+  .ccgal-folders{display:flex; flex-wrap:wrap; gap:8px; padding:0 18px;}
+  .ccgal-folders button{border:1px solid var(--line); background:var(--surface-raised); color:var(--ink); border-radius:999px; font:inherit; font-size:13px; font-weight:500; padding:7px 14px; cursor:pointer;}
+  .ccgal-folders button.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+  .ccgal-folders small{opacity:.65; margin-left:4px;}
+  .ccgal-tools{display:flex; gap:10px; padding:0 18px;}
+  .ccgal-tools input{flex:1; min-width:0; border:1px solid var(--line); border-radius:var(--radius-sm); padding:9px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink);}
+  .ccgal-grid{flex:1; min-height:0; overflow:auto; align-content:start; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); padding:4px 18px 12px;}
+  .ccgal-grid .media-item{aspect-ratio:auto; display:block; height:max-content;}
+  .ccgal-grid .media-item img, .ccgal-grid .media-item video{aspect-ratio:1; height:auto;}
+  .ccgal-grid .media-item .media-name{position:static; background:none; color:var(--ink); font-size:11.5px; line-height:1.35; white-space:normal; word-break:break-word; padding:6px 7px;}
+  .ccgal-grid .media-count{position:absolute; top:3px; left:3px; right:auto; bottom:auto;}
+  .ccgal-foot{display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap; padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line);}
+  .ccgal-foot #ccGalCount{margin-right:auto; font-size:13px;}
+  .ccgal-foot select{border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink);}
+  .ccgal-foot label{font-size:13px;}
+  #ccGalCampWrap[hidden]{display:none;}
   #galleryGrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
   #galleryGrid .media-item{aspect-ratio:auto; display:block;}
   #galleryGrid .media-item img, #galleryGrid .media-item video{aspect-ratio:1; height:auto;}
@@ -1032,6 +1052,16 @@
       <div class="rej-log" id="ctDelLog"></div>
       <button type="button" class="assign-sheet-close ct-del-confirm" id="ctDelGo" disabled>Excluir definitivamente</button>
       <button type="button" class="rename-cancel" id="ctDelCancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="assign-sheet" id="ccGalSheet" hidden>
+    <div class="assign-sheet-card ccgal-card" role="dialog" aria-modal="true">
+      <div class="ccgal-head"><div class="assign-sheet-title" id="ccGalTitle">Galeria</div><button type="button" class="ccgal-x" id="ccGalClose" title="Fechar">✕</button></div>
+      <div class="ccgal-folders" id="ccGalFolders"></div>
+      <div class="ccgal-tools"><input type="text" id="ccGalSearch" placeholder="Filtrar pelo nome/número…"><button type="button" class="gallery-action-btn" id="ccGalAll"></button></div>
+      <div class="media-grid ccgal-grid" id="ccGalGrid"></div>
+      <div class="ccgal-foot"><span class="cell-muted" id="ccGalCount"></span><label id="ccGalCampWrap">Colocar na <select id="ccGalCamp"></select></label><button type="button" class="gallery-action-btn accent" id="ccGalAdd">Adicionar</button></div>
     </div>
   </div>
 
@@ -2225,7 +2255,8 @@
               <span class="step-desc">clique ou arraste o anúncio pro cartão da campanha, na lateral — dá pra repetir o mesmo</span>
             </div>
             <div class="creative-search">
-              <input type="text" id="mediaSearchInput" list="mediaNamesList" placeholder="Digite o nome/número do anúncio…">
+              <button type="button" id="ccGalBtn" class="gallery-action-btn accent">Abrir galeria</button>
+              <input type="text" id="mediaSearchInput" list="mediaNamesList" placeholder="ou digite o nome/número do anúncio…">
               <datalist id="mediaNamesList"></datalist>
             </div>
             <div class="media-grid-note-row">
@@ -7014,6 +7045,73 @@
   upEl('renamePastaConfirm').addEventListener('click', renameFolder);
   upEl('renamePastaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') renameFolder(); if (e.key === 'Escape') upEl('renamePastaInline').hidden = true; });
   upEl('renamePastaCancel').addEventListener('click', () => { if (!renameBusy) upEl('renamePastaInline').hidden = true; });
+
+  // ---- Criar Campanha: escolher os criativos olhando a galeria ----
+  let ccGalSel = [], ccGalFolder = '';
+  const ccGalRoot = () => selectedNiche ? nicheFolder(selectedNiche) : (nbRooted() ? NB_ROOT : '');
+  const ccGalItems = (folder) => libraryItems.filter(it => itemCategory(it) !== 'logo' && (!folder || inFolder(itemCategory(it), folder)));
+  function ccGalShown(){
+    const q = document.getElementById('ccGalSearch').value.trim().toLowerCase();
+    return ccGalItems(ccGalFolder).filter(it => !q || it.name.toLowerCase().indexOf(q) !== -1).slice().reverse();
+  }
+  function renderCcGal(){
+    const root = ccGalRoot(), el = (id) => document.getElementById(id);
+    ccEnsureCards();
+    const folders = [root].concat(folderList().filter(c => c !== 'logo' && c !== root && (!root || c.indexOf(root + '/') === 0)));
+    el('ccGalFolders').innerHTML = folders.map(c => '<button type="button" data-gf="' + c + '" class="' + (c === ccGalFolder ? 'on' : '') + '">' +
+      ccEsc(c === root ? 'Tudo' + (selectedNiche ? ' de ' + selectedNiche : '') : (root ? c.slice(root.length + 1) : c).split('/').join(' / ')) + '<small>' + ccGalItems(c).length + '</small></button>').join('');
+    el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; renderCcGal(); }));
+    const multi = ccC() > 1 && !ccMirrorOn();
+    el('ccGalCampWrap').hidden = !multi;
+    const target = multi ? Number(el('ccGalCamp').value || ccActiveCard) : ccActiveCard;
+    const shown = ccGalShown(), grid = el('ccGalGrid'), scroll = grid.scrollTop;
+    grid.innerHTML = shown.length ? shown.map(it => mediaItemHtml(it, ccGalSel).replace('<video ', '<video preload="metadata" ')).join('') : '<div class="empty-state">Nenhum anúncio aqui.' + (selectedNiche ? ' Suba os arquivos na Galeria, na pasta ' + selectedNiche + '.' : '') + '</div>';
+    grid.querySelectorAll('.media-item').forEach(node => {
+      const id = node.dataset.id, order = ccGalSel.indexOf(id), used = ccAdCount(id, target);
+      if (order !== -1) node.querySelector('.media-check').textContent = String(order + 1); // the order they will go in
+      if (used) { const b = document.createElement('div'); b.className = 'media-count'; b.textContent = 'já ×' + used; node.appendChild(b); }
+      node.addEventListener('click', () => { const i = ccGalSel.indexOf(id); if (i === -1) ccGalSel.push(id); else ccGalSel.splice(i, 1); renderCcGal(); });
+    });
+    grid.scrollTop = scroll;
+    const allOn = shown.length && shown.every(it => ccGalSel.indexOf(it.id) !== -1);
+    el('ccGalAll').textContent = (allOn ? 'Desmarcar todos' : 'Marcar todos') + ' (' + shown.length + ')';
+    el('ccGalAll').disabled = !shown.length;
+    const n = ccGalSel.length;
+    el('ccGalCount').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : 'clique nos anúncios pra marcar';
+    el('ccGalAdd').disabled = !n;
+    el('ccGalAdd').textContent = n ? 'Adicionar ' + n + (multi ? '' : ' à campanha') : 'Adicionar';
+  }
+  function ccGalOpen(){
+    ccEnsureCards();
+    ccGalSel = []; ccGalFolder = ccGalRoot();
+    document.getElementById('ccGalSearch').value = '';
+    document.getElementById('ccGalCamp').innerHTML = Array.from({ length: ccC() }).map((_, i) => '<option value="' + i + '"' + (i === ccActiveCard ? ' selected' : '') + '>Campanha ' + ccPad2(i + 1) + '</option>').join('');
+    document.getElementById('ccGalTitle').textContent = 'Galeria' + (selectedNiche ? ' · ' + selectedNiche : '');
+    document.getElementById('ccGalSheet').hidden = false;
+    ensureLibrary().then(renderCcGal);
+  }
+  const ccGalClose = () => { document.getElementById('ccGalSheet').hidden = true; };
+  document.getElementById('ccGalBtn').addEventListener('click', ccGalOpen);
+  document.getElementById('ccGalClose').addEventListener('click', ccGalClose);
+  document.getElementById('ccGalSheet').addEventListener('click', (e) => { if (e.target.id === 'ccGalSheet') ccGalClose(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('ccGalSheet').hidden) ccGalClose(); });
+  document.getElementById('ccGalSearch').addEventListener('input', renderCcGal);
+  document.getElementById('ccGalCamp').addEventListener('change', renderCcGal);
+  document.getElementById('ccGalAll').addEventListener('click', () => {
+    const ids = ccGalShown().map(it => it.id), allOn = ids.every(id => ccGalSel.indexOf(id) !== -1);
+    if (allOn) ccGalSel = ccGalSel.filter(id => ids.indexOf(id) === -1); else ids.forEach(id => { if (ccGalSel.indexOf(id) === -1) ccGalSel.push(id); });
+    renderCcGal();
+  });
+  document.getElementById('ccGalAdd').addEventListener('click', () => {
+    if (!ccGalSel.length) return;
+    ccEnsureCards();
+    const target = ccC() > 1 && !ccMirrorOn() ? Number(document.getElementById('ccGalCamp').value) : ccActiveCard;
+    if (!ccCards[target]) return;
+    ccGalSel.forEach(id => ccCards[target].ads.push(id));
+    ccActiveCard = target;
+    ccGalClose();
+    ccStructureChanged();
+  });
 
   function renderMediaDatalist(){
     const dl = document.getElementById('mediaNamesList');
