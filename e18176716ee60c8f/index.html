@@ -602,7 +602,6 @@
   .gallery-action-btn:disabled{opacity:.4; cursor:not-allowed;}
   .gallery-inline-form{display:flex; gap:8px; align-items:center; padding:0 18px 14px; flex-wrap:wrap;}
   .gallery-inline-form input[type=text]{border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink); text-transform:uppercase;}
-  .gallery-inline-form input#galleryNameInput{text-transform:none; min-width:200px;}
   .gallery-inline-form button{border:none; background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:500; font-size:12.5px; padding:8px 14px; border-radius:var(--radius-sm); cursor:pointer;}
   .gallery-inline-form button.ghost{background:none; border:1px solid var(--line); color:var(--muted);}
   .gallery-explorer{display:grid; grid-template-columns:250px minmax(0,1fr); align-items:start;}
@@ -627,6 +626,38 @@
   .subfolder-chip .tree-ic{color:var(--muted);}
   .subfolder-chip small{font-weight:500; color:var(--muted); font-size:11px;}
   .media-grid .empty-state{grid-column:1 / -1;}
+  .gal-drop{margin:0 18px 14px; border:2px dashed var(--line); border-radius:var(--radius-md); padding:24px 16px; text-align:center; cursor:pointer; font-size:14px; color:var(--ink); background:color-mix(in srgb, var(--neutral-bg) 45%, transparent);}
+  .gal-drop small{display:block; margin-top:4px; color:var(--muted); font-size:12px;}
+  .gal-drop:hover, .gal-drop.over{border-color:var(--accent); background:var(--neutral-bg);}
+  .gal-drop[hidden], .gal-up[hidden]{display:none;}
+  .gal-up{margin:0 18px 16px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-raised); overflow:hidden; box-shadow:var(--shadow);}
+  .gal-up-head{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 14px; flex-wrap:wrap;}
+  .gal-up-title{font-weight:600; font-size:15px;}
+  .gal-up-sub{font-size:12.5px; color:var(--muted); margin-top:2px;}
+  .gal-up-actions{display:flex; gap:8px;}
+  .gal-bar{height:6px; background:var(--neutral-bg); border-radius:99px; overflow:hidden;}
+  .gal-bar[hidden]{display:none;}
+  .gal-bar i{display:block; height:100%; width:0; background:var(--good); transition:width .2s linear;}
+  .gal-bar.big{height:12px; margin:0 14px 14px;}
+  .gal-up-list{max-height:380px; overflow:auto; border-top:1px solid var(--line);}
+  .gal-row{display:grid; grid-template-columns:48px minmax(0,1fr) 170px 28px; gap:12px; align-items:center; padding:9px 14px; border-bottom:1px solid var(--line);}
+  .gal-row:last-child{border-bottom:none;}
+  .gal-thumb{width:48px; height:48px; border-radius:8px; object-fit:cover; background:var(--neutral-bg);}
+  .gal-name{width:100%; border:1px solid var(--line); border-radius:var(--radius-xs); padding:6px 8px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink);}
+  .gal-name:disabled{border-color:transparent; background:none; padding-left:0; opacity:1; -webkit-text-fill-color:var(--ink);}
+  .gal-meta{font-size:11.5px; color:var(--muted); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .gal-state{font-size:12.5px; font-weight:500; text-align:right;}
+  .gal-state .gal-bar{margin-top:5px;}
+  .gal-row.ok .gal-state{color:var(--good);}
+  .gal-row.bad .gal-state{color:var(--bad);}
+  .gal-x{border:none; background:none; color:var(--muted); cursor:pointer; font-size:18px; line-height:1;}
+  @media (max-width:700px){ .gal-row{grid-template-columns:44px minmax(0,1fr) 28px;} .gal-state{grid-column:2 / -1; text-align:left;} }
+  #galleryGrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
+  #galleryGrid .media-item{aspect-ratio:auto; display:block;}
+  #galleryGrid .media-item img, #galleryGrid .media-item video{aspect-ratio:1; height:auto;}
+  #galleryGrid .media-item .media-name{position:static; background:none; color:var(--ink); font-size:11.5px; line-height:1.35; white-space:normal; word-break:break-word; padding:6px 7px;}
+  .tree-edit{flex:none; width:22px; height:22px; border:none; background:none; color:var(--muted); cursor:pointer; border-radius:6px; font-size:14px; line-height:1; padding:0;}
+  .tree-edit:hover{background:var(--line); color:var(--ink);}
   .nb-only-tag{display:inline-block; margin-left:8px; padding:1px 7px; border-radius:999px; background:var(--neutral-bg); color:var(--muted); font-size:10px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; vertical-align:middle;}
   .plat-list{display:flex; flex-direction:column; gap:8px; max-width:460px;}
   .plat-card{display:flex; flex-direction:column; gap:10px; border:1.5px solid var(--line); border-radius:12px; padding:12px 14px; background:var(--surface-raised); cursor:pointer; transition:border-color .12s;}
@@ -2405,6 +2436,7 @@
             <div class="gallery-actions">
               <button type="button" id="addPastaBtn" class="gallery-action-btn">+ Nova pasta</button>
               <button type="button" id="addAdsBtn" class="gallery-action-btn accent">+ Add ads</button>
+              <button type="button" id="renamePastaBtn" class="gallery-action-btn" hidden>✎ Renomear pasta</button>
               <button type="button" id="deletePastaBtn" class="gallery-action-btn bad" hidden>Excluir pasta</button>
             </div>
           </div>
@@ -2415,11 +2447,24 @@
             <span class="cell-muted" id="newNicheNote"></span>
           </div>
           <input type="file" id="galleryFileInput" accept="image/*,video/*" multiple hidden>
-          <div class="gallery-inline-form" id="addAdsInline" hidden>
-            <span class="cell-muted" id="galleryFilesChosenNote"></span>
-            <input type="text" id="galleryNameInput" placeholder="Nome (só se enviar 1 arquivo)">
-            <button type="button" id="galleryUploadBtn">Enviar</button>
-            <button type="button" class="ghost" id="galleryUploadCancelBtn">cancelar</button>
+          <div class="gallery-inline-form" id="renamePastaInline" hidden>
+            <span class="cell-muted" id="renamePastaLabel"></span>
+            <input type="text" id="renamePastaInput" maxlength="12">
+            <button type="button" id="renamePastaConfirm">Renomear</button>
+            <button type="button" class="ghost" id="renamePastaCancel">cancelar</button>
+            <span class="cell-muted" id="renamePastaNote"></span>
+          </div>
+          <div class="gal-drop" id="galleryDrop" role="button" tabindex="0" hidden>
+            <b>Arraste os vídeos e imagens aqui</b> ou clique para escolher
+            <small id="galleryDropHint">até 20 MB por arquivo</small>
+          </div>
+          <div class="gal-up" id="galleryQueue" hidden>
+            <div class="gal-up-head">
+              <div><div class="gal-up-title" id="galUpTitle"></div><div class="gal-up-sub" id="galUpSub"></div></div>
+              <div class="gal-up-actions"><button type="button" class="gallery-action-btn" id="galUpClear">Limpar</button><button type="button" class="gallery-action-btn accent" id="galUpSend">Enviar</button></div>
+            </div>
+            <div class="gal-bar big" id="galUpBarWrap" hidden><i id="galUpBar"></i></div>
+            <div class="gal-up-list" id="galUpList"></div>
           </div>
           <div class="cell-muted" id="galleryUploadNote" style="padding:0 18px 10px;"></div>
           <div class="gallery-subfolders" id="galleryFolderGrid"></div>
@@ -6176,7 +6221,7 @@
     if (code) { const parts = code.split('/'); for (let k = 1; k < parts.length; k++) galleryExpanded.add(parts.slice(0, k).join('/')); saveExpanded(); }
     savePref('galleryOpenFolder', code || '__root__');
     selectedGalleryIds = [];
-    document.getElementById('addAdsInline').hidden = true;
+    document.getElementById('renamePastaInline').hidden = true;
     const fileInput = document.getElementById('galleryFileInput');
     fileInput.value = '';
     fileInput.accept = code === 'logo' ? 'image/*' : 'image/*,video/*';
@@ -6372,6 +6417,7 @@
         rows.push('<div class="tree-row' + (galleryOpenFolder === code ? ' active' : '') + '" data-open="' + code + '" style="padding-left:' + (8 + depth * 16) + 'px">' +
           '<span class="tree-caret' + (kids.length ? (open ? ' open' : '') : ' none') + '" data-toggle="' + code + '">' + CHEV_SVG + '</span>' + FOLDER_SVG +
           '<span class="tree-name" title="' + folderPathLabel(code) + '">' + folderLabel(code) + '</span>' +
+          (folderRenamable(code) ? '<button type="button" class="tree-edit" data-ren="' + code + '" title="Renomear pasta">✎</button>' : '') +
           '<span class="tree-count">' + folderItemCount(code) + '</span></div>');
         if (kids.length && open) walk(code, depth + 1);
       });
@@ -6385,6 +6431,7 @@
       saveExpanded();
       renderGalleryTree();
     }));
+    wrap.querySelectorAll('[data-ren]').forEach(x => x.addEventListener('click', (e) => { e.stopPropagation(); openGalleryFolder(x.dataset.ren); openFolderRename(x.dataset.ren); }));
     wrap.querySelectorAll('[data-open]').forEach(r => {
       const code = r.dataset.open;
       r.addEventListener('click', () => openGalleryFolder(code || null));
@@ -6400,8 +6447,9 @@
     const subs = childFolders(galleryOpenFolder);
     if (!galleryOpenFolder) { gridWrap.innerHTML = ''; note.textContent = 'Escolha uma pasta pra ver os anúncios.'; }
     wrap.innerHTML = !galleryOpenFolder ? '' : subs.map(code =>
-      '<div class="subfolder-chip" data-folder="' + code + '">' + FOLDER_SVG + folderLabel(code) + ' <small>' + folderItemCount(code) + '</small></div>'
+      '<div class="subfolder-chip" data-folder="' + code + '">' + FOLDER_SVG + folderLabel(code) + ' <small>' + folderItemCount(code) + '</small>' + (folderRenamable(code) ? '<button type="button" class="tree-edit" data-ren="' + code + '" title="Renomear pasta">✎</button>' : '') + '</div>'
     ).join('');
+    wrap.querySelectorAll('[data-ren]').forEach(x => x.addEventListener('click', (e) => { e.stopPropagation(); openGalleryFolder(x.dataset.ren); openFolderRename(x.dataset.ren); }));
     wrap.querySelectorAll('.subfolder-chip').forEach(el => {
       const code = el.dataset.folder;
       el.addEventListener('click', () => openGalleryFolder(code));
@@ -6564,9 +6612,11 @@
       renderGalleryPanel();
     };
     const count = selectedGalleryIds.length;
-    document.getElementById('gallerySelectedCount').textContent = count ? count + ' selecionado(s)' : '';
+    document.getElementById('gallerySelectedCount').textContent = count ? count + ' selecionado(s)' : 'clique nos anúncios para selecionar';
     const actions = document.getElementById('galleryBulkActions');
-    actions.hidden = !count;
+    actions.hidden = false;
+    ['galleryMoveSelect', 'galleryMoveBtn', 'galleryRenameBtn', 'galleryDeleteSelectedBtn'].forEach(id => { document.getElementById(id).disabled = !count; });
+    document.getElementById('galleryDeleteSelectedBtn').textContent = count ? 'Apagar (' + count + ')' : 'Apagar';
     if (count) {
       const moveSelect = document.getElementById('galleryMoveSelect');
       moveSelect.innerHTML = folderList().filter(c => c !== galleryOpenFolder).map(c => '<option value="' + c + '">' + folderPathLabel(c) + '</option>').join('');
@@ -6586,6 +6636,9 @@
     document.getElementById('addPastaBtn').textContent = galleryOpenFolder && galleryOpenFolder !== 'logo' ? '+ Nova subpasta' : '+ Nova pasta';
     document.getElementById('newNicheInput').placeholder = galleryOpenFolder && galleryOpenFolder !== 'logo' ? 'Subpasta dentro de ' + folderLabel(galleryOpenFolder) : 'Nome da pasta';
     document.getElementById('deletePastaBtn').hidden = !galleryOpenFolder || galleryOpenFolder === 'logo';
+    document.getElementById('renamePastaBtn').hidden = !galleryOpenFolder || galleryOpenFolder === 'logo' || SOURCE_ROOTS.indexOf(galleryOpenFolder) !== -1;
+    document.getElementById('galleryDrop').hidden = !galleryOpenFolder;
+    document.getElementById('galleryDropHint').textContent = galleryOpenFolder === 'logo' ? 'só imagem (JPG/PNG/WebP), até 20 MB' : 'vão para ' + (galleryOpenFolder ? folderPathLabel(galleryOpenFolder) : '') + ' · até 20 MB por arquivo';
     const grid = document.getElementById('galleryGrid');
     const note = document.getElementById('galleryGridNote');
     if (!galleryOpenFolder) { grid.innerHTML = ''; document.getElementById('galleryBulkBar').hidden = true; return; }
@@ -6732,14 +6785,25 @@
     });
   }
 
-  function uploadOneFile(file, name, category){
-    const form = new FormData();
-    form.append('file', file);
-    form.append('name', name);
-    form.append('category', category || 'logo');
-    return fetch(LIBRARY_API, { method: 'POST', headers: { 'X-Access-Key': COSTS_API_KEY }, body: form })
-      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) { const e = new Error(j.error || ('http ' + r.status)); e.code = j.error || ''; e.status = r.status; throw e; } return j; }))
-      .then(json => { libraryItems = json.items || []; });
+  // XMLHttpRequest (not fetch) because it reports how much of the file has gone up.
+  function uploadOneFile(file, name, category, onProgress){
+    return new Promise((resolve, reject) => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('name', name);
+      form.append('category', category || 'logo');
+      const x = new XMLHttpRequest();
+      x.open('POST', LIBRARY_API);
+      x.setRequestHeader('X-Access-Key', COSTS_API_KEY);
+      x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      x.onload = () => {
+        let j = {}; try { j = JSON.parse(x.responseText); } catch (err) {}
+        if (x.status >= 200 && x.status < 300 && j.items) { libraryItems = j.items; resolve(j); return; }
+        const er = new Error(j.error || ('http ' + x.status)); er.code = j.error || ''; er.status = x.status; reject(er);
+      };
+      x.onerror = x.onabort = x.ontimeout = () => { const er = new Error('network'); er.status = 0; reject(er); };
+      x.send(form);
+    });
   }
   // The server keeps each gallery file in one piece, up to 20 MB (bigger ones are refused). Said BEFORE sending, with the real size.
   const GALLERY_MAX_MB = 20;
@@ -6779,80 +6843,177 @@
   document.getElementById('deletePastaBtn').addEventListener('click', deleteGalleryFolder);
   initGalleryMarquee();
 
-  document.getElementById('addAdsBtn').addEventListener('click', () => {
-    if (!galleryOpenFolder) return;
-    document.getElementById('galleryFileInput').click();
-  });
-  document.getElementById('galleryFileInput').addEventListener('change', (e) => {
-    const files = Array.from(e.target.files || []);
-    const inline = document.getElementById('addAdsInline');
-    if (!files.length) { inline.hidden = true; return; }
-    inline.hidden = false;
-    document.getElementById('galleryFilesChosenNote').textContent =
-      files.length === 1 ? files[0].name : files.length + ' arquivos selecionados';
-    document.getElementById('galleryNameInput').hidden = files.length !== 1;
-  });
-  document.getElementById('galleryUploadCancelBtn').addEventListener('click', () => {
-    document.getElementById('addAdsInline').hidden = true;
-    document.getElementById('galleryFileInput').value = '';
-    document.getElementById('galleryUploadNote').textContent = '';
-  });
-
-  document.getElementById('galleryUploadBtn').addEventListener('click', async () => {
-    const input = document.getElementById('galleryFileInput');
-    const nameInput = document.getElementById('galleryNameInput');
-    const note = document.getElementById('galleryUploadNote');
-    const folder = galleryOpenFolder;
-    const files = Array.from(input.files || []);
-    if (!folder || !files.length) return;
-    const notAllowed = files.filter(f => !isAllowedForFolder(f, folder));
-    if (notAllowed.length) {
-      note.textContent = 'Pasta Logos só aceita imagem (JPG/PNG/WebP) — sem GIF/vídeo: ' + notAllowed.map(f => f.name).join(', ') + '. Nada foi enviado.';
-      return;
-    }
-    const customName = nameInput.value.trim();
-    const existingNames = new Set(libraryItems.filter(it => itemCategory(it) === folder).map(it => it.name));
-    const seenInBatch = new Set();
-    const toUpload = [];
-    const skipped = [];
-    files.forEach((f) => {
-      const baseName = files.length === 1 && customName ? customName : stripExt(f.name);
-      if (existingNames.has(baseName) || seenInBatch.has(baseName)) {
-        skipped.push(baseName);
-      } else {
-        seenInBatch.add(baseName);
-        toUpload.push({ file: f, name: baseName });
-      }
+  // ---- envio: fila com nome editável, progresso por arquivo e total ----
+  let upQueue = [], upFolder = null, upBusy = false, upBatch = null;
+  const upEl = (id) => document.getElementById(id);
+  function upValidate(){
+    const existing = new Set(libraryItems.filter(it => itemCategory(it) === upFolder).map(it => it.name));
+    const seen = new Set();
+    upQueue.forEach(q => {
+      if (q.state === 'ok' || q.state === 'sending') return;
+      const n = q.name.trim();
+      q.problem = !isAllowedForFolder(q.file, upFolder) ? 'a pasta Logos só aceita JPG/PNG/WebP'
+        : q.file.size > GALLERY_MAX_MB * 1048576 ? 'passa do limite de ' + GALLERY_MAX_MB + ' MB: comprima'
+        : !n ? 'sem nome'
+        : existing.has(n) ? 'já existe com esse nome na pasta'
+        : seen.has(n) ? 'nome repetido nesta leva' : '';
+      seen.add(n);
     });
-    if (!toUpload.length) {
-      note.textContent = 'Todos os ' + skipped.length + ' já existem nessa pasta — nada novo pra enviar.';
-      return;
+  }
+  const upReady = () => upQueue.filter(q => q.state !== 'ok' && q.state !== 'sending' && !q.problem);
+  function upPaint(){
+    if (!upQueue.length) { upEl('galleryQueue').hidden = true; return; }
+    upEl('galleryQueue').hidden = false;
+    const done = upQueue.filter(q => q.state === 'ok').length, ready = upReady().length, bad = upQueue.filter(q => q.state !== 'ok' && (q.problem || q.state === 'error')).length;
+    const total = upQueue.length, bytes = upQueue.reduce((n, q) => n + q.file.size, 0);
+    upEl('galUpTitle').textContent = (upBusy ? 'Enviando para ' : done === total ? '✓ Enviado para ' : '') + (upBusy || done === total ? '' : total + ' arquivo' + (total === 1 ? '' : 's') + ' para ') + folderPathLabel(upFolder);
+    let sub = fmtMB(bytes) + (done ? ' · ' + done + ' de ' + total + ' enviado' + (done === 1 ? '' : 's') : '') + (bad && !upBusy ? ' · ' + bad + ' com problema' : '');
+    const wrap = upEl('galUpBarWrap'); wrap.hidden = !upBatch;
+    if (upBatch) {
+      const sentBytes = upBatch.items.reduce((n, q) => n + q.file.size * (q.state === 'ok' ? 1 : q.state === 'sending' ? q.pct : 0), 0);
+      const pct = upBusy ? Math.round(100 * sentBytes / Math.max(1, upBatch.bytes)) : Math.round(100 * upBatch.items.filter(q => q.state === 'ok').length / upBatch.items.length);
+      upEl('galUpBar').style.width = pct + '%';
+      if (upBusy) sub = 'Arquivo ' + Math.min(upBatch.items.length, upBatch.index + 1) + ' de ' + upBatch.items.length + ' · ' + pct + '% · não feche a página';
     }
-    const failed = []; let sent = 0;
-    for (let i = 0; i < toUpload.length; i++) {
-      const f = toUpload[i].file;
-      if (f.size > GALLERY_MAX_MB * 1048576) { failed.push('"' + f.name + '" tem ' + fmtMB(f.size) + ' e o limite é ' + GALLERY_MAX_MB + ' MB — comprima o vídeo e envie de novo'); continue; }
-      note.textContent = 'Enviando ' + (i + 1) + '/' + toUpload.length + ' (' + f.name + ', ' + fmtMB(f.size) + ')…' + (skipped.length ? ' (' + skipped.length + ' já existiam e serão ignorados)' : '');
+    upEl('galUpSub').textContent = sub;
+    const send = upEl('galUpSend');
+    send.hidden = !upBusy && done === total;
+    send.disabled = upBusy || !ready;
+    send.textContent = upBusy ? 'Enviando…' : upQueue.some(q => q.state === 'error') ? 'Tentar de novo (' + ready + ')' : 'Enviar ' + ready + ' anúncio' + (ready === 1 ? '' : 's');
+    const clear = upEl('galUpClear'); clear.disabled = upBusy; clear.textContent = done === total ? 'Fechar' : 'Limpar';
+    upQueue.forEach((q, i) => {
+      const row = upEl('galUpList').querySelector('[data-up="' + i + '"]'); if (!row) return;
+      const sending = q.state === 'sending', problem = q.state !== 'ok' && !sending && (q.problem || (q.state === 'error' ? q.error : ''));
+      row.className = 'gal-row' + (q.state === 'ok' ? ' ok' : problem ? ' bad' : '');
+      row.querySelector('.gal-state').innerHTML = q.state === 'ok' ? '✓ Enviado'
+        : sending ? (q.pct >= 1 ? 'Salvando…' : 'Enviando ' + Math.round(q.pct * 100) + '%') + '<div class="gal-bar"><i style="width:' + Math.round(q.pct * 100) + '%"></i></div>'
+        : problem ? '✕ ' + ccEsc(problem) : '<span class="cell-muted">Na fila</span>';
+      row.querySelector('.gal-name').disabled = upBusy || q.state === 'ok';
+      row.querySelector('.gal-x').style.visibility = upBusy || q.state === 'ok' ? 'hidden' : '';
+    });
+  }
+  function upRender(){
+    upEl('galUpList').innerHTML = upQueue.map((q, i) => {
+      const media = (q.file.type || '').indexOf('video') === 0 ? '<video class="gal-thumb" src="' + q.url + '" muted preload="metadata"></video>' : '<img class="gal-thumb" src="' + q.url + '" alt="">';
+      return '<div class="gal-row" data-up="' + i + '">' + media + '<div><input type="text" class="gal-name" value="' + ccEsc(q.name) + '" title="Nome do anúncio na galeria"><div class="gal-meta">' + ccEsc(q.file.name) + ' · ' + fmtMB(q.file.size) + '</div></div><div class="gal-state"></div><button type="button" class="gal-x" title="Tirar da lista">✕</button></div>';
+    }).join('');
+    upEl('galUpList').querySelectorAll('[data-up]').forEach(row => {
+      const i = Number(row.dataset.up);
+      row.querySelector('.gal-name').addEventListener('input', (e) => { upQueue[i].name = e.target.value; if (upQueue[i].state === 'error') upQueue[i].state = 'wait'; upValidate(); upPaint(); });
+      row.querySelector('.gal-x').addEventListener('click', () => { URL.revokeObjectURL(upQueue[i].url); upQueue.splice(i, 1); upValidate(); upRender(); });
+    });
+    upPaint();
+  }
+  function upClear(){ upQueue.forEach(q => URL.revokeObjectURL(q.url)); upQueue = []; upBatch = null; upRender(); }
+  function upAdd(files){
+    if (!galleryOpenFolder || !files.length) return;
+    const note = upEl('galleryUploadNote'); note.textContent = '';
+    if (upBusy && upFolder !== galleryOpenFolder) { note.textContent = 'Espere o envio atual terminar para mandar arquivos para outra pasta.'; return; }
+    if (!upBusy && upQueue.length && (upFolder !== galleryOpenFolder || upQueue.every(q => q.state === 'ok'))) upClear();
+    upFolder = galleryOpenFolder; if (!upBusy) upBatch = null;
+    files.forEach(f => upQueue.push({ file: f, name: stripExt(f.name), url: URL.createObjectURL(f), state: 'wait', pct: 0, error: '', problem: '' }));
+    upValidate(); upRender();
+  }
+  async function upSend(){
+    if (upBusy) return;
+    upValidate();
+    const items = upReady(); if (!items.length) return;
+    upBusy = true;
+    upBatch = { items, bytes: items.reduce((n, q) => n + q.file.size, 0), index: 0 };
+    items.forEach(q => { q.state = 'wait'; q.pct = 0; q.error = ''; });
+    upPaint();
+    // one at a time: the server saves the whole gallery list on every upload
+    for (let i = 0; i < items.length; i++) {
+      const q = items[i];
+      upBatch.index = i; q.state = 'sending'; upPaint();
       try {
-        const clean = await stripImageMetadata(f);
-        await uploadOneFile(clean, toUpload[i].name, folder);
-        sent++;
-      } catch (e) {
-        failed.push('"' + f.name + '" (' + fmtMB(f.size) + '): ' + uploadFailText(e));
-      }
+        const clean = await stripImageMetadata(q.file);
+        await uploadOneFile(clean, q.name.trim(), upFolder, (p) => { q.pct = p; upPaint(); });
+        q.state = 'ok';
+      } catch (e) { q.state = 'error'; q.error = uploadFailText(e); }
+      upPaint();
     }
-    refreshLibraryViews();
-    if (failed.length) {
-      // keep the form open so the ones that failed can be fixed and sent again
-      note.textContent = (sent ? sent + ' enviado(s). ' : 'Nada foi enviado. ') + 'Não enviou: ' + failed.join(' · ') + '.';
-      return;
+    upBusy = false;
+    upValidate(); refreshLibraryViews(); upPaint();
+  }
+  upEl('galUpSend').addEventListener('click', upSend);
+  upEl('galUpClear').addEventListener('click', upClear);
+  window.addEventListener('beforeunload', (e) => { if (upBusy) { e.preventDefault(); e.returnValue = ''; } });
+  upEl('addAdsBtn').addEventListener('click', () => { if (galleryOpenFolder) upEl('galleryFileInput').click(); });
+  upEl('galleryDrop').addEventListener('click', () => upEl('galleryFileInput').click());
+  upEl('galleryDrop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); upEl('galleryFileInput').click(); } });
+  upEl('galleryFileInput').addEventListener('change', (e) => { const files = Array.from(e.target.files || []); e.target.value = ''; upAdd(files); });
+  // files dragged from the computer can be dropped anywhere on the gallery's right side
+  (() => {
+    const fromComputer = (e) => !galleryDrag && e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') !== -1;
+    const area = document.querySelector('#galeriaView .gallery-main'), zone = upEl('galleryDrop');
+    document.addEventListener('dragover', (e) => { if (view === 'galeria' && fromComputer(e)) { e.preventDefault(); zone.classList.toggle('over', area.contains(e.target)); } });
+    document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) zone.classList.remove('over'); });
+    document.addEventListener('drop', (e) => {
+      zone.classList.remove('over');
+      if (view !== 'galeria' || !fromComputer(e)) return;
+      e.preventDefault(); // never let the browser open the file and leave the page
+      if (area.contains(e.target)) upAdd(Array.from(e.dataTransfer.files || []));
+    });
+  })();
+
+  // ---- renomear pasta (cria a nova, move subpastas e anúncios, apaga a antiga) ----
+  let renameTarget = null, renamePending = null, renameBusy = false;
+  // niche folders (ED, HL, SK...) keep their name: it is the code used by links, rules and campaign names
+  function folderRenamable(path){ return !!path && path !== 'logo' && path.indexOf('/') !== -1 && SOURCE_ROOTS.indexOf(parentOf(path)) === -1; }
+  function openFolderRename(path){
+    if (!path || path === 'logo') return;
+    const ok = folderRenamable(path);
+    renameTarget = ok ? path : null;
+    upEl('renamePastaInline').hidden = false;
+    upEl('renamePastaLabel').textContent = ok ? 'Novo nome de ' + folderPathLabel(path) + ':' : '';
+    upEl('renamePastaInput').hidden = upEl('renamePastaConfirm').hidden = !ok;
+    upEl('renamePastaNote').textContent = ok ? 'letras e números, até 12' : '"' + folderLabel(path) + '" é pasta de nicho: o nome é o código usado nos links, regras e nomes de campanha. Dá pra renomear as subpastas.';
+    if (ok) { const i = upEl('renamePastaInput'); i.value = path.split('/').pop(); i.focus(); i.select(); }
+  }
+  async function renameFolder(){
+    const from = renameTarget, note = upEl('renamePastaNote');
+    if (!from || renameBusy) return;
+    const leaf = upEl('renamePastaInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (!leaf) { note.textContent = 'Digite um nome (letras e números).'; return; }
+    const to = parentOf(from) + '/' + leaf;
+    if (to === from) { upEl('renamePastaInline').hidden = true; return; }
+    const resuming = renamePending && renamePending.from === from && renamePending.to === to;
+    if (!resuming && folderList().indexOf(to) !== -1) { note.textContent = 'Já existe uma pasta ' + leaf + ' aqui.'; return; }
+    if (upBusy) { note.textContent = 'Espere o envio terminar.'; return; }
+    renameBusy = true; renamePending = { from, to }; upEl('renamePastaConfirm').disabled = true;
+    const call = async (url, method, body) => {
+      const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: body ? JSON.stringify(body) : undefined });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'falhou');
+      if (j.niches) niches = j.niches;
+      if (j.items) libraryItems = j.items;
+      return j;
+    };
+    try {
+      note.textContent = 'Renomeando…';
+      await call(NICHES_API, 'POST', { code: leaf, parent: parentOf(from) });
+      for (const kid of childFolders(from)) await call(NICHES_API + '/move', 'POST', { path: kid, parent: to });
+      const mine = libraryItems.filter(it => itemCategory(it) === from).map(it => it.id);
+      for (let i = 0; i < mine.length; i++) { note.textContent = 'Movendo anúncio ' + (i + 1) + ' de ' + mine.length + '…'; await call(LIBRARY_API + '/' + mine[i] + '/category', 'POST', { category: to }); }
+      try { await call(NICHES_API + '/' + encodeURIComponent(from), 'DELETE'); }
+      catch (e) { await new Promise(res => setTimeout(res, 1500)); await call(NICHES_API + '/' + encodeURIComponent(from), 'DELETE'); }
+      renamePending = null;
+      galleryExpanded = new Set(Array.from(galleryExpanded).map(c => remapPath(c, from, to))); saveExpanded();
+      renderNicheSelect();
+      openGalleryFolder(to);
+      refreshLibraryViews();
+      upEl('galleryUploadNote').textContent = '✓ Pasta renomeada para ' + folderPathLabel(to) + '.';
+    } catch (e) {
+      note.textContent = 'Parei no meio (' + (e.message || 'falha') + '). Clique em Renomear de novo que eu continuo de onde parou; nada foi apagado.';
+      renderGalleryPanel();
     }
-    input.value = '';
-    nameInput.value = '';
-    document.getElementById('addAdsInline').hidden = true;
-    note.textContent = sent + ' enviado(s)' +
-      (skipped.length ? ', ' + skipped.length + ' já existiam nessa pasta e foram ignorados: ' + Array.from(new Set(skipped)).join(', ') : '') + '.';
-  });
+    renameBusy = false; upEl('renamePastaConfirm').disabled = false;
+  }
+  upEl('renamePastaBtn').addEventListener('click', () => openFolderRename(galleryOpenFolder));
+  upEl('renamePastaConfirm').addEventListener('click', renameFolder);
+  upEl('renamePastaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') renameFolder(); if (e.key === 'Escape') upEl('renamePastaInline').hidden = true; });
+  upEl('renamePastaCancel').addEventListener('click', () => { if (!renameBusy) upEl('renamePastaInline').hidden = true; });
 
   function renderMediaDatalist(){
     const dl = document.getElementById('mediaNamesList');
