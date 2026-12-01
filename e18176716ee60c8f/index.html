@@ -4073,8 +4073,17 @@
   const CT_AN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg>';
   const CT_AN_COLS = [['cost', 'Gasto'], ['ic', 'IC'], ['custoIc', 'CPA IC'], ['venda', 'Vendas'], ['cpa', 'CPA'], ['fat', 'Receita'], ['lucro', 'Lucro'], ['roas', 'ROAS']];
   const ctAnDays = () => { const t = todayKeyBR(); return Array.from({ length: 7 }, (_, i) => shiftDateKey(t, -i)); }; // [today, yesterday, ... 6 days ago]
-  function ctAnOpen(id){
-    ctAn = { id, ads: new Set(), failed: {}, msg: '', loading: false };
+  // what the open analysis is about: { c: campaign, a: ad set when the analysis is of one ad set }
+  function ctAnFind(){
+    if (!ctAn) return null;
+    for (const c of campaigns) {
+      if (ctAn.type !== 'adset') { if (c.id === ctAn.id) return { c, a: null }; continue; }
+      const a = (c.adSets || []).find(x => x.id === ctAn.id); if (a) return { c, a };
+    }
+    return null;
+  }
+  function ctAnOpen(id, type){
+    ctAn = { id, type: type === 'adset' ? 'adset' : 'campaign', ads: new Set(), failed: {}, msg: '', loading: false };
     renderCampanhas(); window.scrollTo(0, 0); ctAnLoad();
   }
   function ctAnClose(){ ctAn = null; renderCampanhas(); }
@@ -4129,10 +4138,11 @@
     return '<label class="toggle-switch small"><input type="checkbox" data-an-status="' + o.id + '" data-an-type="' + type + '" data-account-key="' + c.accountKey + '"' + (o.status === 'ON' ? ' checked' : '') + '><span class="toggle-track"></span></label>';
   }
   function ctAnRender(){
-    const panel = document.getElementById('campAnPanel'), c = campaigns.find(x => x.id === ctAn.id);
-    if (!c) return;
+    const panel = document.getElementById('campAnPanel'), found = ctAnFind();
+    if (!found) return;
+    const c = found.c, one = found.a, top = one || c; // `one` = analysis of a single ad set
     // keep the sideways position of each table when the screen refreshes
-    const lefts = [...panel.querySelectorAll('.table-scroll')].map(x => x.scrollLeft), sameCamp = panel.dataset.camp === c.id;
+    const lefts = [...panel.querySelectorAll('.table-scroll')].map(x => x.scrollLeft), sameCamp = panel.dataset.camp === top.id;
     const sub = subAccounts[c.adAccountId] ? subDisplayName(c.adAccountId) : c.adAccountName;
     const pill = (on, txt) => '<span class="roas-pill ' + (on ? 'good' : 'bad') + '">' + txt + '</span>';
     const spent7 = (a) => { const t = ctAnSum('adset', a, ctAnDays()); return t ? t.cost : (a.todayCost || 0); };
@@ -4148,20 +4158,28 @@
         '<span class="an-right">' + budgetEditHtml(a.id, c.accountKey, a.budget) + (ads.length ? '<button type="button" class="select-all-btn" data-an-ads="' + a.id + '">' + (open ? 'Esconder anúncios' : 'Ver anúncios (' + ads.length + ')') + '</button>' : '') + '</span></div>' +
         ctAnTable('adset', a) + (open ? '<div class="an-ads">' + ads.map(ad => adCard(a, ad)).join('') + '</div>' : '') + '</div>';
     };
-    panel.dataset.camp = c.id;
-    panel.innerHTML = '<div class="an-head"><button type="button" class="select-all-btn" data-an-back>‹ Voltar</button>' + ctAnSwitch('campaign', c, c) +
-      '<div><div class="an-title">' + ccEsc(c.name) + '<button type="button" class="ct-copy" data-an-copy title="Copiar nome">' + CT_COPY_ICON + '</button>' + pill(!!c.reallyActive, c.reallyActive ? 'Ativa' : 'Inativa') + '</div>' +
-      '<div class="an-sub">' + ccEsc(sub) + ' · ID ' + c.id + (c.activeBudget != null ? ' · orçamento ligado ' + fmtUSD(c.activeBudget) + '/dia' : '') + '</div></div>' +
-      '<span class="an-right"><span class="cell-muted">' + ccEsc(ctAn.msg) + '</span><button type="button" class="select-all-btn" data-an-refresh' + (ctAn.loading ? ' disabled' : '') + '>Atualizar</button></span></div>' +
-      '<div class="an-h3">Campanha</div><div class="an-main">' + ctAnTable('campaign', c) + '</div>' +
-      '<div class="an-h3">Conjuntos (' + sets.length + ')</div>' + (sets.map(setCard).join('') || '<div class="empty-state">Campanha sem conjuntos.</div>') +
+    panel.dataset.camp = top.id;
+    const adsOf = one ? (one.ads || []).slice().sort((x, y) => ((ctAnSum('ad', y, ctAnDays()) || {}).cost || 0) - ((ctAnSum('ad', x, ctAnDays()) || {}).cost || 0)) : [];
+    const running = one ? c.status === 'ON' && one.status === 'ON' && one.adsOn > 0 : !!c.reallyActive;
+    const subLine = one ? 'Campanha: ' + ccEsc(c.name) + ' · ' + ccEsc(sub) + ' · ID ' + one.id
+      : ccEsc(sub) + ' · ID ' + c.id + (c.activeBudget != null ? ' · orçamento ligado ' + fmtUSD(c.activeBudget) + '/dia' : '');
+    const body = one
+      ? '<div class="an-h3">Conjunto</div><div class="an-main">' + ctAnTable('adset', one) + '</div>' +
+        '<div class="an-h3">Anúncios (' + adsOf.length + ')</div>' + (adsOf.map(ad => adCard(one, ad)).join('') || '<div class="empty-state">Conjunto sem anúncios.</div>')
+      : '<div class="an-h3">Campanha</div><div class="an-main">' + ctAnTable('campaign', c) + '</div>' +
+        '<div class="an-h3">Conjuntos (' + sets.length + ')</div>' + (sets.map(setCard).join('') || '<div class="empty-state">Campanha sem conjuntos.</div>');
+    panel.innerHTML = '<div class="an-head"><button type="button" class="select-all-btn" data-an-back>‹ Voltar</button>' + ctAnSwitch(one ? 'adset' : 'campaign', c, top) +
+      '<div><div class="an-title">' + ccEsc(top.name) + '<button type="button" class="ct-copy" data-an-copy title="Copiar nome">' + CT_COPY_ICON + '</button>' + pill(running, running ? (one ? 'Ativo' : 'Ativa') : (one ? 'Inativo' : 'Inativa')) + '</div>' +
+      '<div class="an-sub">' + subLine + '</div></div>' +
+      '<span class="an-right"><span class="cell-muted">' + ccEsc(ctAn.msg) + '</span>' + (one ? budgetEditHtml(one.id, c.accountKey, one.budget) : '') + '<button type="button" class="select-all-btn" data-an-refresh' + (ctAn.loading ? ' disabled' : '') + '>Atualizar</button></span></div>' +
+      body +
       '<p class="an-note">Hoje vem ao vivo; os outros dias, do relatório da NewsBreak (fuso de Brasília). Vendas e receita são do pixel da NewsBreak, e podem diferir do RedTrack. “Desde o início” e as vendas do RedTrack ainda não entram: precisam de mudança no servidor.</p>';
     if (sameCamp) panel.querySelectorAll('.table-scroll').forEach((x, i) => { if (lefts[i]) { ctKeepingScroll = true; x.scrollLeft = lefts[i]; requestAnimationFrame(() => { ctKeepingScroll = false; }); } });
     panel.querySelector('[data-an-back]').addEventListener('click', ctAnClose);
     panel.querySelector('[data-an-refresh]').addEventListener('click', () => { ctAn.failed = {}; ctAnLoad(true); });
     panel.querySelector('[data-an-copy]').addEventListener('click', (e) => {
       const b = e.currentTarget, done = () => { b.classList.add('done'); b.innerHTML = CT_DONE_ICON; };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c.name).then(done, () => prompt('Copie o nome:', c.name)); else prompt('Copie o nome:', c.name);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(top.name).then(done, () => prompt('Copie o nome:', top.name)); else prompt('Copie o nome:', top.name);
     });
     panel.querySelectorAll('[data-an-ads]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.anAds; if (ctAn.ads.has(id)) ctAn.ads.delete(id); else ctAn.ads.add(id); renderCampanhas(); }));
     panel.querySelectorAll('[data-an-status]').forEach(x => x.addEventListener('change', () => {
@@ -4400,7 +4418,8 @@
         ? '<td class="r num">' + budgetEditHtml(r.id, r.accountKey, r.budget) + '</td>'
         : '<td class="r num">' + (r.budget != null ? fmtUSD(r.budget) : '<span class="cell-muted">–</span>') + '</td>';
       const copyBtn = '<button type="button" class="ct-copy" data-ct-copy="' + r.id + '" title="Copiar nome" aria-label="Copiar nome">' + CT_COPY_ICON + '</button>';
-      const anBtn = campTab === 'campaigns' ? '<button type="button" class="ct-copy ct-an" data-ct-an="' + r.id + '" title="Análise da campanha (dia a dia, 7 e 30 dias)" aria-label="Análise da campanha">' + CT_AN_ICON + '</button>' : '';
+      const anWhat = campTab === 'adsets' ? 'do conjunto' : 'da campanha';
+      const anBtn = campTab !== 'ads' ? '<button type="button" class="ct-copy ct-an" data-ct-an="' + r.id + '" data-ct-an-type="' + r.type + '" title="Análise ' + anWhat + ' (dia a dia, 7 e 30 dias)" aria-label="Análise ' + anWhat + '">' + CT_AN_ICON + '</button>' : '';
       return '<tr class="' + (r.active ? '' : 'is-off') + (ctSel[campTab].has(r.id) ? ' is-sel' : '') + '">' +
         '<td class="c"><input type="checkbox" data-ct-check="' + r.id + '"' + (ctSel[campTab].has(r.id) ? ' checked' : '') + '></td>' +
         '<td class="c"><label class="toggle-switch small"><input type="checkbox" data-t-status="' + r.id + '" data-t-type="' + r.type + '" data-account-key="' + r.accountKey + '"' + (r.on ? ' checked' : '') + '><span class="toggle-track"></span></label></td>' +
@@ -4445,7 +4464,7 @@
       const manual = () => prompt('Copie o nome:', row.name);
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(row.name).then(done, manual); else manual();
     }));
-    wrap.querySelectorAll('[data-ct-an]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); ctAnOpen(b.dataset.ctAn); }));
+    wrap.querySelectorAll('[data-ct-an]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); ctAnOpen(b.dataset.ctAn, b.dataset.ctAnType); }));
     wrap.querySelectorAll('[data-ct-open]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.ctOpen;
       if (campTab === 'campaigns') { ctSel.campaigns = new Set([id]); ctSel.adsets = new Set(); campTab = 'adsets'; }
@@ -4669,7 +4688,7 @@
     if (ctHandBusy()) { clearTimeout(ctDeferred); ctDeferred = setTimeout(renderCampanhas, 400); return; }
     renderCampSourcePills();
     const src = TRAFFIC_SOURCES.find(x => x.key === campSource);
-    const anOpen = src.connected && ctAn && campaigns.some(c => c.id === ctAn.id);
+    const anOpen = src.connected && ctAn && !!ctAnFind();
     document.getElementById('campNbPanel').hidden = !src.connected || !!anOpen;
     document.getElementById('campAnPanel').hidden = !anOpen;
     document.getElementById('campOtherPanel').hidden = src.connected;
