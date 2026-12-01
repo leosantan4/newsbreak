@@ -552,7 +552,8 @@
   .an-table tr.sum.first td{border-top:2px solid var(--line);}
   .an-ads{padding:10px 0 0; border-top:1px solid var(--line);}
   .an-ads .an-card{margin:0 12px 10px;}
-  .an-thumb{width:34px; height:34px; border-radius:6px; object-fit:cover; background:var(--neutral-bg);}
+  .an-thumb{width:34px; height:34px; border-radius:6px; object-fit:cover; background:var(--neutral-bg); flex:none;}
+  .an-card-head .vsc-controller, .media-item .vsc-controller, .gal-row .vsc-controller, .ctable-ident .vsc-controller, .rej-editing-item .vsc-controller, .rej-pick-item .vsc-controller{display:none !important;}
   .an-note{padding:6px 18px 16px; font-size:11.5px; color:var(--muted);}
   .ctable th, .ctable td{padding:8px 10px;}
   .ctable thead tr th{text-align:center !important;} /* titles centred */
@@ -3905,8 +3906,8 @@
   const CT_SERVER_RANGES = ['TODAY', 'YESTERDAY', 'LAST_3_DAYS', 'LAST_7_DAYS', 'LAST_14_DAYS', 'LAST_30_DAYS', 'MONTH_TO_DATE'];
   const CT_RANGE_MAX = 31;
   function ctDrpPresets(){
-    const r = drpRanges();
-    return [['TODAY', 'Hoje', r.today], ['YESTERDAY', 'Ontem', r.yesterday], ['LAST_3_DAYS', 'Últimos 3 dias', r.d3], ['LAST_7_DAYS', 'Últimos 7 dias', r.d7], ['LAST_14_DAYS', 'Últimos 14 dias', r.d14], ['LAST_30_DAYS', 'Últimos 30 dias', r.d30], ['MONTH_TO_DATE', 'Este mês', r.month], ['LASTMONTH', 'Mês passado', r.lastMonth]].map(([key, label, range]) => ({ key, label, range }));
+    const r = drpRanges(), t = todayKeyBR(), before = (n) => [shiftDateKey(t, -n), shiftDateKey(t, -1)]; // these NewsBreak periods stop at yesterday
+    return [['TODAY', 'Hoje', r.today], ['YESTERDAY', 'Ontem', r.yesterday], ['LAST_3_DAYS', 'Últimos 3 dias (sem hoje)', before(3)], ['LAST_7_DAYS', 'Últimos 7 dias (sem hoje)', before(7)], ['LAST_14_DAYS', 'Últimos 14 dias (sem hoje)', before(14)], ['LAST_30_DAYS', 'Últimos 30 dias (sem hoje)', before(30)], ['MONTH_TO_DATE', 'Este mês', r.month], ['LASTMONTH', 'Mês passado', r.lastMonth]].map(([key, label, range]) => ({ key, label, range }));
   }
   function ctDrpValue(){
     if (ctIsDate(ctPeriod)) return { preset: null, start: ctPeriod.slice(5), end: ctPeriod.slice(5) };
@@ -4116,14 +4117,16 @@
   }
   function ctAnTable(type, o){
     const days = ctAnDays(), name = (d) => { const f = fmtDate(d); return f.wd + ' ' + f.short; };
-    const month = ctMetrics.LAST_30_DAYS ? ((ctMetrics.LAST_30_DAYS.data[type] || {})[o.id] || { cost: 0, ic: 0, venda: 0, faturamento: 0 }) : (ctAn.failed.LAST_30_DAYS ? false : null);
+    // NewsBreak's "last 30 days" stops at yesterday: today (live) is added so this total never comes out smaller than the 7 days
+    const m30 = ctMetrics.LAST_30_DAYS, today = ctAnSum(type, o, [days[0]]);
+    const month = m30 ? ctMergeDays([{ campaign: {}, adset: {}, ad: {}, [type]: { [o.id]: (m30.data[type] || {})[o.id] || {} } }, { campaign: {}, adset: {}, ad: {}, [type]: { [o.id]: today || {} } }])[type][o.id] : (ctAn.failed.LAST_30_DAYS ? false : null);
     const rows = [
       { label: 'Hoje (parcial)', d: ctAnSum(type, o, [days[0]]) },
       { label: 'Ontem · ' + fmtDateShort(days[1]), d: ctAnSum(type, o, [days[1]]) },
       { label: name(days[2]), d: ctAnSum(type, o, [days[2]]) },
       { label: name(days[3]), d: ctAnSum(type, o, [days[3]]) },
       { label: '7 dias (' + fmtDateShort(days[6]) + ' a hoje)', d: ctAnSum(type, o, days), cls: 'sum first' },
-      { label: '30 dias (NewsBreak)', d: month, cls: 'sum' },
+      { label: '30 dias + hoje', d: month, cls: 'sum' },
     ];
     const body = rows.map(r => {
       if (!r.d) return '<tr class="' + (r.cls || '') + '"><td class="l">' + r.label + '</td><td class="r" colspan="' + CT_AN_COLS.length + '"><span class="cell-muted">' + (r.d === false ? 'não carregou (use Atualizar)' : 'carregando…') + '</span></td></tr>';
