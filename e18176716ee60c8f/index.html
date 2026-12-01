@@ -1167,7 +1167,7 @@
     <div id="painelView">
       <div class="pill-row source-pills" style="margin-bottom:14px;"></div>
       <section class="panel src-other-panel"><div class="step-head"><div class="step-head-left"><span class="step-title" data-src-title></span></div></div><div class="empty-state" data-src-body></div></section>
-      <div class="tabs period" id="periodTabs"></div>
+      <div class="period-row"><div class="tabs period" id="periodTabs"></div><div id="dashDrp"></div></div>
 
       <section class="summary-grid" id="summaryGrid"></section>
 
@@ -1207,11 +1207,7 @@
         </div>
         <div class="ct-toolbar">
           <input type="text" id="campSearchInput" class="camp-search ct-search" placeholder="Buscar por nome ou ID…">
-          <select id="ctPeriod" class="camp-search" title="Período das métricas">
-            <option value="TODAY">Hoje</option><option value="YESTERDAY">Ontem</option><option value="LAST_3_DAYS">Últimos 3 dias</option>
-            <option value="LAST_7_DAYS">Últimos 7 dias</option><option value="LAST_14_DAYS">Últimos 14 dias</option><option value="LAST_30_DAYS">Últimos 30 dias</option><option value="MONTH_TO_DATE">Este mês</option><option value="DATE">Escolher um dia…</option>
-          </select>
-          <input type="date" id="ctDate" class="camp-search ct-date" title="Dia" hidden>
+          <div id="ctDrp"></div>
           <label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" id="ctSpentOnly"> Só com gasto</label>
           <select id="ctStatus" class="camp-search" title="Status">
             <option value="all">Todos os status</option><option value="active">Ativos</option><option value="inactive">Inativos</option>
@@ -1611,6 +1607,47 @@
   .period-date.active{border-color:var(--accent); color:var(--ink); background:color-mix(in srgb, var(--accent) 10%, var(--surface-raised));}
   .period-date input{border:none; background:transparent; font:inherit; font-size:12.5px; color:var(--ink); padding:2px 4px; width:auto; outline:none; cursor:pointer;}
   .ct-date{width:auto !important;}
+  .period-row{display:flex; align-items:flex-start; gap:12px; flex-wrap:wrap;}
+  .period-row > .tabs.period{margin-right:0;}
+  .drp{position:relative; display:inline-block;}
+  .drp-bar{display:inline-flex; align-items:stretch; border:1px solid var(--line); border-radius:10px; background:var(--surface-raised); overflow:hidden;}
+  .drp-bar button{border:none; background:none; color:var(--ink); font:inherit; cursor:pointer;}
+  .drp-bar button:hover:not(:disabled){background:var(--neutral-bg);}
+  .drp-step{width:36px; font-size:19px !important; line-height:1; color:var(--muted) !important;}
+  .drp-step:disabled{opacity:.3; cursor:default !important;}
+  .drp-btn{display:flex; align-items:center; justify-content:center; gap:8px; min-width:178px; padding:9px 12px; font-size:13px !important; font-weight:500 !important; border-left:1px solid var(--line) !important; border-right:1px solid var(--line) !important; white-space:nowrap; text-transform:none; letter-spacing:0;}
+  .drp-btn svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
+  .drp-pop{position:absolute; top:calc(100% + 6px); left:0; z-index:80; display:flex; background:var(--surface-raised); border:1px solid var(--line); border-radius:14px; box-shadow:0 14px 40px rgba(0,0,0,.18); text-align:left;}
+  .drp-pop[hidden]{display:none;}
+  .drp-presets{display:flex; flex-direction:column; padding:8px; gap:2px; border-right:1px solid var(--line); min-width:150px;}
+  .drp-presets button{border:none; background:none; color:var(--ink); font:inherit; font-size:13px; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer; white-space:nowrap;}
+  .drp-presets button:hover{background:var(--neutral-bg);}
+  .drp-presets button.on{background:var(--accent); color:var(--accent-ink);}
+  .drp-main{display:flex; flex-direction:column;}
+  .drp-months{display:flex;}
+  .drp-month{padding:10px 14px 6px; width:274px;}
+  .drp-month + .drp-month{border-left:1px solid var(--line);}
+  .drp-head{display:grid; grid-template-columns:30px 1fr 30px; align-items:center; gap:6px; margin-bottom:6px;}
+  .drp-head > div{display:flex; justify-content:center; gap:6px;}
+  .drp-head select{border:none; background:transparent; color:var(--ink); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; width:auto; padding:4px 2px;}
+  .drp-nav{width:30px; height:30px; border:none; background:none; color:var(--ink); font-size:20px; line-height:1; border-radius:8px; cursor:pointer;}
+  .drp-nav:hover:not(:disabled){background:var(--neutral-bg);}
+  .drp-nav:disabled{opacity:.25; cursor:default;}
+  .drp-grid{display:grid; grid-template-columns:repeat(7,1fr); row-gap:3px;}
+  .drp-grid span{font-size:11px; color:var(--muted); text-align:center; padding:4px 0;}
+  .drp-day{height:34px; border:1px solid transparent; background:none; color:var(--ink); font:inherit; font-size:13px; cursor:pointer; border-radius:999px; font-variant-numeric:tabular-nums;}
+  .drp-day:hover:not(:disabled){background:var(--neutral-bg);}
+  .drp-day:disabled{color:var(--muted); opacity:.35; cursor:default;}
+  .drp-day.today{border-color:var(--ink);}
+  .drp-day.in, .drp-day.in:hover:not(:disabled){background:color-mix(in srgb, var(--ink) 13%, transparent); border-radius:0;}
+  .drp-day.edge, .drp-day.edge:hover:not(:disabled){background:var(--accent); color:var(--accent-ink); border-radius:999px;}
+  .drp-foot{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 14px 10px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); min-height:44px;}
+  .drp-foot button{border:none; background:var(--accent); color:var(--accent-ink); font:inherit; font-size:12px; font-weight:500; padding:7px 12px; border-radius:8px; cursor:pointer; white-space:nowrap;}
+  @media (max-width:700px){
+    .drp-pop{position:fixed; left:8px; right:8px; top:auto; bottom:8px; flex-direction:column; max-height:82vh; overflow:auto;}
+    .drp-presets{flex-direction:row; flex-wrap:wrap; border-right:none; border-bottom:1px solid var(--line);}
+    .drp-month{width:100%;}
+  }
   .ct-spent{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:400; text-transform:none; letter-spacing:0; margin:0; cursor:pointer; white-space:nowrap;}
   .ct-spent input{width:auto; padding:0; margin:0; accent-color:var(--accent);}
   .log-toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 18px 10px;}
@@ -3050,10 +3087,108 @@
     dt.setUTCDate(dt.getUTCDate() + deltaDays);
     return dt.toISOString().slice(0,10);
   }
+  function daysBetween(s, e){ const out = []; for (let d = s; d <= e && out.length < 400; d = shiftDateKey(d, 1)) out.push(d); return out; }
+  // shortcuts shared by the calendars; keys are the caller's own
+  function drpRanges(){
+    const t = todayKey(), y = shiftDateKey(t, -1), back = (n) => [shiftDateKey(t, -(n - 1)), t], first = t.slice(0, 8) + '01', lastEnd = shiftDateKey(first, -1);
+    return { today: [t, t], yesterday: [y, y], d3: back(3), d7: back(7), d14: back(14), d30: back(30), month: [first, t], lastMonth: [lastEnd.slice(0, 8) + '01', lastEnd] };
+  }
+
+  // ---- Calendário de período, um controle só: ‹ › andam 1 dia; atalhos e calendário abrem no mesmo lugar ----
+  // opts: presets [{key, label, range:[start, end]}], value() -> {preset|null, start, end}, pick(presetKey|null, start, end)
+  function drp(host, opts){
+    if (!host) return;
+    let st = host._drp;
+    if (!st) {
+      st = host._drp = { open: false, from: null, hover: null, y: 0, m: 0 };
+      host.classList.add('drp');
+      host.innerHTML = '<div class="drp-bar"><button type="button" class="drp-step" data-drp-step="-1" title="Um dia antes">‹</button>' +
+        '<button type="button" class="drp-btn" data-drp-open title="Escolher o período"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span></span></button>' +
+        '<button type="button" class="drp-step" data-drp-step="1" title="Um dia depois">›</button></div><div class="drp-pop" hidden></div>';
+      host.addEventListener('click', (e) => drpClick(host, e));
+      host.addEventListener('change', (e) => {
+        const sel = e.target.closest('[data-drp-sel]'); if (!sel) return;
+        const box = sel.closest('.drp-month'), mm = Number(box.querySelector('[data-drp-sel="m"]').value), yy = Number(box.querySelector('[data-drp-sel="y"]').value), off = Number(box.dataset.off);
+        const idx = yy * 12 + mm + off; st.y = Math.floor(idx / 12); st.m = idx % 12; drpRender(host);
+      });
+      host.addEventListener('mouseover', (e) => { const d = e.target.closest('[data-drp-day]'); if (d && st.from && !d.disabled) { st.hover = d.dataset.drpDay; drpPaint(host); } });
+      document.addEventListener('pointerdown', (e) => { if (st.open && !host.contains(e.target)) drpShow(host, false); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.open) drpShow(host, false); });
+    }
+    st.opts = opts;
+    drpLabel(host);
+  }
+  function drpLabel(host){
+    const st = host._drp, v = st.opts.value(), t = todayKey(), y = shiftDateKey(t, -1);
+    const p = v.preset && st.opts.presets.find(x => x.key === v.preset);
+    const one = (d) => { const f = fmtDate(d); return f.wd + ' ' + f.short + (d.slice(0, 4) !== t.slice(0, 4) ? '/' + d.slice(0, 4) : ''); };
+    const text = v.start === v.end ? (v.start === t ? 'Hoje · ' + fmtDateShort(t) : v.start === y ? 'Ontem · ' + fmtDateShort(y) : one(v.start))
+      : (p ? p.label : fmtDateShort(v.start) + ' – ' + fmtDateShort(v.end));
+    host.querySelector('.drp-btn span').textContent = text;
+    host.querySelector('[data-drp-step="1"]').disabled = v.end >= t;
+  }
+  function drpShow(host, open){
+    const st = host._drp, pop = host.querySelector('.drp-pop');
+    st.open = open; st.from = null; st.hover = null; pop.hidden = !open;
+    if (!open) return;
+    const end = st.opts.value().end; st.y = Number(end.slice(0, 4)); st.m = Number(end.slice(5, 7)) - 1; // the month shown on the right
+    drpRender(host);
+  }
+  function drpRender(host){
+    const st = host._drp, pop = host.querySelector('.drp-pop'), t = todayKey(), v = st.opts.value();
+    const two = window.innerWidth >= 1000, count = two ? 2 : 1, last = st.y * 12 + st.m, thisIdx = Number(t.slice(0, 4)) * 12 + Number(t.slice(5, 7)) - 1;
+    const years = []; for (let yy = 2025; yy <= Number(t.slice(0, 4)); yy++) years.push(yy);
+    const months = Array.from({ length: count }, (_, i) => {
+      const idx = last - (count - 1 - i), y = Math.floor(idx / 12), m = idx % 12, off = count - 1 - i;
+      const lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      let cells = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(w => '<span>' + w + '</span>').join('') + '<span></span>'.repeat(lead);
+      for (let d = 1; d <= days; d++) { const key = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); cells += '<button type="button" class="drp-day' + (key === t ? ' today' : '') + '" data-drp-day="' + key + '"' + (key > t ? ' disabled' : '') + '>' + d + '</button>'; }
+      return '<div class="drp-month" data-off="' + off + '"><div class="drp-head">' +
+        (i === 0 ? '<button type="button" class="drp-nav" data-drp-month="-1" title="Mês anterior">‹</button>' : '<span></span>') +
+        '<div><select data-drp-sel="m">' + MONTHS_FULL.map((n, k) => '<option value="' + k + '"' + (k === m ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><select data-drp-sel="y">' + years.map(yy => '<option' + (yy === y ? ' selected' : '') + '>' + yy + '</option>').join('') + '</select></div>' +
+        (i === count - 1 ? '<button type="button" class="drp-nav" data-drp-month="1" title="Próximo mês"' + (last >= thisIdx ? ' disabled' : '') + '>›</button>' : '<span></span>') +
+        '</div><div class="drp-grid">' + cells + '</div></div>';
+    }).join('');
+    pop.innerHTML = '<div class="drp-presets">' + st.opts.presets.map(p => '<button type="button" data-drp-preset="' + p.key + '" class="' + (v.preset === p.key ? 'on' : '') + '">' + p.label + '</button>').join('') + '</div>' +
+      '<div class="drp-main"><div class="drp-months">' + months + '</div><div class="drp-foot">' +
+      (st.from ? '<span>Início ' + fmtDateShort(st.from) + ': clique no último dia</span><button type="button" data-drp-one>Ver só ' + fmtDateShort(st.from) + '</button>' : '<span>Clique no primeiro e no último dia (o mesmo dia 2x = só ele)</span>') + '</div></div>';
+    drpPaint(host);
+    pop.style.left = '0'; pop.style.right = 'auto';
+    if (window.innerWidth > 700 && pop.getBoundingClientRect().right > window.innerWidth - 12) { const hr = host.getBoundingClientRect(); pop.style.left = Math.max(12 - hr.left, window.innerWidth - 12 - hr.left - pop.offsetWidth) + 'px'; }
+  }
+  function drpPaint(host){
+    const st = host._drp, v = st.opts.value();
+    let a = v.start, b = v.end;
+    if (st.from) { const h = st.hover || st.from; a = st.from < h ? st.from : h; b = st.from < h ? h : st.from; }
+    host.querySelectorAll('[data-drp-day]').forEach(x => {
+      const d = x.dataset.drpDay, edge = d === a || d === b;
+      x.classList.toggle('edge', edge); x.classList.toggle('in', !edge && d > a && d < b);
+    });
+  }
+  function drpClick(host, e){
+    const st = host._drp, t = e.target.closest('button'); if (!t || !host.contains(t) || t.disabled) return;
+    const done = (preset, s, en) => { drpShow(host, false); st.opts.pick(preset, s, en); drpLabel(host); };
+    if (t.hasAttribute('data-drp-open')) return drpShow(host, !st.open);
+    if (t.dataset.drpStep) { // moves the whole period one day back/forward
+      const v = st.opts.value(), n = Number(t.dataset.drpStep), s = shiftDateKey(v.start, n), en = shiftDateKey(v.end, n);
+      if (en <= todayKey()) done(null, s, en);
+      return;
+    }
+    if (t.dataset.drpPreset) { const p = st.opts.presets.find(x => x.key === t.dataset.drpPreset); return done(p.key, p.range[0], p.range[1]); }
+    if (t.dataset.drpMonth) { const idx = st.y * 12 + st.m + Number(t.dataset.drpMonth); st.y = Math.floor(idx / 12); st.m = idx % 12; return drpRender(host); }
+    if (t.hasAttribute('data-drp-one')) return done(null, st.from, st.from);
+    if (t.dataset.drpDay) {
+      const d = t.dataset.drpDay;
+      if (!st.from) { st.from = d; st.hover = d; return drpRender(host); }
+      const a = st.from < d ? st.from : d, b = st.from < d ? d : st.from;
+      return done(null, a, b);
+    }
+  }
   function periodDates(p){
     const tk = todayKey();
     if (p === 'yesterday') return [shiftDateKey(tk,-1)];
     if (/^date:\d{4}-\d{2}-\d{2}$/.test(p)) return [p.slice(5)];
+    if (/^range:\d{4}-\d{2}-\d{2}:\d{4}-\d{2}-\d{2}$/.test(p)) { const [, a, b] = p.split(':'); return daysBetween(a, b); }
     if (p === '7d'){ const a=[]; for(let i=6;i>=0;i--) a.push(shiftDateKey(tk,-i)); return a; }
     if (p === '14d'){ const a=[]; for(let i=13;i>=0;i--) a.push(shiftDateKey(tk,-i)); return a; }
     if (p === 'month'){ const [y,m,d]=tk.split('-').map(Number); const a=[]; for(let day=1; day<=d; day++) a.push(y+'-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0')); return a; }
@@ -3326,13 +3461,25 @@
 
   let dashShowZero = false;
   const isDatePeriod = (p) => /^date:\d{4}-\d{2}-\d{2}$/.test(p);
-  function periodLabelOf(p){ if (isDatePeriod(p)) { const { wd, short } = fmtDate(p.slice(5)); return wd + ' ' + short; } return (PERIODS.find(x => x.key === p) || {}).label || ''; }
+  const DASH_FIXED = ['today', 'yesterday', '7d', '14d', 'month'];
+  function dashPresets(){
+    const r = drpRanges();
+    return [['today', 'Hoje', r.today], ['yesterday', 'Ontem', r.yesterday], ['d3', 'Últimos 3 dias', r.d3], ['7d', 'Últimos 7 dias', r.d7], ['14d', 'Últimos 14 dias', r.d14], ['d30', 'Últimos 30 dias', r.d30], ['month', 'Este mês', r.month], ['lastMonth', 'Mês passado', r.lastMonth]].map(([key, label, range]) => ({ key, label, range }));
+  }
+  function dashPeriodValue(){
+    const d = periodDates(period);
+    return { preset: DASH_FIXED.indexOf(period) !== -1 ? period : null, start: d[0], end: d[d.length - 1] };
+  }
+  function dashPick(preset, s, e){
+    period = preset && DASH_FIXED.indexOf(preset) !== -1 ? preset : s === e ? (s === todayKey() ? 'today' : 'date:' + s) : 'range:' + s + ':' + e;
+    dashShowZero = false; savePref('period', period); renderAll();
+  }
+  function periodLabelOf(p){ if (/^range:/.test(p)) { const [, a, b] = p.split(':'); return fmtDateShort(a) + ' – ' + fmtDateShort(b); } if (isDatePeriod(p)) { const { wd, short } = fmtDate(p.slice(5)); return wd + ' ' + short; } return (PERIODS.find(x => x.key === p) || {}).label || ''; }
   function renderPeriodTabs(){
     const wrap = document.getElementById('periodTabs');
-    wrap.innerHTML = PERIODS.map(p => '<button class="tab small' + (period===p.key?' active':'') + '" data-period="' + p.key + '">' + p.label + '</button>').join('') +
-      '<label class="period-date' + (isDatePeriod(period) ? ' active' : '') + '" title="Escolher um dia"><span>Dia</span><input type="date" id="periodDate" max="' + todayKey() + '" value="' + (isDatePeriod(period) ? period.slice(5) : '') + '"></label>';
+    wrap.innerHTML = PERIODS.map(p => '<button class="tab small' + (period===p.key?' active':'') + '" data-period="' + p.key + '">' + p.label + '</button>').join('');
     wrap.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => { period = btn.dataset.period; dashShowZero = false; savePref('period', period); renderAll(); }));
-    document.getElementById('periodDate').addEventListener('change', (e) => { const v = e.target.value; if (!v) return; period = v === todayKey() ? 'today' : 'date:' + v; dashShowZero = false; savePref('period', period); renderAll(); });
+    drp(document.getElementById('dashDrp'), { presets: dashPresets(), value: dashPeriodValue, pick: dashPick });
   }
 
   function renderSummary(){
@@ -3731,7 +3878,20 @@
   let ctStatusF = 'active', campAccF = 'all', ctNicheF = 'all';
   let ctSpentOnly = false;
   const ctIsDate = (p) => /^DATE:\d{4}-\d{2}-\d{2}$/.test(p);
-  const ctPeriodLabel = (p) => ctIsDate(p) ? 'o dia ' + fmtDateShort(p.slice(5)) : (CT_PERIOD_LABEL[p] || p);
+  const ctIsRange = (p) => /^RANGE:\d{4}-\d{2}-\d{2}:\d{4}-\d{2}-\d{2}$/.test(p);
+  const ctPeriodLabel = (p) => ctIsDate(p) ? 'o dia ' + fmtDateShort(p.slice(5)) : ctIsRange(p) ? fmtDateShort(p.slice(6, 16)) + ' a ' + fmtDateShort(p.slice(17)) : (CT_PERIOD_LABEL[p] || p);
+  const CT_SERVER_RANGES = ['TODAY', 'YESTERDAY', 'LAST_3_DAYS', 'LAST_7_DAYS', 'LAST_14_DAYS', 'LAST_30_DAYS', 'MONTH_TO_DATE'];
+  const CT_RANGE_MAX = 31;
+  function ctDrpPresets(){
+    const r = drpRanges();
+    return [['TODAY', 'Hoje', r.today], ['YESTERDAY', 'Ontem', r.yesterday], ['LAST_3_DAYS', 'Últimos 3 dias', r.d3], ['LAST_7_DAYS', 'Últimos 7 dias', r.d7], ['LAST_14_DAYS', 'Últimos 14 dias', r.d14], ['LAST_30_DAYS', 'Últimos 30 dias', r.d30], ['MONTH_TO_DATE', 'Este mês', r.month], ['LASTMONTH', 'Mês passado', r.lastMonth]].map(([key, label, range]) => ({ key, label, range }));
+  }
+  function ctDrpValue(){
+    if (ctIsDate(ctPeriod)) return { preset: null, start: ctPeriod.slice(5), end: ctPeriod.slice(5) };
+    if (ctIsRange(ctPeriod)) return { preset: null, start: ctPeriod.slice(6, 16), end: ctPeriod.slice(17) };
+    const p = ctDrpPresets().find(x => x.key === ctPeriod) || ctDrpPresets()[0];
+    return { preset: p.key, start: p.range[0], end: p.range[1] };
+  }
   function ctResetDefaults(){ ctPeriod = 'TODAY'; ctStatusF = 'active'; ctSpentOnly = false; if (campV2Ready) ctFillSelects(); }
   // any day other than today: show everything that spent that day (whatever its status now); today: the active ones
   function ctApplyPeriodDefaults(){ if (ctPeriod === 'TODAY') { ctStatusF = 'active'; ctSpentOnly = false; } else { ctStatusF = 'all'; ctSpentOnly = true; } }
@@ -3886,14 +4046,64 @@
     return '<td class="r num">' + (v == null ? '<span class="cell-muted">–</span>' : CT_CATALOG[key].fmt(v)) + '</td>';
   }
 
-  function ctLoadMetrics(range, force){
+  // The server answers fixed presets or one day; any other period is loaded day by day and summed here.
+  const ctRangeJobs = {};
+  function ctMergeDays(parts){
+    const out = { campaign: {}, adset: {}, ad: {} }, div = (a, b, k) => b ? Math.round(a / b * (k || 1) * 10000) / 10000 : null;
+    parts.forEach(day => ['campaign', 'adset', 'ad'].forEach(type => Object.entries(day[type] || {}).forEach(([id, d]) => {
+      const t = out[type][id] || (out[type][id] = { cost: 0, ic: 0, venda: 0, faturamento: 0, impression: 0, click: 0 });
+      ['cost', 'ic', 'venda', 'faturamento', 'impression', 'click'].forEach(k => { t[k] += d[k] || 0; });
+    })));
+    ['campaign', 'adset', 'ad'].forEach(type => Object.values(out[type]).forEach(t => {
+      t.cost = Math.round(t.cost * 100) / 100; t.faturamento = Math.round(t.faturamento * 100) / 100;
+      t.custoIc = div(t.cost, t.ic); t.cpa = div(t.cost, t.venda); t.roas = div(t.faturamento, t.cost);
+      t.cpm = div(t.cost, t.impression, 1000); t.cpc = div(t.cost, t.click) || 0; t.ctr = div(t.click, t.impression, 100) || 0;
+    }));
+    return out;
+  }
+  function ctLoadRange(range, force){
+    const msg = document.getElementById('ctLoadMsg'), days = daysBetween(range.slice(6, 16), range.slice(17));
+    if (days.length > CT_RANGE_MAX) { msg.textContent = 'Escolha no máximo ' + CT_RANGE_MAX + ' dias.'; return Promise.resolve(); }
+    const cur = ctMetrics[range];
+    if (!force && cur && Date.now() - cur.ts < 45000) return Promise.resolve();
+    if (ctRangeJobs[range]) return ctRangeJobs[range];
+    const job = (async () => {
+      const today = todayKeyBR(), parts = [];
+      for (let i = 0; i < days.length; i++) {
+        const d = days[i], key = 'DATE:' + d;
+        if (ctPeriod !== range) return; // another period was chosen meanwhile
+        const have = ctMetrics[key];
+        if (!(have && Date.now() - have.ts < (d === today ? 45000 : 600000))) {
+          if (!cur) msg.textContent = 'Carregando dia ' + (i + 1) + ' de ' + days.length + '…';
+          await ctLoadMetrics(key, true, true);
+        }
+        // never show a total with a day missing
+        if (!ctMetrics[key]) { msg.textContent = 'Não consegui carregar ' + fmtDateShort(d) + '. Escolha o período de novo pra tentar outra vez.'; return; }
+        parts.push(ctMetrics[key].data);
+      }
+      ctMetrics[range] = { data: ctMergeDays(parts), ts: Date.now() };
+      msg.textContent = '';
+    })().finally(() => { delete ctRangeJobs[range]; });
+    ctRangeJobs[range] = job;
+    return job;
+  }
+  function ctDrpPick(preset, s, e){
+    ctPeriod = preset && CT_SERVER_RANGES.indexOf(preset) !== -1 ? preset : s === e ? (s === todayKeyBR() ? 'TODAY' : 'DATE:' + s) : 'RANGE:' + s + ':' + e;
+    ctGoPeriod();
+  }
+  function ctGoPeriod(){
+    document.getElementById('ctLoadMsg').textContent = '';
+    ctApplyPeriodDefaults(); ctFillSelects(); ctLoadMetrics(ctPeriod).then(() => renderCampanhas()); renderCampanhas();
+  }
+  function ctLoadMetrics(range, force, quiet){
     if (range === 'TODAY') return Promise.resolve();
+    if (ctIsRange(range)) return ctLoadRange(range, force);
     const e = ctMetrics[range];
     if (!force && e && Date.now() - e.ts < 45000) return Promise.resolve();
-    document.getElementById('ctLoadMsg').textContent = 'Carregando ' + (CT_PERIOD_LABEL[range] || range) + '…';
+    if (!quiet) document.getElementById('ctLoadMsg').textContent = 'Carregando ' + ctPeriodLabel(range) + '…';
     return fetch(METRICS_API + '?range=' + (ctIsDate(range) ? 'FIXED&date=' + range.slice(5) : range), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json()).then(j => {
       if (j && !j.error) ctMetrics[range] = { data: j, ts: Date.now() };
-    }).catch(() => {}).finally(() => { document.getElementById('ctLoadMsg').textContent = ''; });
+    }).catch(() => {}).finally(() => { if (!quiet) document.getElementById('ctLoadMsg').textContent = ''; });
   }
 
   function ctAccountOptions(){
@@ -3909,8 +4119,7 @@
     const ni = document.getElementById('ctNiche');
     ni.innerHTML = '<option value="all">Todos os nichos</option>' + topNiches().map(n => '<option value="' + ccEsc(n) + '">' + ccEsc(n) + '</option>').join('') + '<option value="none">Sem nicho no nome</option>';
     ni.value = ctNicheF;
-    document.getElementById('ctPeriod').value = ctIsDate(ctPeriod) ? 'DATE' : ctPeriod;
-    const dt = document.getElementById('ctDate'); dt.hidden = !ctIsDate(ctPeriod) && document.getElementById('ctPeriod').value !== 'DATE'; if (ctIsDate(ctPeriod)) dt.value = ctPeriod.slice(5);
+    drp(document.getElementById('ctDrp'), { presets: ctDrpPresets(), value: ctDrpValue, pick: ctDrpPick });
     document.getElementById('ctStatus').value = ctStatusF;
     document.getElementById('ctSpentOnly').checked = ctSpentOnly;
   }
@@ -4276,15 +4485,6 @@
   function initCampV2(){
     ctFillSelects();
     renderCtColsPanel(); loadCtPresets();
-    const ctGoPeriod = () => { ctApplyPeriodDefaults(); ctFillSelects(); ctLoadMetrics(ctPeriod).then(() => renderCampanhas()); renderCampanhas(); };
-    document.getElementById('ctPeriod').addEventListener('change', (e) => {
-      if (e.target.value === 'DATE') { const dt = document.getElementById('ctDate'); dt.hidden = false; dt.max = todayKeyBR(); if (!dt.value) { dt.value = shiftDateKey(todayKeyBR(), -1); } ctPeriod = 'DATE:' + dt.value;
-        // o campo acabou de aparecer: se abrir o calendário antes de a tela desenhar, ele vai parar no canto
-        requestAnimationFrame(() => requestAnimationFrame(() => { try { dt.showPicker && dt.showPicker(); } catch (er) {} })); }
-      else { ctPeriod = e.target.value; document.getElementById('ctDate').hidden = true; }
-      ctGoPeriod();
-    });
-    document.getElementById('ctDate').addEventListener('change', (e) => { if (!e.target.value) return; ctPeriod = e.target.value === todayKeyBR() ? 'TODAY' : 'DATE:' + e.target.value; ctGoPeriod(); });
     document.getElementById('ctSpentOnly').addEventListener('change', (e) => { ctSpentOnly = e.target.checked; renderCampanhas(); });
     document.getElementById('ctStatus').addEventListener('change', (e) => { ctStatusF = e.target.value; renderCampanhas(); });
     document.getElementById('campAccSel').addEventListener('change', (e) => { campAccF = e.target.value; ctSel = { campaigns: new Set(), adsets: new Set(), ads: new Set() }; renderCampanhas(); });
