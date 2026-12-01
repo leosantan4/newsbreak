@@ -526,6 +526,13 @@
   .ct-pencil svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round;}
   .ct-pencil:hover{color:var(--accent); border-color:var(--accent);}
   .ctable-name-link:hover{color:var(--accent); text-decoration:underline;}
+  .ct-name-line{display:flex; align-items:center; gap:6px; min-width:0;}
+  .ct-name-line .ctable-name-link{min-width:0;}
+  .ct-name-text{min-width:0; overflow:hidden; text-overflow:ellipsis;}
+  .ct-copy{border:none; background:none; color:var(--muted); width:22px; height:20px; border-radius:6px; display:inline-grid; place-items:center; cursor:pointer; flex:none; padding:0;}
+  .ct-copy svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round;}
+  .ct-copy:hover{color:var(--ink); background:var(--neutral-bg);}
+  .ct-copy.done{color:var(--good);}
   .ctable th, .ctable td{padding:8px 10px;}
   .ctable thead tr th{text-align:center !important;} /* titles centred */
   /* a light line between columns */
@@ -537,6 +544,9 @@
   .ctable thead th.c, .ctable tbody td.c{text-align:center;}
   .ctable tbody td{vertical-align:middle;}
   .ctable tbody tr.is-off td{background:color-mix(in srgb, var(--bad) 6%, transparent);}
+  /* linha marcada: tem que saltar aos olhos, inclusive quando o item está desligado */
+  .ctable tbody tr.is-sel td{background:color-mix(in srgb, #2563eb 17%, var(--surface));}
+  .ctable tbody tr.is-sel td:first-child{box-shadow:inset 4px 0 0 #2563eb;}
   .ctable tfoot td{font-weight:600; border-top:1px solid var(--line); padding-top:10px;}
   .ctable-ident{display:flex; align-items:center; gap:10px;}
   .ctable-ident > div{min-width:0;}
@@ -3727,6 +3737,8 @@
   function ctApplyPeriodDefaults(){ if (ctPeriod === 'TODAY') { ctStatusF = 'active'; ctSpentOnly = false; } else { ctStatusF = 'all'; ctSpentOnly = true; } }
   let campSort = { key: 'cost', dir: -1 };
   let ctSel = { campaigns: new Set(), adsets: new Set(), ads: new Set() };
+  const CT_COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>';
+  const CT_DONE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
   let ctMetrics = {};                  // range -> { data, ts }
 
   const AUDIT_LABEL = { REJECTED: 'Reprovado', DISAPPROVED: 'Reprovado', IN_REVIEW: 'Em revisão', PENDING: 'Em revisão', UNDER_REVIEW: 'Em revisão' };
@@ -3790,7 +3802,7 @@
     return Math.ceil(ctMeasure.measureText(label).width + label.length * 0.55 + 24 + 16);
   }
   function ctFitW(k){ return Math.max(k === 'name' ? 160 : 56, ctTitleW(k)); }
-  function ctDefaultW(k){ return k === 'name' ? 260 : k === 'origin' ? 230 : k === 'status' ? 96 : Math.max(72, ctTitleW(k)); }
+  function ctDefaultW(k){ return k === 'name' ? 290 : k === 'origin' ? 230 : k === 'status' ? 96 : Math.max(72, ctTitleW(k)); }
   function ctW(k){ return Math.max(50, Math.round(ctWidths[k] || ctDefaultW(k))); }
   function ctFullOrder(){ return ctCols.slice(); }
   function ctVisibleOrder(){ return ctCols.filter(k => !(k === 'budget' && campTab === 'ads')); }
@@ -4050,10 +4062,11 @@
       const budgetCell = campTab === 'adsets'
         ? '<td class="r num">' + budgetEditHtml(r.id, r.accountKey, r.budget) + '</td>'
         : '<td class="r num">' + (r.budget != null ? fmtUSD(r.budget) : '<span class="cell-muted">–</span>') + '</td>';
-      return '<tr class="' + (r.active ? '' : 'is-off') + '">' +
+      const copyBtn = '<button type="button" class="ct-copy" data-ct-copy="' + r.id + '" title="Copiar nome" aria-label="Copiar nome">' + CT_COPY_ICON + '</button>';
+      return '<tr class="' + (r.active ? '' : 'is-off') + (ctSel[campTab].has(r.id) ? ' is-sel' : '') + '">' +
         '<td class="c"><input type="checkbox" data-ct-check="' + r.id + '"' + (ctSel[campTab].has(r.id) ? ' checked' : '') + '></td>' +
         '<td class="c"><label class="toggle-switch small"><input type="checkbox" data-t-status="' + r.id + '" data-t-type="' + r.type + '" data-account-key="' + r.accountKey + '"' + (r.on ? ' checked' : '') + '><span class="toggle-track"></span></label></td>' +
-        '<td class="l"><div class="ctable-ident">' + thumb + '<div><div class="ctable-name">' + (campTab === 'ads' ? '<span class="ct-ad-line">' + ccEsc(r.name) + '<button type="button" class="ct-pencil" data-ct-edit="' + r.id + '" title="Editar este anúncio (trocar criativo, título, descrição)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></span>' : '<button type="button" class="ctable-name-link" data-ct-open="' + r.id + '" title="' + (campTab === 'campaigns' ? 'Ver os conjuntos desta campanha' : 'Ver os anúncios deste conjunto') + '">' + ccEsc(r.name) + '</button>') + '</div><div class="ctable-sub">ID ' + r.id + '</div></div></div></td>' +
+        '<td class="l"><div class="ctable-ident">' + thumb + '<div><div class="ctable-name">' + (campTab === 'ads' ? '<span class="ct-ad-line"><span class="ct-name-text">' + ccEsc(r.name) + '</span>' + copyBtn + '<button type="button" class="ct-pencil" data-ct-edit="' + r.id + '" title="Editar este anúncio (trocar criativo, título, descrição)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></span>' : '<span class="ct-name-line"><button type="button" class="ctable-name-link" data-ct-open="' + r.id + '" title="' + (campTab === 'campaigns' ? 'Ver os conjuntos desta campanha' : 'Ver os anúncios deste conjunto') + '">' + ccEsc(r.name) + '</button>' + copyBtn + '</span>') + '</div><div class="ctable-sub">ID ' + r.id + '</div></div></div></td>' +
         vis.map(k => {
           if (k === 'origin') return '<td class="l">' + (campTab === 'ads' ? '<div class="ctable-sub" style="color:var(--ink);">' + ccEsc(r.setName) + '</div><div class="ctable-sub">' + ccEsc(r.campName) + '</div>'
             : campTab === 'adsets' ? '<div class="ctable-sub" style="color:var(--ink);">' + ccEsc(r.campName) + '</div>' : '') + '<div class="ctable-sub"' + (campTab === 'campaigns' ? ' style="color:var(--ink);"' : '') + '>' + ccEsc(r.sub) + '</div></td>';
@@ -4085,6 +4098,14 @@
       e.stopPropagation();
       const row = shown.find(x => x.id === b.dataset.ctEdit);
       if (row) ctOpenAdEdit([row]);
+    }));
+    wrap.querySelectorAll('[data-ct-copy]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const row = shown.find(x => x.id === b.dataset.ctCopy);
+      if (!row) return;
+      const done = () => { b.classList.add('done'); b.innerHTML = CT_DONE_ICON; setTimeout(() => { b.classList.remove('done'); b.innerHTML = CT_COPY_ICON; }, 1400); };
+      const manual = () => prompt('Copie o nome:', row.name);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(row.name).then(done, manual); else manual();
     }));
     wrap.querySelectorAll('[data-ct-open]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.ctOpen;
@@ -4257,7 +4278,9 @@
     renderCtColsPanel(); loadCtPresets();
     const ctGoPeriod = () => { ctApplyPeriodDefaults(); ctFillSelects(); ctLoadMetrics(ctPeriod).then(() => renderCampanhas()); renderCampanhas(); };
     document.getElementById('ctPeriod').addEventListener('change', (e) => {
-      if (e.target.value === 'DATE') { const dt = document.getElementById('ctDate'); dt.hidden = false; dt.max = todayKeyBR(); if (!dt.value) { dt.value = shiftDateKey(todayKeyBR(), -1); } ctPeriod = 'DATE:' + dt.value; try { dt.showPicker && dt.showPicker(); } catch (er) {} }
+      if (e.target.value === 'DATE') { const dt = document.getElementById('ctDate'); dt.hidden = false; dt.max = todayKeyBR(); if (!dt.value) { dt.value = shiftDateKey(todayKeyBR(), -1); } ctPeriod = 'DATE:' + dt.value;
+        // o campo acabou de aparecer: se abrir o calendário antes de a tela desenhar, ele vai parar no canto
+        requestAnimationFrame(() => requestAnimationFrame(() => { try { dt.showPicker && dt.showPicker(); } catch (er) {} })); }
       else { ctPeriod = e.target.value; document.getElementById('ctDate').hidden = true; }
       ctGoPeriod();
     });
