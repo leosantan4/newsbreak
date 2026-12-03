@@ -1,7 +1,7 @@
 # newbreak-costs-api — Worker backup
 
 This folder is a version-controlled copy of the Cloudflare Worker (`newbreak-costs-api`)
-that backs the dashboard in `../e18176716ee60c8f/index.html`. It lives in this repo so the
+that backs the dashboard in `../d3a3dfff785e5c63/index.html`. It lives in this repo so the
 frontend and backend have one combined, durable history — the Worker itself isn't hosted
 in git anywhere else.
 
@@ -27,7 +27,7 @@ Each confirmed-stable snapshot of the whole project (this worker + the dashboard
 tagged in this repo, e.g. `baseline-2026-10-01`. To roll back after a bad change:
 
 ```bash
-git checkout <tag-name> -- worker/worker.js worker/metadata.json e18176716ee60c8f/index.html
+git checkout <tag-name> -- worker/worker.js worker/metadata.json d3a3dfff785e5c63/index.html
 cd worker && ./deploy.sh
 cd .. && git add -A && git commit -m "Roll back to <tag-name>" && git push
 ```

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Pulls fresh NewsBreak data for the 3 configured accounts and merges it into
-e18176716ee60c8f/data.json, preserving any existing entry dated before
+d3a3dfff785e5c63/data.json, preserving any existing entry dated before
 2026-09-01 (hand-corrected historical August data) untouched.
 
 Also pulls the campaign/ad-set/ad hierarchy and computes each campaign's
@@ -23,7 +23,7 @@ import urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-DATA_PATH = os.path.join(os.path.dirname(__file__), "..", "e18176716ee60c8f", "data.json")
+DATA_PATH = os.path.join(os.path.dirname(__file__), "..", "d3a3dfff785e5c63", "data.json")
 
 ACCOUNTS = {
     "vini": "NEWSBREAK_TOKEN_VINI",
