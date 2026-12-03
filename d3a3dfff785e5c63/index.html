@@ -7380,8 +7380,39 @@
 
   // ---- renomear pasta (cria a nova, move subpastas e anúncios, apaga a antiga) ----
   let renameTarget = null, renamePending = null, renameBusy = false;
-  // niche folders (ED, HL, SK...) keep their name: it is the code used by links, rules and campaign names
-  function folderRenamable(path){ return !!path && path !== 'logo' && path.indexOf('/') !== -1 && SOURCE_ROOTS.indexOf(parentOf(path)) === -1; }
+  // any folder but the sources (NEWSBREAK, TABOOLA) and Logos can be renamed; a niche folder (ED, HL, PULMO...) also carries its links, presets and saved titles along
+  const isNicheDir = (path) => SOURCE_ROOTS.indexOf(parentOf(path)) !== -1 || path.indexOf('/') === -1;
+  function folderRenamable(path){ return !!path && path !== 'logo' && path.indexOf('/') !== -1; }
+  // what depends on a niche code (the folder's last name)
+  function nicheImpact(code){
+    const tail = '#' + code;
+    return {
+      links: Object.keys(ccLinks).filter(k => k.length > tail.length && k.slice(-tail.length) === tail),
+      preset: !!nichePresets[code],
+      copies: copyPresets.filter(p => p.niche === code),
+      camps: campaigns.filter(c => ctNicheOf(c.name) === code).length,
+    };
+  }
+  // moves the saved things of niche `from` to niche `to` (idempotent: a second try only moves what is left)
+  async function migrateNicheRefs(from, to, call){
+    const imp = nicheImpact(from), tail = '#' + from;
+    for (const k of imp.links) {
+      const l = ccLinks[k], acc = k.slice(0, -tail.length);
+      await call(LINKS_API, 'POST', { adAccountId: acc + '#' + to, accountKey: l.accountKey, accountName: String(l.accountName || '').replace(' · ' + from, ' · ' + to), url: l.url });
+      const j = await call(LINKS_API + '/' + encodeURIComponent(k), 'DELETE'); if (j.links) ccLinks = j.links;
+    }
+    if (imp.preset) {
+      const { updatedAt, ...preset } = nichePresets[from];
+      const j = await call(NICHE_PRESETS_API, 'POST', { niche: to, preset });
+      await call(NICHE_PRESETS_API + '/' + encodeURIComponent(from), 'DELETE'); if (j.presets) { nichePresets = j.presets; delete nichePresets[from]; }
+    }
+    for (const p of imp.copies) {
+      await call(COPY_PRESETS_API, 'POST', { headline: p.headline, description: p.description, niche: to });
+      const j = await call(COPY_PRESETS_API + '/' + p.id, 'DELETE'); if (j.items) copyPresets = j.items;
+    }
+    if (selectedNiche === from) { selectedNiche = to; savePref('ccNiche', to); }
+    renderPresetsTable();
+  }
   function openFolderRename(path){
     if (!path || path === 'logo') return;
     const ok = folderRenamable(path);
@@ -7389,7 +7420,7 @@
     upEl('renamePastaInline').hidden = false;
     upEl('renamePastaLabel').textContent = ok ? 'Novo nome de ' + folderPathLabel(path) + ':' : '';
     upEl('renamePastaInput').hidden = upEl('renamePastaConfirm').hidden = !ok;
-    upEl('renamePastaNote').textContent = ok ? 'letras e números, até 12' : '"' + folderLabel(path) + '" é pasta de nicho: o nome é o código usado nos links, regras e nomes de campanha. Dá pra renomear as subpastas.';
+    upEl('renamePastaNote').textContent = !ok ? 'Essa pasta não pode ser renomeada.' : isNicheDir(path) ? 'letras e números, até 12 · é pasta de nicho: os links, presets e títulos salvos dela vão junto' : 'letras e números, até 12';
     if (ok) { const i = upEl('renamePastaInput'); i.value = path.split('/').pop(); i.focus(); i.select(); }
   }
   async function renameFolder(){
@@ -7402,6 +7433,19 @@
     const resuming = renamePending && renamePending.from === from && renamePending.to === to;
     if (!resuming && folderList().indexOf(to) !== -1) { note.textContent = 'Já existe uma pasta ' + leaf + ' aqui.'; return; }
     if (upBusy) { note.textContent = 'Espere o envio terminar.'; return; }
+    const niche = isNicheDir(from), oldCode = from.split('/').pop();
+    if (niche && !(renamePending && renamePending.from === from && renamePending.to === to)) {
+      await Promise.all([loadCopyPresets(), loadNichePresets(), loadCcLinks()]);
+      const imp = nicheImpact(oldCode);
+      if (imp.links.length || imp.preset || imp.copies.length || imp.camps) {
+        const rules = await rulesApi().then(j => (j.rules || []).filter(r => JSON.stringify(r.scope || r).indexOf('"' + oldCode + '"') !== -1).map(r => r.name)).catch(() => []);
+        const lines = ['"' + oldCode + '" é uma pasta de nicho. Vou renomear para "' + leaf + '" e levar junto:',
+          '• ' + imp.links.length + ' link(s) por conta, ' + (imp.preset ? '1 preset' : 'nenhum preset') + ' e ' + imp.copies.length + ' título(s)/descrição(ões) salvos'];
+        if (imp.camps) lines.push('• As ' + imp.camps + ' campanha(s) já criadas continuam com "' + oldCode + '" no nome e passam a aparecer como "Sem nicho no nome" nos filtros');
+        if (rules.length) lines.push('• Estas regras usam ' + oldCode + ' e precisam ser ajustadas depois: ' + rules.join(', '));
+        if (!confirm(lines.join('\n') + '\n\nContinuar?')) { note.textContent = ''; return; }
+      }
+    }
     renameBusy = true; renamePending = { from, to }; upEl('renamePastaConfirm').disabled = true;
     const call = async (url, method, body) => {
       const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: body ? JSON.stringify(body) : undefined });
@@ -7419,6 +7463,7 @@
       for (let i = 0; i < mine.length; i++) { note.textContent = 'Movendo anúncio ' + (i + 1) + ' de ' + mine.length + '…'; await call(LIBRARY_API + '/' + mine[i] + '/category', 'POST', { category: to }); }
       try { await call(NICHES_API + '/' + encodeURIComponent(from), 'DELETE'); }
       catch (e) { await new Promise(res => setTimeout(res, 1500)); await call(NICHES_API + '/' + encodeURIComponent(from), 'DELETE'); }
+      if (niche) { note.textContent = 'Levando links e presets do nicho…'; await migrateNicheRefs(oldCode, leaf, call); }
       renamePending = null;
       galleryExpanded = new Set(Array.from(galleryExpanded).map(c => remapPath(c, from, to))); saveExpanded();
       renderNicheSelect();
