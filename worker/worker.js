@@ -1647,6 +1647,16 @@ async function computeTaboolaItems(env, from, to, acctId, campaignId) {
 // (The old v1 API used a separate "client API ID"; tokens/IDs from Settings > API of the new dashboard only work on v2.)
 // ---------------------------------------------------------------------------------------------
 const MGID_BASE = "https://api.mgid.com/v2/ads";
+// The statistics API wants the period WITH an offset (docs example -07:00) and counts days in the account's timezone (Pacific, same as the NewsBreak side).
+const MG_TZ = "America/Los_Angeles";
+function mgOffsetFor(dateStr) {
+  const part = (new Intl.DateTimeFormat("en-US", { timeZone: MG_TZ, timeZoneName: "shortOffset" }).formatToParts(new Date(dateStr + "T12:00:00Z")).find((x) => x.type === "timeZoneName") || {}).value || "GMT-8";
+  const m = part.match(/GMT([+-])(\d+)(?::(\d+))?/);
+  return m ? m[1] + String(m[2]).padStart(2, "0") + ":" + (m[3] || "00") : "-08:00";
+}
+function mgShiftDate(d, n) { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
+// the app builds "Hoje", "Ontem", "7 dias" on the São Paulo calendar; the MGID account lives on Pacific time, which can still be on the previous day
+function mgDayShift() { const la = new Date().toLocaleDateString("en-CA", { timeZone: MG_TZ }), sp = todayKeySaoPaulo(); return Math.round((Date.parse(la) - Date.parse(sp)) / 86400000); }
 
 function mgErrText(j) {
   if (!j) return "";
@@ -1697,7 +1707,7 @@ function mgMetrics(r) {
 async function mgidReport(conn, from, to, dims, extra = {}) {
   const rows = [];
   for (let page = 0; page < 12; page++) {
-    const filters = { dateRange: { dateFrom: `${from}T00:00:00Z`, dateTo: `${to}T23:59:59Z` } };
+    const filters = { dateRange: { dateFrom: `${from}T00:00:00${mgOffsetFor(from)}`, dateTo: `${to}T23:59:59${mgOffsetFor(to)}` } };
     if (extra.campaigns && extra.campaigns.length) filters.campaigns = extra.campaigns;
     if (extra.teasers && extra.teasers.length) filters.teasers = extra.teasers;
     const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/statistics/reports`, {
@@ -1711,7 +1721,7 @@ async function mgidReport(conn, from, to, dims, extra = {}) {
   return rows;
 }
 
-const MG_LIMIT_REASONS = ["exceededFundsLimit", "exceededClicksLimit", "exceededTodayFundsLimit", "exceededTodayClicksLimit", "exceededClientDailyBudget", "exceededClientTotalBudget", "exceededUnverifiedDailyLimit", "exceededCompleteViewsLimit", "exceededImpressionsLimit", "fulfilled"];
+const MG_LIMIT_REASONS = ["outOfClientFunds", "exceededFundsLimit", "exceededClicksLimit", "exceededTodayFundsLimit", "exceededTodayClicksLimit", "exceededClientDailyBudget", "exceededClientTotalBudget", "exceededUnverifiedDailyLimit", "exceededCompleteViewsLimit", "exceededImpressionsLimit", "fulfilled"];
 function mgCampaign(c, conn) {
   const st = c.status || {}, lim = c.limits || {}, bid = c.bidding || {};
   const reason = st.reason || null;
@@ -3854,8 +3864,9 @@ async function handleRequest(request, env) {
       if (kind === "teasers" && (!cn || !camp)) return json({ error: "need_connection_and_campaign" }, 400, origin);
       if (!(await mgidConns(env)).length) return json({ error: "mgid_not_configured" }, 200, origin);
       const ttl = to >= todayKeySaoPaulo() ? 20 : 300, ver = (await env.COSTS_KV.get("mgid_ver")) || "0";
+      const sh = mgDayShift(), f2 = sh ? mgShiftDate(from, sh) : from, t2 = sh ? mgShiftDate(to, sh) : to;
       try {
-        const data = await getCached(env, `mg_${kind}:${ver}:${from}:${to}:${cn}:${camp}`, ttl, () => kind === "overview" ? computeMgidOverview(env, from, to) : kind === "sites" ? computeMgidSites(env, from, to, cn, camp) : computeMgidTeasers(env, from, to, cn, camp));
+        const data = await getCached(env, `mg_${kind}:${ver}:${f2}:${t2}:${cn}:${camp}`, ttl, () => kind === "overview" ? computeMgidOverview(env, f2, t2) : kind === "sites" ? computeMgidSites(env, f2, t2, cn, camp) : computeMgidTeasers(env, f2, t2, cn, camp));
         return json(data, 200, origin);
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
