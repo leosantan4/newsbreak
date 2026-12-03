@@ -2959,10 +2959,10 @@
     d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.statusName === 'deleted') return; if (mgConn && c.connection !== mgConn) return; if (q && (c.name + ' ' + c.accountName).toLowerCase().indexOf(q) === -1) return; rows.push(c); }));
     rows.sort((x, y) => y.spent - x.spent);
     if (!rows.length) return '<div class="empty-state">' + (d.accounts.some(a => a.campaigns.length) ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas no MGID. Quando a primeira subir, ela aparece aqui.') + '</div>';
-    return '<div class="table-scroll"><table class="ctable" style="min-width:1120px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th><th style="text-align:left;">Conta</th><th style="text-align:left;">Status</th><th>Orç. diário</th><th>Lance</th>' + TB_HEAD + '<th></th></tr></thead><tbody>' + rows.map(c => {
+    return '<div class="table-scroll"><table class="ctable" style="min-width:1120px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th><th style="text-align:left;">Conta</th><th style="text-align:left;">Status</th><th>Orç. diário</th><th>Lance / CPA</th>' + TB_HEAD + '<th></th></tr></thead><tbody>' + rows.map(c => {
       const st = mgStatus(c);
       return '<tr class="' + (c.blockedByClient ? 'is-off' : '') + '"><td>' + mgSwitch('campaign', c.connection, c.id, !c.blockedByClient) + '</td><td style="text-align:left;"><b>' + ccEsc(c.name) + '</b><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td><td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + '</td>' +
-        '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td><td class="num">' + (c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))) + '</td><td class="num">' + (c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid))) + '</td>' + tbMetricCells(c) +
+        '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td><td class="num">' + (c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))) + '</td><td class="num">' + (c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid)) + (c.bidStrategy === 'targetCpa' ? '<div class="ctable-sub">CPA alvo</div>' : c.bidStrategy === 'maxConversions' ? '<div class="ctable-sub">máx. conv.</div>' : '')) + '</td>' + tbMetricCells(c) +
         '<td style="white-space:nowrap;">' + mgGoButtons(c) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
@@ -3044,9 +3044,11 @@
   setInterval(() => { if (mgReady() && (view === 'painel' || view === 'campanhas') && !document.hidden && !(document.activeElement && document.activeElement.matches('.tb-root input, .tb-root select'))) mgRefresh(); }, 30000);
 
   // ---------- MGID: Criar campanha (1 campanha + N anúncios; link separado dos UTMs) ----------
+  const MGC_UTM_DEFAULT = 'ref_id=${CLICK_ID}&src={geo}&referrer={referrer}&cpc={click_price}&c={click_id}&sub1={campaign_id}&sub2={teaser_id}&sub3={widget_id}&sub4={category_id}&sub5={geo}&sub6={source}&sub7={source_id}&sub8={user_id}&sub9={geo_region}&sub10={referrer}&sub11={ifa}&sub12={gdpr}&sub13={gdpr_consent}&sub14={client_id}&sub15={title}&cost={click_price}';
+  const MGC_STRAT = { targetCpa: ['CPA alvo', 'CPA alvo (USD por venda)'], manualBidding: ['Lance manual', 'Lance por clique (USD)'], maxConversions: ['Máx. conversões', 'Valor de referência (USD)'] };
   const mgc = {
-    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget', '50'), bid: loadPref('mgcBid', '0.03'),
-    url: '', utm: loadPref('mgcUtm', ''), desc: '', ads: [], hl: '', pick: false, pickFolder: '', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}
+    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), start: loadPref('mgcStart', 'now'), template: null, tplId: '', tplBusy: false,
+    url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}
   };
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
   mgc.url = loadPref('mgcLink:' + mgc.niche, '');
@@ -3064,7 +3066,37 @@
     }
     return [];
   }
-  function mgcDefaultName(){ const d = new Date(), p = n => String(n).padStart(2, '0'); return (mgc.niche ? mgc.niche + ' - ' : '') + 'MG - ' + p(d.getDate()) + '/' + p(d.getMonth() + 1); }
+  function mgcTomorrowISO(){
+    const tz = 'America/Los_Angeles', now = new Date(), d = new Date(now.toLocaleString('en-US', { timeZone: tz })); d.setDate(d.getDate() + 1);
+    const p = n => String(n).padStart(2, '0');
+    const part = (new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(now).find(x => x.type === 'timeZoneName') || {}).value || 'GMT-8';
+    const m = part.match(/GMT([+-])(\d+)(?::(\d+))?/), off = m ? m[1] + p(m[2]) + ':' + (m[3] || '00') : '-08:00';
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T00:00:00' + off;
+  }
+  function mgcApplyTemplate(det){
+    const b = det.bidding || {}, lim = det.limits || {}, geo = (det.geoTargeting && det.geoTargeting.countries) || [], lg = det.languageTargeting;
+    if (MGC_STRAT[b.strategy]) mgc.strategy = b.strategy;
+    if (b.price != null) mgc.price = String(b.price);
+    if (lim.dailyLimit != null) mgc.budget = String(lim.dailyLimit);
+    if (det.showName) mgc.showName = det.showName;
+    if (typeof det.trackingLink === 'string' && det.trackingLink.trim()) mgc.utm = det.trackingLink.trim();
+    const cd = mgcDict('countries'), ld = mgcDict('languages');
+    if (geo.length) mgc.countries = geo.map(id => { const x = cd.find(c => c.id === id); return { id, name: x ? x.name : 'país ' + id, iso: x ? x.iso : '' }; });
+    if (lg && lg.mode === 'include' && Array.isArray(lg.value)) mgc.languages = lg.value.map(id => { const x = ld.find(c => c.id === id); return { id, name: x ? x.name : 'idioma ' + id, iso: '' }; });
+    const t = {}; ['conversionTracking', 'operatingSystemTargeting', 'browserTargeting', 'geoTargeting', 'sourcesOptimization'].forEach(k => { if (det[k] != null) t[k] = det[k]; });
+    if (det.schedule && Array.isArray(det.schedule.dayparting)) t.schedule = { dayparting: det.schedule.dayparting };
+    mgc.template = t;
+  }
+  function mgcLoadTemplate(id){
+    if (!id) { mgc.tplId = ''; mgc.template = null; mgcPaint(); return; }
+    mgc.tplId = id; mgc.tplBusy = true; mgcPaint();
+    fetch(MG_API + 'campaign-detail?connection=' + encodeURIComponent(mgc.conn) + '&id=' + encodeURIComponent(id), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
+      .then(r => r.json().then(j => { if (!r.ok || j.error) throw new Error(mgErrText(j)); return j.campaign; }))
+      .then(det => { mgcApplyTemplate(det); mgcSay('Configuração copiada. Confira os campos antes de criar.'); })
+      .catch(e => { mgc.tplId = ''; mgc.template = null; mgcSay(e.message, true); })
+      .finally(() => { mgc.tplBusy = false; mgcPaint(); });
+  }
+  function mgcDefaultName(){ const d = new Date(), p = n => String(n).padStart(2, '0'); return (mgc.niche ? '[' + mgc.niche + '] ' : '') + p(d.getDate()) + '/' + p(d.getMonth() + 1); }
   function mgcImages(){
     return libraryItems.filter(i => /^image\//.test(i.contentType || '') && (!mgc.pickFolder || i.category === mgc.pickFolder));
   }
@@ -3083,6 +3115,7 @@
     const topN = topNiches();
     const nicheSel = '<select data-mgc="niche"><option value="">(sem nicho)</option>' + topN.map(n => '<option value="' + ccEsc(n) + '"' + (mgc.niche === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '</select>';
     const connSel = '<select data-mgc="conn">' + conns.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') + '</select>';
+    const ovd = mgGet('overview').data, tplOpts = ovd ? [].concat.apply([], ovd.accounts.map(a => a.campaigns)).filter(c => c.connection === mgc.conn && c.statusName !== 'deleted').sort((x, y) => String(y.id).localeCompare(String(x.id), 'en', { numeric: true })).map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.tplId === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') : '';
     const ads = mgc.ads.map((a, i) => {
       const it = libraryItems.find(x => x.id === a.imageId);
       return '<div class="mgc-ad"><img src="' + ccEsc(LIBRARY_API + '/' + a.imageId + '/file') + '" alt="" loading="lazy"><div style="flex:1;min-width:0;"><div class="cell-muted" style="font-size:12px;">' + ccEsc(it ? it.name : a.imageId) + '</div><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(a.title) + '" placeholder="Headline deste anúncio" maxlength="200"></div><button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Remover">✕</button></div>';
@@ -3104,17 +3137,21 @@
     return '<div class="mgc-root">' + result + '<div class="form-grid">' +
       '<div class="form-field"><label>Conta do MGID</label>' + connSel + '</div>' +
       '<div class="form-field"><label>Nicho</label>' + nicheSel + '</div>' +
+      '<div class="form-field span2"><label>Copiar a configuração de uma campanha existente (opcional)</label><select data-mgc="tpl"' + (mgc.tplBusy ? ' disabled' : '') + '><option value="">Começar do zero</option>' + tplOpts + '</select><span class="cell-muted" style="font-size:12px;">' + (mgc.tplId ? 'Copia estratégia, CPA/lance, orçamento, país, rastreio, sistema operacional e parâmetros. O que você mudar abaixo vale no lugar.' : 'Recomendado: escolha a sua campanha manual como modelo.') + '</span></div>' +
       '<div class="form-field span2"><label>Nome da campanha</label><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div>' +
       '<div class="form-field span2"><label>Países (onde a campanha roda)</label><div>' + (chips(mgc.countries, 'countries') || '<span class="cell-muted">Nenhum país escolhido.</span>') + '</div><input type="text" list="mgcCList" data-mgc="countryAdd" placeholder="' + (countries.length ? 'Digite o país e escolha na lista' : 'Carregando países…') + '" autocomplete="off"><datalist id="mgcCList">' + countries.map(c => '<option value="' + ccEsc(c.name) + ' (' + ccEsc(c.iso) + ')"></option>').join('') + '</datalist></div>' +
       '<div class="form-field span2"><label>Idiomas (opcional — vazio = todos)</label><div>' + chips(mgc.languages, 'languages') + '</div><input type="text" list="mgcLList" data-mgc="langAdd" placeholder="' + (langs.length ? 'Digite o idioma e escolha na lista' : 'Carregando idiomas…') + '" autocomplete="off"><datalist id="mgcLList">' + langs.map(c => '<option value="' + ccEsc(c.name) + '"></option>').join('') + '</datalist></div>' +
+      '<div class="form-field"><label>Nome de exibição (showName)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div>' +
+      '<div class="form-field"><label>Início</label><select data-mgc="start"><option value="now"' + (mgc.start === 'now' ? ' selected' : '') + '>Já (assim que aprovar)</option><option value="tomorrow"' + (mgc.start === 'tomorrow' ? ' selected' : '') + '>Amanhã 00:00 (horário do Pacífico)</option></select></div>' +
+      '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
+      '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
       '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"></div>' +
-      '<div class="form-field"><label>Lance por clique (USD)</label><input type="number" data-mgc="bid" min="0.001" step="0.001" value="' + ccEsc(mgc.bid) + '"></div>' +
       '<div class="form-field span2"><label>Link de destino (https://…)</label><input type="text" data-mgc="url" value="' + ccEsc(mgc.url) + '" placeholder="https://…" autocomplete="off"><span class="cell-muted" style="font-size:12px;">Fica guardado por nicho, neste navegador.</span></div>' +
       '<div class="form-field span2"><label>UTMs / parâmetros (separados do link)</label><textarea data-mgc="utm" rows="2" placeholder="ex.: utm_source=mgid&amp;utm_campaign=…" style="resize:vertical;">' + ccEsc(mgc.utm) + '</textarea>' +
         (macros.length ? '<div class="mgc-macros"><span class="cell-muted">Macros do MGID (clique para inserir):</span> ' + macros.map(m => '<button type="button" class="pill small" data-mgc-macro="' + ccEsc(m) + '">' + ccEsc(m) + '</button>').join(' ') + '</div>' : '') + '</div>' +
       '<div class="form-field span2"><label>Descrição (opcional, igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div>' +
       '</div><div class="mgc-ads"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>Anúncios (' + mgc.ads.length + ')</b><button type="button" class="rej-edit-btn" data-mgc-act="pickopen">Abrir galeria</button><span class="cell-muted">Cada imagem vira um anúncio com a headline ao lado.</span></div>' + picker +
-      (mgc.ads.length ? '<div class="mgc-hl"><textarea data-mgc="hl" rows="3" placeholder="Headlines em lote (uma por linha) — são distribuídas nos anúncios em ordem; com 1 linha só, vale para todos" style="resize:vertical;">' + ccEsc(mgc.hl) + '</textarea><button type="button" class="pill small" data-mgc-act="distribute">Distribuir nos anúncios</button></div>' : '') + ads + '</div>' +
+      (mgc.ads.length ? '<div class="mgc-hl"><button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada headline">Todas as combinações</button><textarea data-mgc="hl" rows="3" placeholder="Headlines em lote (uma por linha) — são distribuídas nos anúncios em ordem; com 1 linha só, vale para todos" style="resize:vertical;">' + ccEsc(mgc.hl) + '</textarea><button type="button" class="pill small" data-mgc-act="distribute">Distribuir nos anúncios</button></div>' : '') + ads + '</div>' +
       '<div class="mgc-send"><button type="button" class="rej-edit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha no MGID') + '</button><span class="cell-muted" id="mgcMsg" style="margin-left:10px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</span></div></div>';
   }
   function mgcPaint(){
@@ -3127,7 +3164,7 @@
     if (!mgc.name.trim()) return 'Dê um nome à campanha.';
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
-    if (!(parseFloat(mgc.bid) > 0)) return 'Lance inválido.';
+    if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
     if (!/^https:\/\/\S+$/.test(mgc.url.trim())) return 'O link de destino precisa começar com https://';
     if (!mgc.ads.length) return 'Adicione pelo menos um anúncio (abra a galeria).';
     const miss = mgc.ads.findIndex(a => !a.title.trim());
@@ -3138,11 +3175,11 @@
   function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
-    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · lance US$ ' + mgc.bid + '\n\nEla entra já ATIVA: começa a rodar assim que o MGID aprovar os anúncios.')) return;
+    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + (mgc.start === 'tomorrow' ? ' · começa amanhã 00:00 (Pacífico)' : '') + '\n\nEla é criada ATIVA' + (mgc.start === 'tomorrow' ? ' e agendada' : ': começa a rodar assim que o MGID aprovar os anúncios') + '.')) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), bid: parseFloat(mgc.bid), trackingLink: mgc.utm.trim(), url: mgc.url.trim(), teasers: mgcTeasers(mgc.ads) })
+    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), startDate: mgc.start === 'tomorrow' ? mgcTomorrowISO() : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgc.url.trim(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
-        savePref('mgcBudget', mgc.budget); savePref('mgcBid', mgc.bid); savePref('mgcUtm', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages)); savePref('mgcLink:' + mgc.niche, mgc.url.trim());
+        savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcStart', mgc.start); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages)); savePref('mgcLink:' + mgc.niche, mgc.url.trim());
         mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgc.url.trim() }; mgc.msg = '';
         if (!mgc.result.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
         mgRefresh();
@@ -3154,7 +3191,7 @@
     const r = mgc.result; if (!r || !r.failed.length) return;
     const idx = r.failed.map(f => f.i), list = idx.map(i => mgc.ads[i]).filter(Boolean);
     mgc.sending = true; mgcPaint(); mgcSay('Reenviando os anúncios que falharam…');
-    mgPost('create-teasers', { connection: mgc.conn, campaignId: r.campaignId, url: r.url, teasers: mgcTeasers(list) })
+    mgPost('create-teasers', { connection: mgc.conn, campaignId: r.campaignId, url: r.url, callToActionId: 1, teasers: mgcTeasers(list) })
       .then(j => {
         const still = (j.failed || []).map(f => ({ i: idx[f.i], error: f.error }));
         const got = j.created || 0; mgc.result = { campaignId: r.campaignId, created: r.created + got, failed: still, url: r.url }; mgc.msg = '';
@@ -3171,7 +3208,7 @@
       if (k === 'countryAdd' || k === 'langAdd') {
         el.addEventListener('change', () => { const kind = k === 'countryAdd' ? 'countries' : 'languages', x = dictFind(kind, el.value); if (!x) return; const arr = kind === 'countries' ? mgc.countries : mgc.languages; if (!arr.some(y => y.id === x.id)) arr.push({ id: x.id, name: x.name, iso: x.iso || '' }); mgcPaint(); });
       } else if (el.tagName === 'SELECT') {
-        el.addEventListener('change', () => { if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
+        el.addEventListener('change', () => { if (k === 'tpl') { mgcLoadTemplate(el.value); return; } if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
       } else {
         el.addEventListener('input', () => { mgc[k] = el.value; });
       }
@@ -3187,6 +3224,7 @@
       else if (a === 'pickclose') { mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
       else if (a === 'pickadd') { const line = (mgc.hl.split('\n').map(s => s.trim()).filter(Boolean)); mgc.pickSel.forEach((id, n) => mgc.ads.push({ imageId: id, title: line.length ? line[(mgc.ads.length) % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
       else if (a === 'distribute') { const line = mgc.hl.split('\n').map(s => s.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha).', true); return; } mgc.ads.forEach((x, i) => { x.title = line[i % line.length]; }); mgcSay(''); mgcPaint(); }
+      else if (a === 'combine') { const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha) para combinar.', true); return; } const imgs = Array.from(new Set(mgc.ads.map(x => x.imageId))); mgc.ads = [].concat.apply([], imgs.map(id => line.map(t => ({ imageId: id, title: t })))); mgcSay(imgs.length + ' imagens × ' + line.length + ' headlines = ' + mgc.ads.length + ' anúncios.'); mgcPaint(); }
       else if (a === 'send') mgcSend();
       else if (a === 'retry') mgcRetry();
       else if (a === 'clearresult') { mgc.result = null; mgcPaint(); }
@@ -3373,7 +3411,7 @@
     if (campSource !== 'newsbreak') {
       const cb = document.getElementById('campOtherBody');
       if (cb) { if (mgReady()) { if (view === 'campanhas') mgMount(cb, 'camp'); } else if (tbReady()) { if (view === 'campanhas') tbMount(cb, 'camp'); } else { tbUnmount(cb); cb.textContent = sourcePanelText(campSource, 'A aba Campanhas'); } }
-      const cr = document.getElementById('criarOtherBody'); if (cr) { if (campSource === 'mgid' && mgidState.configured && mgidState.ok) mgCreateMount(cr); else { mgCreateUnmount(cr); cr.textContent = sourcePanelText(campSource, 'Criar campanha'); } }
+      const cr = document.getElementById('criarOtherBody'); if (cr) { if (campSource === 'mgid' && mgidState.configured && mgidState.ok) { if (cr.classList.contains('mgc-host')) { if (!cr.contains(document.activeElement) || !document.activeElement.matches('input, textarea, select')) mgcPaint(); } else mgCreateMount(cr); } else { mgCreateUnmount(cr); cr.textContent = sourcePanelText(campSource, 'Criar campanha'); } }
     }
   }
   function setSource(key){
