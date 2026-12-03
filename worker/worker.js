@@ -1796,6 +1796,45 @@ async function computeMgidSites(env, from, to, connId, campaignId) {
   return { from, to, campaign: campaignId || null, sites };
 }
 // every write of a campaign needs its current name/auto-launch/bidding back (the API requires them), so the campaign is read first
+
+// ---- MGID: criar campanha (imagens da galeria -> media library, campanha, anúncios = teasers) ----
+function mgOkLibUrl(u) {
+  try { const x = new URL(String(u)); return x.protocol === "https:" && /\.workers\.dev$/.test(x.hostname) && /^\/library\/[^\/]{1,120}\/file$/.test(x.pathname); } catch { return false; }
+}
+function mgIdOf(r) { const v = r && (r.id != null ? r.id : (r.data && r.data.id)); return v != null ? String(v) : ""; }
+// one teaser at a time; a failure of one does not stop the others (the caller shows which ones failed and can retry only those)
+async function mgidCreateTeasers(conn, campaignId, url, teasers) {
+  const cl = encodeURIComponent(conn.clientId), media = {}, created = [], failed = [];
+  for (let i = 0; i < teasers.length; i++) {
+    const t = teasers[i];
+    try {
+      let mid = media[t.imageUrl];
+      if (!mid) {
+        const m = await mgidFetch(conn, `/account/${cl}/media`, { method: "POST", body: { url: t.imageUrl } });
+        mid = mgIdOf(m);
+        if (!mid) throw new Error("mgid media -> sem id na resposta");
+        media[t.imageUrl] = mid;
+      }
+      const body = { campaignId: Number(campaignId), url, title: t.title, mediaId: Number(mid) };
+      if (t.description) body.description = t.description;
+      const r = await mgidFetch(conn, `/account/${cl}/teasers`, { method: "POST", body });
+      created.push({ i, id: mgIdOf(r) });
+    } catch (e) { failed.push({ i, error: String((e && e.message) || e).replace(/^mgid \S+ -> /, "").slice(0, 200) }); }
+  }
+  return { created, failed };
+}
+function mgCleanTeasers(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 40) return null;
+  const out = [];
+  for (const t of list) {
+    const title = String((t && t.title) || "").trim(), description = String((t && t.description) || "").trim();
+    if (!title || title.length > 200 || description.length > 300 || !mgOkLibUrl(t && t.imageUrl)) return null;
+    out.push({ title, description, imageUrl: String(t.imageUrl) });
+  }
+  return out;
+}
+const mgOkUrl = (u) => { try { const x = new URL(String(u)); return x.protocol === "https:" && String(u).length <= 2000; } catch { return false; } };
+
 async function mgidPatchCampaign(conn, id, change) {
   const cl = encodeURIComponent(conn.clientId);
   const cur = await mgidFetch(conn, `/account/${cl}/campaigns/${id}`);
@@ -2479,7 +2518,7 @@ function describeAction(method, path, body, camps, rj, ok) {
   if (path === "/integrations" || path.startsWith("/integrations/")) return { type: "contas", label: method === "DELETE" ? "Removeu uma integração" : "Salvou chave de integração", item: b.key || decodeURIComponent(path.split("/")[2] || "") };
   if (path.startsWith("/connections")) return { type: "contas", label: method === "DELETE" ? "Removeu conexão" : "Adicionou conexão", item: b.name || "" };
   if (path === "/push/recipients" || path.startsWith("/push/recipients/")) return { type: "notificacoes", label: method === "DELETE" ? "Removeu pessoa das notificações" : "Salvou pessoa nas notificações", item: b.name || "" };
-  if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "campaign-bid": "mudou o lance da campanha", "teaser-cpc": "mudou o CPC do anúncio" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.price != null ? "US$" + b.price : "") }; }
+  if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "campaign-bid": "mudou o lance da campanha", "teaser-cpc": "mudou o CPC do anúncio", "create-campaign": "criou a campanha (" + ((b.teasers || []).length) + " anúncio(s))", "create-teasers": "adicionou anúncios à campanha" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || b.name || b.campaignId || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.price != null ? "US$" + b.price : "") }; }
   if (path.startsWith("/taboola/rules")) return { type: "regras", label: "Taboola: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/library")) return { type: "galeria", label: method === "DELETE" ? "Excluiu da galeria" : path.endsWith("/rename") ? "Renomeou na galeria" : path.endsWith("/category") ? "Mudou categoria na galeria" : "Enviou para a galeria", item: b.name || "" };
   if (path.startsWith("/links")) return { type: "galeria", label: method === "DELETE" ? "Apagou um link" : "Salvou um link", item: b.name || "" };
@@ -3865,6 +3904,70 @@ async function handleRequest(request, env) {
         if (err && err.refuse) return json({ error: err.refuse }, 409, origin);
         return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin);
       }
+    }
+
+
+    if (url.pathname === "/mgid/dict" && request.method === "GET") {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      const kind = url.searchParams.get("kind") || "", cn = url.searchParams.get("connection") || "";
+      if (!["countries", "languages", "macros"].includes(kind) || !/^[A-Za-z0-9_\-]{1,80}$/.test(cn)) return json({ error: "bad_params" }, 400, origin);
+      const conn = (await mgidConns(env)).find((c) => c.id === cn);
+      if (!conn) return json({ error: "connection_not_found" }, 404, origin);
+      try {
+        const data = await getCached(env, `mg_dict:${kind}:${cn}`, 86400, async () => {
+          const j = await mgidFetch(conn, kind === "macros" ? `/account/${encodeURIComponent(conn.clientId)}/dictionaries/tracking-macros` : `/dictionaries/${kind}`);
+          return { items: (j && j.data) || [] };
+        });
+        return json(data, 200, origin);
+      } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
+    }
+
+    if (url.pathname.startsWith("/mgid/") && request.method === "POST" && ["create-campaign", "create-teasers"].includes(url.pathname.split("/")[2])) {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const act = url.pathname.split("/")[2];
+      const conn = (await mgidConns(env)).find((c) => c.id === (body && body.connection));
+      if (!conn) return json({ error: "connection_not_found" }, 404, origin);
+      const teasers = mgCleanTeasers(body.teasers);
+      if (!teasers) return json({ error: "invalid_teasers" }, 400, origin);
+      if (!mgOkUrl(body.url)) return json({ error: "invalid_url" }, 400, origin);
+      const cl = encodeURIComponent(conn.clientId);
+      try {
+        let campaignId;
+        if (act === "create-teasers") {
+          campaignId = String(body.campaignId || "");
+          if (!/^\d{1,20}$/.test(campaignId)) return json({ error: "invalid_id" }, 400, origin);
+        } else {
+          const name = String(body.name || "").trim();
+          const ints = (a, max) => Array.isArray(a) && a.length <= max && a.every((x) => Number.isInteger(x) && x > 0);
+          const daily = Number(body.dailyLimit), bid = Number(body.bid);
+          if (!name || name.length > 120) return json({ error: "invalid_name" }, 400, origin);
+          if (!ints(body.countries, 60) || !body.countries.length) return json({ error: "invalid_countries" }, 400, origin);
+          if (body.languages != null && !ints(body.languages, 30)) return json({ error: "invalid_languages" }, 400, origin);
+          if (!isFinite(daily) || daily < 1 || daily > 100000) return json({ error: "invalid_budget" }, 400, origin);
+          if (!isFinite(bid) || bid <= 0 || bid > 100) return json({ error: "invalid_cpc" }, 400, origin);
+          const tracking = String(body.trackingLink || "").trim();
+          if (tracking.length > 1500) return json({ error: "invalid_tracking" }, 400, origin);
+          const camp = {
+            name, type: "product", isAutoLaunchAdsAfterApproval: true, sourcesOptimization: false,
+            bidding: { strategy: "manualBidding", price: Number(bid.toFixed(4)) },
+            limits: { limitType: "budget", dailyLimit: Number(daily.toFixed(2)) },
+            geoTargeting: { countries: body.countries },
+          };
+          if (body.languages && body.languages.length) camp.languageTargeting = { mode: "include", value: body.languages };
+          if (tracking) camp.trackingLink = tracking;
+          const made = await mgidFetch(conn, `/account/${cl}/campaigns`, { method: "POST", body: camp });
+          campaignId = mgIdOf(made);
+          if (!campaignId) return json({ error: "mgid_failed", detail: "O MGID criou a campanha mas não devolveu o ID. Confira na aba Campanhas." }, 502, origin);
+          await env.COSTS_KV.put("mgid_ver", String(Date.now()));
+        }
+        const res = await mgidCreateTeasers(conn, campaignId, String(body.url), teasers);
+        if (res.created.length) await env.COSTS_KV.put("mgid_ver", String(Date.now()));
+        return json({ ok: res.failed.length === 0, campaignId, created: res.created.length, failed: res.failed }, 200, origin);
+      } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 220) }, 502, origin); }
     }
 
     if (url.pathname === "/connections" && request.method === "GET") {
