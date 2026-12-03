@@ -3992,6 +3992,7 @@ async function handleRequest(request, env) {
           if (tracking) camp.trackingLink = tracking;
           const sched = {};
           if (body.startDate) { if (isNaN(Date.parse(String(body.startDate)))) return json({ error: "invalid_start" }, 400, origin); sched.startDate = String(body.startDate); }
+          if (body.endDate) { if (isNaN(Date.parse(String(body.endDate)))) return json({ error: "invalid_start" }, 400, origin); sched.endDate = String(body.endDate); }
           if (tpl.schedule && Array.isArray(tpl.schedule.dayparting)) sched.dayparting = tpl.schedule.dayparting;
           if (Object.keys(sched).length) camp.schedule = sched;
           const made = await mgidFetch(conn, `/account/${cl}/campaigns`, { method: "POST", body: camp });
