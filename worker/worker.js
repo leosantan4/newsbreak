@@ -1642,35 +1642,41 @@ async function computeTaboolaItems(env, from, to, acctId, campaignId) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// MGID (REST API v1, https://help.mgid.com/api-advertisers): a 32-character API token (Bearer) + the client's API id.
-// campaign > teasers (= the ads). Sites = sources/widgets (statistics-reports). Several clients can be connected (KV "connections": { mgid: [...] }).
+// MGID (REST API v2, https://api.mgid.com/v2/ads/docs): Bearer token + the Client ID shown in the MGID Ads dashboard (plain number).
+// campaign > teasers (= the ads). Sites = sources/widgets (statistics/reports). Several clients can be connected (KV "connections": { mgid: [...] }).
+// (The old v1 API used a separate "client API ID"; tokens/IDs from Settings > API of the new dashboard only work on v2.)
 // ---------------------------------------------------------------------------------------------
-const MGID_BASE = "https://api.mgid.com/v1";
+const MGID_BASE = "https://api.mgid.com/v2/ads";
 
-function mgErrCodes(j) {
-  if (!j || !j.errors) return "";
-  const list = Array.isArray(j.errors) ? j.errors : Object.values(j.errors).flat();
-  return list.map((x) => String(x)).join(" ").slice(0, 200);
+function mgErrText(j) {
+  if (!j) return "";
+  const e = j.error || j.errors;
+  if (!e) return "";
+  if (typeof e === "string") return e.slice(0, 200);
+  if (Array.isArray(e)) return e.map((x) => String(x)).join(" ").slice(0, 200);
+  const d = e.details ? " " + JSON.stringify(e.details).slice(0, 160) : "";
+  return ((e.code ? e.code + ": " : "") + (e.message || "") + d).slice(0, 220);
 }
-// body (object) is sent form-encoded; the API answers { errors: [...] } on a failure, sometimes with status 200
+// query: plain object; arrays become key[]=a&key[]=b, nested objects key[sub]=v (the API's bracket notation)
+function mgQuery(q) {
+  const parts = [];
+  const add = (k, v) => { if (v == null) return; if (Array.isArray(v)) v.forEach((x) => parts.push(`${encodeURIComponent(k + "[]")}=${encodeURIComponent(x)}`)); else if (typeof v === "object") Object.entries(v).forEach(([a, b]) => add(`${k}[${a}]`, b)); else parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(v)}`); };
+  Object.entries(q || {}).forEach(([k, v]) => add(k, v));
+  return parts.join("&");
+}
 async function mgidFetch(conn, path, options = {}) {
   const method = options.method || "GET";
   const headers = { Authorization: `Bearer ${conn.token}`, Accept: "application/json" };
   let body;
-  if (options.body) {
-    headers["Content-Type"] = "application/x-www-form-urlencoded";
-    body = new URLSearchParams(Object.entries(options.body).map(([k, v]) => [k, String(v)])).toString();
-  }
-  const resp = await fetch(`${MGID_BASE}${path}`, { method, headers, body });
+  if (options.body) { headers["Content-Type"] = "application/json"; body = JSON.stringify(options.body); }
+  const url = `${MGID_BASE}${path}${options.query ? (path.includes("?") ? "&" : "?") + mgQuery(options.query) : ""}`;
+  const resp = await fetch(url, { method, headers, body });
   const text = await resp.text();
   let j = null;
   try { j = text ? JSON.parse(text) : null; } catch {}
-  const where = path.split("?")[0];
-  if (!resp.ok) throw new Error(`mgid ${where} -> ${resp.status}${mgErrCodes(j) ? " " + mgErrCodes(j) : ""}`);
-  if (j && j.errors) throw new Error(`mgid ${where} -> 400 ${mgErrCodes(j)}`);
+  if (!resp.ok) throw new Error(`mgid ${path.split("?")[0]} -> ${resp.status}${mgErrText(j) ? " " + mgErrText(j) : ""}`);
   return j;
 }
-const mgNoData = (e) => /THERE_NO_DATA_IN_CHOSEN_PERIOD/.test(String((e && e.message) || e));
 
 // money comes as a number, a string or { amount, currency }
 function mgNum(x) {
@@ -1679,7 +1685,7 @@ function mgNum(x) {
   return isFinite(n) ? n : 0;
 }
 function mgMetrics(r) {
-  const spent = mgNum(r.spent), clicks = mgNum(r.clicks), impressions = mgNum(r.impressions), conversions = mgNum(r.conversionsBuy);
+  const spent = mgNum(r.spent), clicks = mgNum(r.clicks), impressions = mgNum(r.impressions), conversions = mgNum(r.conversionsBuy != null ? r.conversionsBuy : r.conversions);
   return {
     spent: round2(spent), clicks, impressions,
     cpc: clicks ? round4(spent / clicks) : 0, ctr: impressions ? round4(clicks / impressions * 100) : 0, cpm: impressions ? round2(spent / impressions * 1000) : 0,
@@ -1687,65 +1693,47 @@ function mgMetrics(r) {
   };
 }
 
-// statistics-reports: dimensions (max 3) and metrics; the date range is in the client's timezone, 90 days at most
+// statistics/reports: dimensions (max 3) and metrics (comma separated); date range in the account timezone, 90 days at most
 async function mgidReport(conn, from, to, dims, extra = {}) {
-  const metrics = ["clicks", "impressions", "spent", "cpc", "ctr", "revenue", "conversionsBuy"];
   const rows = [];
   for (let page = 0; page < 12; page++) {
-    const qs = new URLSearchParams();
-    qs.set("limit", "1000"); qs.set("offset", String(page * 1000));
-    qs.set("filters[dateRange][dateFrom]", `${from}T00:00:00.000Z`); qs.set("filters[dateRange][dateTo]", `${to}T23:59:59.999Z`);
-    metrics.forEach((m) => qs.append("metrics[]", m));
-    dims.forEach((d) => qs.append("dimensions[]", d));
-    (extra.campaigns || []).forEach((c) => qs.append("filters[campaigns][]", c));
-    (extra.teasers || []).forEach((t) => qs.append("filters[teasers][]", t));
-    let j;
-    try { j = await mgidFetch(conn, `/goodhits/clients/${encodeURIComponent(conn.clientId)}/statistics-reports?${qs}`); }
-    catch (e) { if (mgNoData(e)) return rows; throw e; }
+    const filters = { dateRange: { dateFrom: `${from}T00:00:00Z`, dateTo: `${to}T23:59:59Z` } };
+    if (extra.campaigns && extra.campaigns.length) filters.campaigns = extra.campaigns;
+    if (extra.teasers && extra.teasers.length) filters.teasers = extra.teasers;
+    const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/statistics/reports`, {
+      query: { metrics: "clicks,impressions,spent,cpc,ctr,revenue,conversionsBuy", dimensions: dims.join(","), limit: 1000, offset: page * 1000, filters },
+    });
     const data = (j && j.data) || [];
     rows.push(...data);
-    if (data.length < 1000 || rows.length >= Number((j && j.count) || 0)) break;
+    const total = Number(j && j.meta && j.meta.total);
+    if (data.length < 1000 || (isFinite(total) && rows.length >= total)) break;
   }
   return rows;
 }
 
-// MGID campaign status ids: 6/7/8 = delivering; 2/3/9/10 = hit a limit; the rest blocked or stopped (4 = blocked by the client's own switch)
-const MG_RUNNING = [6, 7, 8], MG_LIMITED = [2, 3, 9, 10];
-function mgLimits(lf) {
-  if (!lf || typeof lf !== "object") return { type: null, daily: null, overall: null };
-  const pick = (o, re) => { for (const k of Object.keys(o)) { if (re.test(k) && o[k] != null && o[k] !== "" && isFinite(Number(o[k]))) return Number(o[k]); } return null; };
-  const o = Array.isArray(lf) ? (lf[0] || {}) : lf;
-  return { type: o.limitType || o.type || null, daily: pick(o, /daily/i), overall: pick(o, /overall|total/i) };
-}
+const MG_LIMIT_REASONS = ["exceededFundsLimit", "exceededClicksLimit", "exceededTodayFundsLimit", "exceededTodayClicksLimit", "exceededClientDailyBudget", "exceededClientTotalBudget", "exceededUnverifiedDailyLimit", "exceededCompleteViewsLimit", "exceededImpressionsLimit", "fulfilled"];
 function mgCampaign(c, conn) {
-  const st = c.status || {};
-  const sid = Number(st.id);
-  const lim = mgLimits(c.limitsFilter);
+  const st = c.status || {}, lim = c.limits || {}, bid = c.bidding || {};
+  const reason = st.reason || null;
   return {
-    id: String(c.id), connection: conn.id, accountName: conn.name, name: c.name || String(c.id),
-    statusId: isFinite(sid) ? sid : null, status: st.name || null, reason: st.reason || null,
-    running: MG_RUNNING.indexOf(sid) !== -1, limited: MG_LIMITED.indexOf(sid) !== -1, blockedByClient: sid === 4,
-    type: c.campaignType || null, createdAt: c.whenAdd || null,
-    limitType: lim.type, dailyBudget: lim.daily, overallBudget: lim.overall,
+    id: String(c.id), connection: conn.id, accountName: conn.name, name: c.name || c.showName || String(c.id),
+    statusName: st.name || null, reason, running: st.name === "active", limited: MG_LIMIT_REASONS.indexOf(reason) !== -1,
+    blockedByClient: reason === "clientManuallyPaused" || (st.name === "paused" && !reason),
+    type: c.type || null, createdAt: c.createdAt || null, startDate: (c.schedule && c.schedule.startDate) || null, endDate: (c.schedule && c.schedule.endDate) || null,
+    limitType: lim.limitType || null, dailyBudget: lim.dailyLimit != null ? Number(lim.dailyLimit) : null, overallBudget: lim.overallLimit != null ? Number(lim.overallLimit) : null,
+    bidStrategy: bid.strategy || null, bid: bid.price != null ? Number(bid.price) : null,
   };
 }
 async function mgidCampaigns(conn) {
   const out = [];
-  for (let start = 0; start < 5000; start += 500) {
-    const base = `/goodhits/clients/${encodeURIComponent(conn.clientId)}/campaigns?limit=500&start=${start}`;
-    let j;
-    try { j = await mgidFetch(conn, base + "&fields=" + encodeURIComponent("['id','name','status','limitsFilter','whenAdd','campaignType']")); }
-    catch (e) { j = await mgidFetch(conn, base); } // the field filter is optional: without it every property comes back
-    const list = Array.isArray(j) ? j : Object.values(j || {}).filter((x) => x && typeof x === "object" && x.id != null);
+  for (let offset = 0; offset < 5000; offset += 100) {
+    const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/campaigns`, { query: { limit: 100, offset, filters: { fields: ["name", "showName", "type", "status", "bidding", "limits", "schedule", "createdAt"] } } });
+    const list = (j && j.data) || [];
     out.push(...list);
-    if (list.length < 500) break;
+    const total = Number(j && j.meta && j.meta.total);
+    if (list.length < 100 || (isFinite(total) && out.length >= total)) break;
   }
   return out.map((c) => mgCampaign(c, conn));
-}
-async function mgidWallet(conn) {
-  const j = await mgidFetch(conn, `/clients/${encodeURIComponent(conn.clientId)}`);
-  const w = (j && j.wallet) || {};
-  return { balance: w.balance != null ? Number(w.balance) / 100 : null, credit: w.credit != null ? Number(w.credit) / 100 : null, currency: (w.currency || "").toUpperCase() || "USD", timezone: (j && j.timezone) || null };
 }
 function mgidPublic(c) { return { id: c.id, name: c.name, tool: "mgid", clientId: c.clientId || "", tokenTail: String(c.token || "").slice(-4), createdAt: c.createdAt || null }; }
 async function mgidConns(env) { return (await loadConnections(env)).mgid || []; }
@@ -1754,40 +1742,46 @@ async function computeMgidOverview(env, from, to) {
   const conns = await mgidConns(env);
   const accounts = await Promise.all(conns.map(async (conn) => {
     try {
-      const [camps, rep, wallet] = await Promise.all([mgidCampaigns(conn), mgidReport(conn, from, to, ["campaignId"]), mgidWallet(conn).catch(() => null)]);
+      const [camps, rep] = await Promise.all([mgidCampaigns(conn), mgidReport(conn, from, to, ["campaignId"])]);
       const byId = {};
       for (const r of rep) byId[String(r.campaignId)] = mgMetrics(r);
       const list = camps.map((c) => ({ ...c, ...(byId[c.id] || mgMetrics({})) }));
       const total = mgMetrics({ spent: list.reduce((x, c) => x + c.spent, 0), clicks: list.reduce((x, c) => x + c.clicks, 0), impressions: list.reduce((x, c) => x + c.impressions, 0), conversionsBuy: list.reduce((x, c) => x + c.conversions, 0), revenue: list.reduce((x, c) => x + c.revenue, 0) });
-      return { id: conn.id, name: conn.name, ok: true, wallet, campaigns: list, total };
+      return { id: conn.id, name: conn.name, ok: true, campaigns: list, total };
     } catch (err) {
       const m = String((err && err.message) || err); const st = (m.match(/-> (\d{3})/) || [])[1];
-      return { id: conn.id, name: conn.name, ok: false, status: st ? Number(st) : null, campaigns: [], total: mgMetrics({}) };
+      return { id: conn.id, name: conn.name, ok: false, status: st ? Number(st) : null, error: m.slice(0, 160), campaigns: [], total: mgMetrics({}) };
     }
   }));
   return { from, to, generatedAt: new Date().toISOString(), accounts };
 }
 
 function mgTeaser(t, conn) {
-  const prices = Array.isArray(t.priceOfClickByLocations) ? t.priceOfClickByLocations.map((p) => Number(p.priceOfClick)).filter((n) => isFinite(n)) : [];
-  const status = t.status || null;
+  const code = (t.status && t.status.code) || null;
+  const blockedByClient = !!t.whetherToBlockByClient;
+  const reasons = (t.status && t.status.reasonIfDropKarantin) || [];
   return {
     id: String(t.id), connection: conn.id, campaign: String(t.campaignId), title: t.title || String(t.id), advertText: t.advertText || "", url: t.url || null, image: t.imageLink || null,
-    status, running: status === "active" || status === "goodPerformance" || status === "new" || status === "badPerformance", blocked: status === "blocked", rejected: status === "rejected", moderation: status === "onModeration",
-    rejectReason: t.reason_if_drop_karantin || null, cpcCents: prices.length ? Math.max.apply(null, prices) : null,
+    status: code, blockedByClient, running: code === "active" && !blockedByClient, blocked: blockedByClient || code === "blocked" || code === "paused", rejected: code === "rejected", moderation: code === "onModeration", draft: code === "clientDraft",
+    rejectReason: Array.isArray(reasons) && reasons.length ? reasons.join("; ") : null, price: t.priceOfClick != null ? Number(t.priceOfClick) : null,
   };
 }
 async function computeMgidTeasers(env, from, to, connId, campaignId) {
   const conn = (await mgidConns(env)).find((c) => c.id === connId);
   if (!conn) return { teasers: [], error: "connection_not_found" };
-  const [tj, rep] = await Promise.all([
-    mgidFetch(conn, `/goodhits/clients/${encodeURIComponent(conn.clientId)}/teasers?campaign=${encodeURIComponent(campaignId)}&limit=700`),
-    mgidReport(conn, from, to, ["teaserId"], { campaigns: [campaignId] }).catch(() => []),
-  ]);
+  const fields = ["title", "advertText", "url", "imageLink", "priceOfClick", "status", "campaignId", "whetherToBlockByClient", "blockedBy"];
+  const list = [];
+  for (let offset = 0; offset < 3000; offset += 100) {
+    const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/teasers`, { query: { limit: 100, offset, filters: { campaignIds: [campaignId], fields } } });
+    const data = (j && j.data) || [];
+    list.push(...data);
+    const total = Number(j && j.meta && j.meta.total);
+    if (data.length < 100 || (isFinite(total) && list.length >= total)) break;
+  }
+  const rep = await mgidReport(conn, from, to, ["teaserId"], { campaigns: [campaignId] }).catch(() => []);
   const byId = {};
   for (const r of rep) byId[String(r.teaserId)] = mgMetrics(r);
-  const list = Object.values(tj || {}).filter((x) => x && typeof x === "object" && x.id != null).map((t) => ({ ...mgTeaser(t, conn), ...(byId[String(t.id)] || mgMetrics({})) }));
-  return { from, to, teasers: list };
+  return { from, to, teasers: list.map((t) => ({ ...mgTeaser(t, conn), ...(byId[String(t.id)] || mgMetrics({})) })) };
 }
 async function computeMgidSites(env, from, to, connId, campaignId) {
   const conns = (await mgidConns(env)).filter((c) => !connId || c.id === connId);
@@ -1800,6 +1794,14 @@ async function computeMgidSites(env, from, to, connId, campaignId) {
   }));
   sites.sort((x, y) => y.spent - x.spent);
   return { from, to, campaign: campaignId || null, sites };
+}
+// every write of a campaign needs its current name/auto-launch/bidding back (the API requires them), so the campaign is read first
+async function mgidPatchCampaign(conn, id, change) {
+  const cl = encodeURIComponent(conn.clientId);
+  const cur = await mgidFetch(conn, `/account/${cl}/campaigns/${id}`);
+  if (!cur || cur.id == null) throw new Error("mgid campaign -> 404");
+  const body = { name: cur.name, isAutoLaunchAdsAfterApproval: cur.isAutoLaunchAdsAfterApproval, bidding: cur.bidding, ...change(cur) };
+  await mgidFetch(conn, `/account/${cl}/campaigns/${id}`, { method: "PATCH", body });
 }
 
 // ---- Taboola rules: (1) block_pattern = account-level blocklist by site NAME; (2) site_optimize = per-campaign site rules. ----
@@ -2477,7 +2479,7 @@ function describeAction(method, path, body, camps, rj, ok) {
   if (path === "/integrations" || path.startsWith("/integrations/")) return { type: "contas", label: method === "DELETE" ? "Removeu uma integração" : "Salvou chave de integração", item: b.key || decodeURIComponent(path.split("/")[2] || "") };
   if (path.startsWith("/connections")) return { type: "contas", label: method === "DELETE" ? "Removeu conexão" : "Adicionou conexão", item: b.name || "" };
   if (path === "/push/recipients" || path.startsWith("/push/recipients/")) return { type: "notificacoes", label: method === "DELETE" ? "Removeu pessoa das notificações" : "Salvou pessoa nas notificações", item: b.name || "" };
-  if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "teaser-cpc": "mudou o CPC do anúncio" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.priceOfClick != null ? b.priceOfClick + " centavos" : "") }; }
+  if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "campaign-bid": "mudou o lance da campanha", "teaser-cpc": "mudou o CPC do anúncio" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.price != null ? "US$" + b.price : "") }; }
   if (path.startsWith("/taboola/rules")) return { type: "regras", label: "Taboola: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/library")) return { type: "galeria", label: method === "DELETE" ? "Excluiu da galeria" : path.endsWith("/rename") ? "Renomeou na galeria" : path.endsWith("/category") ? "Mudou categoria na galeria" : "Enviou para a galeria", item: b.name || "" };
   if (path.startsWith("/links")) return { type: "galeria", label: method === "DELETE" ? "Apagou um link" : "Salvou um link", item: b.name || "" };
@@ -3783,7 +3785,7 @@ async function handleRequest(request, env) {
       return json({ error: "not_found" }, 404, origin);
     }
 
-    // ---- MGID: status, reads (overview / teasers / sites) and the four writes ----
+    // ---- MGID (API v2): status, reads (overview / teasers / sites) and the writes ----
     if (url.pathname === "/mgid/status" && request.method === "GET") {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
@@ -3792,8 +3794,8 @@ async function handleRequest(request, env) {
       const data = await getCached(env, "mgid_status", 300, async () => {
         const out = [];
         for (const c of conns) {
-          try { const w = await mgidWallet(c); out.push({ id: c.id, name: c.name, ok: true, accounts: [{ id: c.id, name: c.name, currency: w.currency, balance: w.balance }] }); }
-          catch (err) { const m = String((err && err.message) || err); const st = (m.match(/-> (\d{3})/) || [])[1]; out.push({ id: c.id, name: c.name, ok: false, status: st ? Number(st) : null, accounts: [] }); }
+          try { await mgidFetch(c, `/account/${encodeURIComponent(c.clientId)}/campaigns`, { query: { limit: 1, filters: { fields: ["name"] } } }); out.push({ id: c.id, name: c.name, ok: true, accounts: [{ id: c.id, name: c.name }] }); }
+          catch (err) { const m = String((err && err.message) || err); const st = (m.match(/-> (\d{3})/) || [])[1]; out.push({ id: c.id, name: c.name, ok: false, status: st ? Number(st) : null, error: m.slice(0, 160), accounts: [] }); }
         }
         return out;
       });
@@ -3818,7 +3820,7 @@ async function handleRequest(request, env) {
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 
-    if (url.pathname.startsWith("/mgid/") && request.method === "POST" && ["campaign-status", "teaser-status", "campaign-budget", "teaser-cpc"].includes(url.pathname.split("/")[2])) {
+    if (url.pathname.startsWith("/mgid/") && request.method === "POST" && ["campaign-status", "teaser-status", "campaign-budget", "campaign-bid", "teaser-cpc"].includes(url.pathname.split("/")[2])) {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
@@ -3832,28 +3834,37 @@ async function handleRequest(request, env) {
       try {
         if (act === "campaign-status" || act === "teaser-status") {
           if (typeof body.enabled !== "boolean") return json({ error: "invalid_fields" }, 400, origin);
-          const path = act === "campaign-status" ? `/goodhits/clients/${cl}/campaigns/${id}` : `/goodhits/clients/${cl}/teasers/${id}`;
-          await mgidFetch(conn, path, { method: "PATCH", body: { whetherToBlockByClient: body.enabled ? 0 : 1 } });
+          const path = act === "campaign-status" ? `/account/${cl}/campaigns/${id}/status` : `/account/${cl}/teasers/${id}/status`;
+          await mgidFetch(conn, path, { method: "PATCH", body: { status: body.enabled ? "active" : "paused" } });
         } else if (act === "campaign-budget") {
           const daily = Number(body.dailyLimit);
           if (!isFinite(daily) || daily < 1 || daily > 100000) return json({ error: "invalid_budget" }, 400, origin);
-          // the total limit travels with the daily one: sending only the daily value could clear it, so the current settings are read first
-          const cur = await mgidFetch(conn, `/goodhits/clients/${cl}/campaigns/${id}?fields=${encodeURIComponent("['limitsFilter']")}`);
-          const one = cur && (cur[id] || cur[Number(id)] || cur);
-          const lim = mgLimits(one && one.limitsFilter);
-          if (one && one.limitsFilter && lim.type == null && lim.daily == null && lim.overall == null) return json({ error: "limits_unreadable" }, 409, origin);
-          if (lim.type && lim.type !== "budget_limits") return json({ error: "limit_is_clicks", detail: "essa campanha limita por cliques, não por orçamento" }, 409, origin);
-          const b = { limitType: "budget_limits", dailyLimit: daily.toFixed(2) };
-          if (lim.overall != null) b.overallLimit = Number(lim.overall).toFixed(2);
-          await mgidFetch(conn, `/goodhits/clients/${cl}/campaigns/${id}`, { method: "PATCH", body: b });
+          let refuse = null;
+          await mgidPatchCampaign(conn, id, (cur) => {
+            const lim = cur.limits || {};
+            if (lim.limitType === "clicks") { refuse = "limit_is_clicks"; throw new Error("refused"); }
+            if (!cur.bidding) { refuse = "bidding_unreadable"; throw new Error("refused"); }
+            return { limits: { limitType: "budget", dailyLimit: Number(daily.toFixed(2)), ...(lim.limitType === "budget" && lim.overallLimit != null ? { overallLimit: lim.overallLimit } : {}), ...(lim.splitDailyLimitEvenly != null ? { splitDailyLimitEvenly: lim.splitDailyLimitEvenly } : {}) } };
+          }).catch((e) => { if (refuse) { const er = new Error(refuse); er.refuse = refuse; throw er; } throw e; });
+        } else if (act === "campaign-bid") {
+          const price = Number(body.price);
+          if (!isFinite(price) || price <= 0 || price > 100) return json({ error: "invalid_cpc" }, 400, origin);
+          let refuse = null;
+          await mgidPatchCampaign(conn, id, (cur) => {
+            if (!cur.bidding) { refuse = "bidding_unreadable"; throw new Error("refused"); }
+            return { bidding: { ...cur.bidding, price: Number(price.toFixed(4)) } };
+          }).catch((e) => { if (refuse) { const er = new Error(refuse); er.refuse = refuse; throw er; } throw e; });
         } else {
-          const cents = Number(body.priceOfClick);
-          if (!isFinite(cents) || cents < 0.1 || cents > 5000) return json({ error: "invalid_cpc" }, 400, origin);
-          await mgidFetch(conn, `/goodhits/clients/${cl}/teasers/${id}`, { method: "PATCH", body: { priceOfClick: cents.toFixed(1) } });
+          const price = Number(body.price);
+          if (!isFinite(price) || price <= 0 || price > 100) return json({ error: "invalid_cpc" }, 400, origin);
+          await mgidFetch(conn, `/account/${cl}/teasers/${id}`, { method: "PATCH", body: { priceOfClick: Number(price.toFixed(4)) } });
         }
         await env.COSTS_KV.put("mgid_ver", String(Date.now()));
         return json({ ok: true }, 200, origin);
-      } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
+      } catch (err) {
+        if (err && err.refuse) return json({ error: err.refuse }, 409, origin);
+        return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin);
+      }
     }
 
     if (url.pathname === "/connections" && request.method === "GET") {
@@ -3872,7 +3883,7 @@ async function handleRequest(request, env) {
       if (body.tool === "mgid") {
         const mname = String(body.name || "").trim().slice(0, 60), token = String(body.token || "").trim(), clientId = String(body.clientId || "").trim();
         if (!mname) return json({ error: "name_required" }, 400, origin);
-        if (!/^[A-Za-z0-9_\-]{16,80}$/.test(token) || !/^\d{1,20}$/.test(clientId)) return json({ error: "value_invalid" }, 400, origin);
+        if (token.length < 16 || token.length > 600 || /\s/.test(token) || !/^\d{1,20}$/.test(clientId)) return json({ error: "value_invalid" }, 400, origin);
         const allm = await loadConnections(env);
         const lm = allm.mgid || [];
         if (lm.length >= 20) return json({ error: "too_many" }, 400, origin);
@@ -3906,12 +3917,12 @@ async function handleRequest(request, env) {
         const mc = (await mgidConns(env)).find((c) => c.id === body.id);
         if (!mc) return json({ ok: false, error: "not_found" }, 200, origin);
         try {
-          const w = await mgidWallet(mc);
+          const j = await mgidFetch(mc, `/account/${encodeURIComponent(mc.clientId)}/campaigns`, { query: { limit: 1, filters: { fields: ["name"] } } });
           await env.COSTS_KV.delete("mgid_status");
-          return json({ ok: true, detail: "saldo " + (w.balance != null ? w.currency + " " + w.balance.toFixed(2) : "indisponível") + (w.timezone ? " · fuso " + w.timezone : "") }, 200, origin);
+          return json({ ok: true, detail: ((j && j.meta && j.meta.total) != null ? j.meta.total : 0) + " campanha(s) no MGID" }, 200, origin);
         } catch (err) {
           const m = String((err && err.message) || err); const st = (m.match(/-> (\d{3})/) || [])[1];
-          return json({ ok: false, status: st ? Number(st) : null }, 200, origin);
+          return json({ ok: false, status: st ? Number(st) : null, detail: m.replace(/^mgid \S+ -> \d+ ?/, "").slice(0, 160) }, 200, origin);
         }
       }
       const conn = ((await loadConnections(env)).taboola || []).find((c) => c.id === (body && body.id));

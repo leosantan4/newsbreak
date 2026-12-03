@@ -2918,19 +2918,20 @@
       .then(r => r.json().then(j => { if (!r.ok || j.error) throw new Error(mgErrText(j)); return j; }));
   }
   function mgErrText(j){
-    const m = { limits_unreadable: 'Não consegui ler o limite atual da campanha, então não mexi (para não apagar o limite total).', limit_is_clicks: 'Essa campanha limita por cliques, não por orçamento.', invalid_budget: 'Orçamento inválido.', invalid_cpc: 'CPC inválido.', connection_not_found: 'Essa conta do MGID não está mais conectada.' };
-    const d = String(j.detail || ''), codes = (d.match(/\[[A-Z_]+\]/g) || []).join(' ');
-    return m[j.error] || (codes ? 'O MGID recusou: ' + codes : (j.error === 'mgid_failed' ? 'O MGID não aceitou a mudança.' : friendlyError(j.error || 'falhou')));
+    const m = { limits_unreadable: 'Não consegui ler o limite atual da campanha, então não mexi (para não apagar o limite total).', limit_is_clicks: 'Essa campanha limita por cliques, não por orçamento.', bidding_unreadable: 'Não consegui ler o lance atual da campanha, então não mexi.', invalid_budget: 'Orçamento inválido.', invalid_cpc: 'CPC inválido.', connection_not_found: 'Essa conta do MGID não está mais conectada.' };
+    const d = String(j.detail || '').replace(/^mgid \S+ -> /, '');
+    return m[j.error] || (j.error === 'mgid_failed' ? 'O MGID não aceitou' + (d ? ': ' + d : '.') : friendlyError(j.error || 'falhou'));
   }
   function mgRefresh(){ Object.keys(mgCache).forEach(k => { if (mgCache[k]) mgCache[k].at = 0; }); renderSourcePanels(); }
-  const MG_CPC = c => c == null ? '–' : c.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '¢';
+  const MG_CPC = c => c == null ? '–' : '$' + c.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const MG_REASON = { clientManuallyPaused: 'Pausada por você', exceededTodayFundsLimit: 'Orçamento do dia atingido', exceededTodayClicksLimit: 'Limite de cliques do dia atingido', exceededFundsLimit: 'Orçamento total atingido', exceededClicksLimit: 'Limite de cliques atingido', exceededClientDailyBudget: 'Limite diário da conta atingido', exceededClientTotalBudget: 'Saldo/limite da conta esgotado', exceededUnverifiedDailyLimit: 'Limite diário de conta não verificada', fulfilled: 'Meta cumprida', unlimited: 'Sem limite' };
+  const mgReasonPt = r => r ? (MG_REASON[r] || r) : '';
   function mgStatus(c){
     if (c.blockedByClient) return ['Pausada', ''];
     if (c.running) return ['Ativa', 'act'];
     if (c.limited) return ['Limite atingido', 'warn'];
-    return [c.status ? mgStatusPt(c.statusId, c.status) : '–', 'warn'];
+    return [({ paused: 'Pausada', ended: 'Encerrada', deleted: 'Apagada', active: 'Ativa' })[c.statusName] || c.statusName || '–', 'warn'];
   }
-  function mgStatusPt(id, en){ return ({ 1: 'Encerrada (data final)', 5: 'Saldo negativo', 11: 'Fora do horário', 12: 'Parada pelo cliente', 13: 'Parada pelo gerente', 14: 'Apagada', 15: 'Recusada', 19: 'Violação de política' })[id] || en; }
   function mgSwitch(kind, conn, id, on){ return '<label class="toggle-switch small"><input type="checkbox" data-mg-toggle="' + kind + '" data-conn="' + ccEsc(conn) + '" data-id="' + ccEsc(id) + '"' + (on ? ' checked' : '') + '><span class="toggle-track"></span></label>'; }
   function mgEditCell(kind, conn, id, text){ return '<span class="mg-edit"><button type="button" class="bud-view" data-mg-edit="' + kind + '" data-conn="' + ccEsc(conn) + '" data-id="' + ccEsc(id) + '" title="Editar">' + text + BUD_PEN + '</button></span>'; }
   function mgGoButtons(c){
@@ -2939,13 +2940,13 @@
   }
   function mgTableCampanhas(d){
     const q = mgSearch.trim().toLowerCase(), rows = [];
-    d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.statusId === 14) return; if (mgConn && c.connection !== mgConn) return; if (q && (c.name + ' ' + c.accountName).toLowerCase().indexOf(q) === -1) return; rows.push(c); }));
+    d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.statusName === 'deleted') return; if (mgConn && c.connection !== mgConn) return; if (q && (c.name + ' ' + c.accountName).toLowerCase().indexOf(q) === -1) return; rows.push(c); }));
     rows.sort((x, y) => y.spent - x.spent);
     if (!rows.length) return '<div class="empty-state">' + (d.accounts.some(a => a.campaigns.length) ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas no MGID. Quando a primeira subir, ela aparece aqui.') + '</div>';
-    return '<div class="table-scroll"><table class="ctable" style="min-width:1060px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th><th style="text-align:left;">Conta</th><th style="text-align:left;">Status</th><th>Orç. diário</th>' + TB_HEAD + '<th></th></tr></thead><tbody>' + rows.map(c => {
+    return '<div class="table-scroll"><table class="ctable" style="min-width:1120px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th><th style="text-align:left;">Conta</th><th style="text-align:left;">Status</th><th>Orç. diário</th><th>Lance</th>' + TB_HEAD + '<th></th></tr></thead><tbody>' + rows.map(c => {
       const st = mgStatus(c);
       return '<tr class="' + (c.blockedByClient ? 'is-off' : '') + '"><td>' + mgSwitch('campaign', c.connection, c.id, !c.blockedByClient) + '</td><td style="text-align:left;"><b>' + ccEsc(c.name) + '</b><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td><td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + '</td>' +
-        '<td style="text-align:left;" title="' + ccEsc(c.status || '') + '">' + tbChip(st[0], st[1]) + (c.reason ? '<div class="rule-line cell-muted">' + ccEsc(c.reason) + '</div>' : '') + '</td><td class="num">' + (c.limitType === 'clicks_limits' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))) + '</td>' + tbMetricCells(c) +
+        '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td><td class="num">' + (c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))) + '</td><td class="num">' + (c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid))) + '</td>' + tbMetricCells(c) +
         '<td style="white-space:nowrap;">' + mgGoButtons(c) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
@@ -2962,9 +2963,9 @@
     if (!c.data) return '<div class="empty-state">' + (c.error || 'Carregando anúncios…') + '</div>';
     const q = mgSearch.trim().toLowerCase(), rows = c.data.teasers.filter(x => !q || x.title.toLowerCase().indexOf(q) !== -1);
     if (!rows.length) return '<div class="empty-state">Nenhum anúncio nesta campanha.</div>';
-    return '<div class="table-scroll"><table class="ctable" style="min-width:1000px"><thead><tr><th>Liga</th><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th><th>CPC</th>' + TB_HEAD + '</tr></thead><tbody>' + rows.map(x => {
+    return '<div class="table-scroll"><table class="ctable" style="min-width:1000px"><thead><tr><th>Liga</th><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th><th>Lance (CPC)</th>' + TB_HEAD + '</tr></thead><tbody>' + rows.map(x => {
       const ap = x.rejected ? tbChip('Recusado', 'warn') + (x.rejectReason ? '<div class="rule-line cell-muted">' + ccEsc(x.rejectReason) + '</div>' : '') : x.moderation ? tbChip('Em análise', '') : x.blocked ? tbChip('Pausado', '') : tbChip('Aprovado', 'act');
-      return '<tr class="' + (x.blocked ? 'is-off' : '') + '"><td>' + mgSwitch('teaser', x.connection, x.id, !x.blocked) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.image ? '<img src="' + ccEsc(x.image) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;">' : '') + '<div><b>' + ccEsc(x.title) + '</b><div class="ctable-sub">ID ' + ccEsc(x.id) + '</div></div></div></td><td style="text-align:left;">' + ap + '</td><td class="num">' + mgEditCell('cpc', x.connection, x.id, MG_CPC(x.cpcCents)) + '</td>' + tbMetricCells(x) + '</tr>';
+      return '<tr class="' + (x.blocked ? 'is-off' : '') + '"><td>' + mgSwitch('teaser', x.connection, x.id, !x.blocked) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.image ? '<img src="' + ccEsc(x.image) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;">' : '') + '<div><b>' + ccEsc(x.title) + '</b><div class="ctable-sub">ID ' + ccEsc(x.id) + '</div></div></div></td><td style="text-align:left;">' + ap + '</td><td class="num">' + mgEditCell('cpc', x.connection, x.id, MG_CPC(x.price)) + '</td>' + tbMetricCells(x) + '</tr>';
     }).join('') + '</tbody></table></div>';
   }
   function mgBody(ov){ return mgTab === 'sites' ? mgTableSites() : mgTab === 'anuncios' ? mgTableAnuncios() : mgTableCampanhas(ov.data); }
@@ -2976,10 +2977,10 @@
     const warn = failed.length ? '<p class="dre-intro" style="color:var(--bad);">Não consegui ler ' + failed.map(a => ccEsc(a.name)).join(', ') + ' agora' + (failed[0].status ? ' (status ' + failed[0].status + ')' : '') + '. As outras contas aparecem normalmente.</p>' : '';
     const note = '<p class="dre-intro tb-fresh">Dados do MGID no fuso da conta. Conversões e receita aqui são só as que o MGID mede; as vendas do RedTrack entram numa próxima etapa.</p>';
     if (mode === 'dash') {
-      const t = tbSum(d.accounts.map(a => a.total)), bal = d.accounts.reduce((n, a) => n + ((a.wallet && a.wallet.balance) || 0), 0);
-      const cards = [['Gasto', fmtUSD(t.spent)], ['Cliques', tbInt(t.clicks)], ['CPC médio', fmtUSD(t.cpc)], ['Conversões', tbInt(t.conversions)], ['CPA', t.cpa === null ? '–' : fmtUSD(t.cpa)], ['Saldo', fmtUSD(bal)]];
+      const t = tbSum(d.accounts.map(a => a.total));
+      const cards = [['Gasto', fmtUSD(t.spent)], ['Cliques', tbInt(t.clicks)], ['CPC médio', fmtUSD(t.cpc)], ['Conversões', tbInt(t.conversions)], ['CPA', t.cpa === null ? '–' : fmtUSD(t.cpa)]];
       return tbPeriodTabs() + warn + '<section class="summary-grid">' + cards.map(c => '<div class="card"><div class="card-label"><span>' + c[0] + '</span></div><div class="card-spend num">' + c[1] + '</div></div>').join('') + '</section>' +
-        '<div class="table-scroll"><table class="ctable" style="min-width:820px"><thead><tr><th style="text-align:left;">Conta</th><th style="text-align:left;">Campanhas</th><th>Saldo</th>' + TB_HEAD + '</tr></thead><tbody>' + d.accounts.map(a => '<tr><td style="text-align:left;"><b>' + ccEsc(a.name) + '</b></td><td class="cell-muted" style="text-align:left;">' + a.campaigns.filter(c => c.statusId !== 14).length + '</td><td class="num">' + (a.wallet && a.wallet.balance != null ? fmtUSD(a.wallet.balance) : '–') + '</td>' + tbMetricCells(a.total) + '</tr>').join('') + '</tbody></table></div>' +
+        '<div class="table-scroll"><table class="ctable" style="min-width:820px"><thead><tr><th style="text-align:left;">Conta</th><th style="text-align:left;">Campanhas</th>' + TB_HEAD + '</tr></thead><tbody>' + d.accounts.map(a => '<tr><td style="text-align:left;"><b>' + ccEsc(a.name) + '</b></td><td class="cell-muted" style="text-align:left;">' + a.campaigns.filter(c => c.statusName !== 'deleted').length + '</td>' + tbMetricCells(a.total) + '</tr>').join('') + '</tbody></table></div>' +
         (all.length ? '' : '<div class="empty-state">Ainda não há campanhas no MGID. Quando a primeira subir, os números aparecem aqui.</div>') + note;
     }
     const tabs = [['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']];
@@ -2999,10 +3000,12 @@
     }));
     root.querySelectorAll('[data-mg-edit]').forEach(b => b.addEventListener('click', () => {
       const kind = b.dataset.mgEdit, cell = b.closest('.mg-edit');
-      cell.innerHTML = (kind === 'budget' ? '$' : '') + '<input type="number" class="adset-budget-input" min="' + (kind === 'budget' ? '1' : '0.1') + '" step="' + (kind === 'budget' ? '1' : '0.1') + '" placeholder="' + (kind === 'budget' ? 'USD/dia' : 'centavos') + '" style="width:84px;">' + (kind === 'cpc' ? '¢' : '') + ' <button type="button" class="budget-confirm" title="Confirmar">✓</button> <button type="button" class="budget-cancel" title="Cancelar">✕</button>';
+      const isB = kind === 'budget';
+      cell.innerHTML = '$<input type="number" class="adset-budget-input" min="' + (isB ? '1' : '0.001') + '" step="' + (isB ? '1' : '0.001') + '" placeholder="' + (isB ? 'USD/dia' : 'USD/clique') + '" style="width:92px;"> <button type="button" class="budget-confirm" title="Confirmar">✓</button> <button type="button" class="budget-cancel" title="Cancelar">✕</button>';
       const inp = cell.querySelector('input'); inp.focus();
-      const done = () => { const v = parseFloat(inp.value); if (!isFinite(v) || v <= 0) { msg('Digite um valor válido.', true); return; } inp.disabled = true;
-        mgPost(kind === 'budget' ? 'campaign-budget' : 'teaser-cpc', kind === 'budget' ? { connection: b.dataset.conn, id: b.dataset.id, dailyLimit: v } : { connection: b.dataset.conn, id: b.dataset.id, priceOfClick: v })
+      const done = () => { const v = parseFloat(inp.value); if (!isFinite(v) || v <= 0) { msg('Digite um valor válido.', true); return; } inp.disabled = true; inp.blur();
+        const base = { connection: b.dataset.conn, id: b.dataset.id };
+        mgPost(isB ? 'campaign-budget' : kind === 'bid' ? 'campaign-bid' : 'teaser-cpc', isB ? Object.assign(base, { dailyLimit: v }) : Object.assign(base, { price: v }))
           .then(() => { msg(''); mgRefresh(); }).catch(e => { inp.disabled = false; msg(e.message, true); }); };
       cell.querySelector('.budget-confirm').addEventListener('click', done);
       cell.querySelector('.budget-cancel').addEventListener('click', () => { msg(''); renderSourcePanels(); });
@@ -3011,7 +3014,7 @@
   }
   function mgMount(el, mode){
     if (!el) return;
-    if (el.contains(document.activeElement) && document.activeElement.matches('input, select')) return; // never redraw while a value is being typed
+    if (el.contains(document.activeElement) && document.activeElement.matches('input:not(:disabled), select')) return; // never redraw while a value is being typed
     el.classList.remove('empty-state'); el.classList.add('tb-root');
     el.innerHTML = mgHtml(mode);
     el.querySelectorAll('[data-tb-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.tbPeriod; savePref('period', period); renderAll(); }));
@@ -5307,11 +5310,11 @@
       const list = connData.mgid || [], state = (mgidState.connections || []);
       body = '<div class="integ-subhead">Contas conectadas</div>' + (list.length ? list.map(c => {
         const sc = state.find(x => x.id === c.id);
-        const info = sc && sc.ok && sc.accounts.length ? '<div class="rule-line integ-justify">Saldo: ' + (sc.accounts[0].balance != null ? ccEsc((sc.accounts[0].currency || 'USD') + ' ' + sc.accounts[0].balance.toFixed(2)) : '—') + '</div>' : (sc && !sc.ok ? '<div class="rule-line"><span class="rule-chip warn">O MGID não aceitou' + (sc.status ? ' (status ' + sc.status + ')' : '') + '</span></div>' : '');
+        const info = sc && sc.ok ? '<div class="rule-line"><span class="rule-chip act">Conectada</span></div>' : (sc && !sc.ok ? '<div class="rule-line"><span class="rule-chip warn">O MGID não aceitou' + (sc.status ? ' (status ' + sc.status + ')' : '') + '</span>' + (sc.error ? ' <span class="cell-muted">' + ccEsc(String(sc.error).replace(/^mgid \S+ -> \d+ ?/, '')) + '</span>' : '') + '</div>' : '');
         return '<div class="integ-row integ-conn"><div><div class="rule-name">' + ccEsc(c.name) + '</div><div class="rule-line">ID do cliente: ' + ccEsc(c.clientId || '—') + ' · token ••••' + ccEsc(c.tokenTail) + '</div>' + info + '<span class="cell-muted integ-res" data-mgc-res="' + ccEsc(c.id) + '"></span></div>' +
           '<div class="integ-actions"><button type="button" data-mgc-test="' + ccEsc(c.id) + '">Testar</button><button type="button" class="danger" data-mgc-del="' + ccEsc(c.id) + '" data-mgc-name="' + ccEsc(c.name) + '">Remover</button></div></div>';
       }).join('') : '<div class="integ-note">Nenhuma conta conectada ainda.</div>') +
-      '<div class="integ-subhead">Adicionar conta</div><div class="integ-note">No painel do MGID Ads, em <b>Settings → API</b>, copie o <b>token</b> (32 caracteres) e o <b>ID do cliente</b>. O nome é só pra você reconhecer.</div>' +
+      '<div class="integ-subhead">Adicionar conta</div><div class="integ-note">No painel do MGID Ads, gere o <b>token da API</b> e copie o <b>ID do cliente</b>: é o número que aparece no menu da conta, no canto superior direito. O nome é só pra você reconhecer.</div>' +
       '<div class="integ-form"><input type="text" id="mgcName" placeholder="Nome (ex.: MGID Pareto)" maxlength="60" autocomplete="off"><input type="password" id="mgcToken" placeholder="Token da API" autocomplete="off"><input type="text" id="mgcClient" placeholder="ID do cliente (só números)" autocomplete="off" inputmode="numeric"><button type="button" class="rej-edit-btn" id="mgcAdd">Adicionar</button><span class="cell-muted" id="mgcAddRes"></span></div>';
     } else if (tool.kind === 'multi') {
       const list = connData[tool.key] || [], state = (taboolaState.connections || []);
