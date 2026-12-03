@@ -419,7 +419,9 @@
   .mgc-hl{display:flex; gap:8px; align-items:flex-start;} .mgc-hl textarea{flex:1; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; background:var(--input-bg); color:var(--ink);}
   .mgc-send{padding:4px 18px 18px;}
   .mgc-result{margin:12px 18px 0; padding:10px 12px; border-radius:10px; border:1px solid var(--line);} .mgc-result.bad{border-color:var(--bad);}
-  .mgc-macros{margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;}
+  .mgc-link{display:flex; gap:10px; align-items:center; flex-wrap:wrap; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; word-break:break-all;}
+  .mgc-link.bad{border-color:var(--bad); color:var(--bad);}
+  .mgc-tag{flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .mgc-host{text-align:left;}
   .mgc-ms{position:relative;}
   .mgc-ms-trigger{display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:42px; border:1px solid var(--line); border-radius:10px; padding:6px 12px; background:var(--input-bg); color:var(--ink); cursor:pointer;}
@@ -3063,7 +3065,6 @@
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
-  mgc.url = loadPref('mgcLink:' + mgc.niche, '');
   function mgcConnOk(){ return (mgidState.connections || []).filter(c => c.ok); }
   function mgcDict(kind){
     if (!mgc.conn) return [];
@@ -3113,7 +3114,7 @@
     return libraryItems.filter(i => /^image\//.test(i.contentType || '') && (!mgc.pickFolder || i.category === mgc.pickFolder));
   }
   function mgcSetNiche(n){
-    savePref('mgcNiche', n); mgc.niche = n; mgc.url = loadPref('mgcLink:' + n, '');
+    savePref('mgcNiche', n); mgc.niche = n;
     if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; }
   }
   const MGC_MS = { countries: ['Países (onde a campanha roda)', 'Escolher países', 'países'], languages: ['Idiomas (opcional — vazio = todos)', 'Escolher idiomas', 'idiomas'] };
@@ -3140,12 +3141,14 @@
     if (!conns.length) return '<div class="empty-state">Nenhuma conta do MGID está respondendo agora. Confira em Integrações.</div>';
     if (!mgc.conn || !conns.some(c => c.id === mgc.conn)) mgc.conn = conns[0].id;
     if (!mgc.name) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; }
-    const countries = mgcDict('countries'), langs = mgcDict('languages'), macros = mgcDict('macros');
+    const countries = mgcDict('countries'), langs = mgcDict('languages');
     const chips = (list, key) => list.map(x => '<span class="rule-chip">' + ccEsc(x.name) + ' <button type="button" class="tb-x" data-mgc-del="' + key + '" data-id="' + x.id + '" title="Tirar">✕</button></span>').join(' ');
     if (!niches.length && !mgc.nicheReq) { mgc.nicheReq = true; loadNiches().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     const topN = topNiches();
     const nicheSel = '<select data-mgc="niche"><option value="">(sem nicho)</option>' + topN.map(n => '<option value="' + ccEsc(n) + '"' + (mgc.niche === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '</select>';
     const connSel = '<select data-mgc="conn">' + conns.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') + '</select>';
+    const lk = linkFor('MGID:' + mgc.conn, mgc.niche);
+    if (!mgc.linksReq) { mgc.linksReq = true; loadCcLinks().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     const ovd = mgGet('overview').data, tplOpts = ovd ? [].concat.apply([], ovd.accounts.map(a => a.campaigns)).filter(c => c.connection === mgc.conn && c.statusName !== 'deleted').sort((x, y) => String(y.id).localeCompare(String(x.id), 'en', { numeric: true })).map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.tplId === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') : '';
     const ads = mgc.ads.map((a, i) => {
       const it = libraryItems.find(x => x.id === a.imageId);
@@ -3176,11 +3179,10 @@
       '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
       '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
       '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"></div>' +
-      '<div class="form-field span2"><label>Link de destino (https://…)</label><input type="text" data-mgc="url" value="' + ccEsc(mgc.url) + '" placeholder="https://…" autocomplete="off"><span class="cell-muted" style="font-size:12px;">Fica guardado por nicho, neste navegador.</span></div>' +
-      '<div class="form-field span2"><label>UTMs / parâmetros (separados do link)</label><textarea data-mgc="utm" rows="2" placeholder="ex.: utm_source=mgid&amp;utm_campaign=…" style="resize:vertical;">' + ccEsc(mgc.utm) + '</textarea>' +
-        (macros.length ? '<div class="mgc-macros"><span class="cell-muted">Macros do MGID (clique para inserir):</span> ' + macros.map(m => '<button type="button" class="pill small" data-mgc-macro="' + ccEsc(m) + '">' + ccEsc(m) + '</button>').join(' ') + '</div>' : '') + '</div>' +
+      '<div class="form-field span2"><label>Link de destino</label>' + (lk ? '<div class="mgc-link"><span class="mgc-tag">' + (lk.viaNiche ? ccEsc(lk.viaNiche) : 'Todos') + '</span><span title="' + ccEsc(lk.url) + '">' + ccEsc(shortLinkForDisplay(lk.url)) + '</span></div>' : '<div class="mgc-link bad">Sem link para esta conta' + (mgc.niche ? ' / nicho ' + ccEsc(mgc.niche) : '') + '. <button type="button" class="pill small" data-mgc-act="gotolinks">Cadastrar em Links das contas</button></div>') + '<span class="cell-muted" style="font-size:12px;">Vem de Links das contas (por conta e nicho), como no NewsBreak. Os parâmetros de rastreio já vão definidos.</span></div>' +
       '<div class="form-field span2"><label>Descrição (opcional, igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div>' +
       '</div><div class="mgc-ads"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>Anúncios (' + mgc.ads.length + ')</b><button type="button" class="rej-edit-btn" data-mgc-act="pickopen">Abrir galeria</button><span class="cell-muted">Cada imagem vira um anúncio com a headline ao lado.</span></div>' + picker +
+      (mgcNicheCopy().length ? '<div class="mgc-saved"><button type="button" class="pill small" data-mgc-act="usecopy">Usar as ' + mgcNicheCopy().length + ' headlines salvas do nicho ' + ccEsc(mgc.niche) + '</button></div>' : '') +
       (mgc.ads.length ? '<div class="mgc-hl"><button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada headline">Todas as combinações</button><textarea data-mgc="hl" rows="3" placeholder="Headlines em lote (uma por linha) — são distribuídas nos anúncios em ordem; com 1 linha só, vale para todos" style="resize:vertical;">' + ccEsc(mgc.hl) + '</textarea><button type="button" class="pill small" data-mgc-act="distribute">Distribuir nos anúncios</button></div>' : '') + ads + '</div>' +
       '<div class="mgc-send"><button type="button" class="rej-edit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha no MGID') + '</button><span class="cell-muted" id="mgcMsg" style="margin-left:10px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</span></div></div>';
   }
@@ -3195,22 +3197,24 @@
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
-    if (!/^https:\/\/\S+$/.test(mgc.url.trim())) return 'O link de destino precisa começar com https://';
+    if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
     if (!mgc.ads.length) return 'Adicione pelo menos um anúncio (abra a galeria).';
     const miss = mgc.ads.findIndex(a => !a.title.trim());
     if (miss !== -1) return 'O anúncio ' + (miss + 1) + ' está sem headline.';
     return '';
   }
+  function mgcNicheCopy(){ return mgc.niche ? copyPresets.filter(c => String(c.niche || '').toUpperCase() === mgc.niche.toUpperCase() && c.headline) : []; }
+  function mgcLinkUrl(){ const l = linkFor('MGID:' + mgc.conn, mgc.niche); return l && l.url ? l.url.trim() : ''; }
   function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: mgc.desc.trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
   function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
     if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + (mgc.start === 'tomorrow' ? ' · começa amanhã 00:00 (Pacífico)' : '') + '\n\nEla é criada ATIVA' + (mgc.start === 'tomorrow' ? ' e agendada' : ': começa a rodar assim que o MGID aprovar os anúncios') + '.')) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), startDate: mgc.start === 'tomorrow' ? mgcTomorrowISO() : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgc.url.trim(), teasers: mgcTeasers(mgc.ads) })
+    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), startDate: mgc.start === 'tomorrow' ? mgcTomorrowISO() : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
-        savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcStart', mgc.start); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages)); savePref('mgcLink:' + mgc.niche, mgc.url.trim());
-        mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgc.url.trim() }; mgc.msg = '';
+        savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcStart', mgc.start); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
+        mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgcLinkUrl() }; mgc.msg = '';
         if (!mgc.result.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
         mgRefresh();
       })
@@ -3262,7 +3266,6 @@
     root.querySelectorAll('[data-mgc-title]').forEach(el => el.addEventListener('input', () => { mgc.ads[+el.dataset.mgcTitle].title = el.value; }));
     root.querySelectorAll('[data-mgc-rm]').forEach(b => b.addEventListener('click', () => { mgc.ads.splice(+b.dataset.mgcRm, 1); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-pick]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.mgcPick, i = mgc.pickSel.indexOf(id); if (i === -1) mgc.pickSel.push(id); else mgc.pickSel.splice(i, 1); mgcPaint(); }));
-    root.querySelectorAll('[data-mgc-macro]').forEach(b => b.addEventListener('click', () => { mgc.utm = (mgc.utm ? mgc.utm + (/[&?]$/.test(mgc.utm) ? '' : '&') : '') + b.dataset.mgcMacro; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-act]').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.mgcAct;
       if (a === 'pickopen') { mgc.pick = true; mgc.pickSel = []; mgcPaint(); (typeof ensureLibrary === 'function' ? ensureLibrary() : Promise.resolve()).then(mgcPaint); }
@@ -3270,6 +3273,8 @@
       else if (a === 'pickadd') { const line = (mgc.hl.split('\n').map(s => s.trim()).filter(Boolean)); mgc.pickSel.forEach((id, n) => mgc.ads.push({ imageId: id, title: line.length ? line[(mgc.ads.length) % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
       else if (a === 'distribute') { const line = mgc.hl.split('\n').map(s => s.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha).', true); return; } mgc.ads.forEach((x, i) => { x.title = line[i % line.length]; }); mgcSay(''); mgcPaint(); }
       else if (a === 'combine') { const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha) para combinar.', true); return; } const imgs = Array.from(new Set(mgc.ads.map(x => x.imageId))); mgc.ads = [].concat.apply([], imgs.map(id => line.map(t => ({ imageId: id, title: t })))); mgcSay(imgs.length + ' imagens × ' + line.length + ' headlines = ' + mgc.ads.length + ' anúncios.'); mgcPaint(); }
+      else if (a === 'usecopy') { const c = mgcNicheCopy(); mgc.hl = c.map(x => x.headline).join('\n'); const d = c.find(x => x.description); if (d && (!mgc.desc || mgc.desc === 'Try This Now!')) mgc.desc = d.description; mgcPaint(); }
+      else if (a === 'gotolinks') { view = 'links'; savePref('view', view); renderAll(); }
       else if (a === 'send') mgcSend();
       else if (a === 'retry') mgcRetry();
       else if (a === 'clearresult') { mgc.result = null; mgcPaint(); }
@@ -3469,7 +3474,7 @@
   }
   function loadMgidState(){
     return fetch(MGID_STATUS_API, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json())
-      .then(j => { mgidState = { configured: !!j.configured, ok: !!j.ok, status: j.status, accounts: j.accounts || [], connections: j.connections || [] }; renderCampSourcePills(); renderSourcePanels(); if (view === 'integracoes' && integOpen === 'mgid' && !document.activeElement.matches('#integList input')) renderIntegrations(); })
+      .then(j => { mgidState = { configured: !!j.configured, ok: !!j.ok, status: j.status, accounts: j.accounts || [], connections: j.connections || [] }; renderCampSourcePills(); renderSourcePanels(); try { renderLinksManager(); } catch (e) {} if (view === 'integracoes' && integOpen === 'mgid' && !document.activeElement.matches('#integList input')) renderIntegrations(); })
       .catch(() => {});
   }
   function loadTaboolaState(){
@@ -8222,6 +8227,7 @@
   function subAccountNbName(s){ return (s.name || '').trim() || s.accountLabel || ''; }
 
   function subAccountLabel(s){
+    if (s.mgid) return 'MGID · ' + s.name;
     return subAccountCleanName(s) + ' ···' + s.id.slice(-3);
   }
 
@@ -8589,11 +8595,13 @@ function ccPreviewLines(adsets, nameOf){
     return fetch(LINKS_API + '/' + encodeURIComponent(key), { method: 'DELETE', headers: { 'X-Access-Key': COSTS_API_KEY } })
       .then(r => r.json()).then(json => { ccLinks = json.links || {}; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
   }
+  // the Links screen lists the NewsBreak ad accounts plus the connected MGID accounts (their links live under "MGID:<connection id>")
+  function linksAccts(){ return allSubAccounts.concat((mgidState.connections || []).map(c => ({ id: 'MGID:' + c.id, accountKey: 'mgid', name: c.name, mgid: true }))); }
   function renderLinksManager(){
     const el = document.getElementById('linksManagerList');
     if (!el) return;
-    if (!allSubAccounts.length){ el.innerHTML = '<span class="cell-muted">Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).</span>'; return; }
-    el.innerHTML = allSubAccounts.map(a => {
+    if (!linksAccts().length){ el.innerHTML = '<span class="cell-muted">Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).</span>'; return; }
+    el.innerHTML = linksAccts().map(a => {
       const entries = [];
       if (ccLinks[a.id] && ccLinks[a.id].url) entries.push({ key: '*', link: ccLinks[a.id] });
       nicheLinksOf(a.id).forEach(x => entries.push({ key: x.niche, link: x.link }));
@@ -8633,7 +8641,7 @@ function ccPreviewLines(adsets, nameOf){
     bn.innerHTML = '<option value="*">Todos os nichos (padrão)</option>' + topNiches().map(n => '<option value="' + ccEsc(n.toUpperCase()) + '">' + ccEsc(n) + '</option>').join('');
     bn.value = [...bn.options].some(o => o.value === prev) ? prev : '*';
     linksBulkRefresh();
-    const cardAcc = (node) => allSubAccounts.find(x => x.id === node.closest('[data-account-card]').dataset.accountCard);
+    const cardAcc = (node) => linksAccts().find(x => x.id === node.closest('[data-account-card]').dataset.accountCard);
     const open = (id, key) => { linksEdit = { id, key }; linksEditErr = ''; renderLinksManager(); const i = el.querySelector('[data-link-input]'); if (i) i.focus(); };
     el.querySelectorAll('[data-link-add]').forEach(btn => btn.addEventListener('click', () => open(cardAcc(btn).id, '+')));
     el.querySelectorAll('[data-link-edit]').forEach(btn => btn.addEventListener('click', () => open(cardAcc(btn).id, btn.dataset.linkEdit)));
@@ -8660,11 +8668,11 @@ function ccPreviewLines(adsets, nameOf){
   // Bulk: tick several ad accounts, pick the niche, paste the link, one click.
   function linksBulkKey(a, niche){ return niche === '*' ? a.id : nicheLinkKey(a.id, niche); }
   function linksBulkRefresh(){
-    const accs = allSubAccounts.filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
+    const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
     const url = document.getElementById('linksBulkUrl').value.trim();
     const all = document.getElementById('linksBulkAll');
-    all.checked = !!allSubAccounts.length && accs.length === allSubAccounts.length;
-    all.indeterminate = accs.length > 0 && accs.length < allSubAccounts.length;
+    all.checked = !!linksAccts().length && accs.length === linksAccts().length;
+    all.indeterminate = accs.length > 0 && accs.length < linksAccts().length;
     document.getElementById('linksBulkCount').textContent = accs.length + (accs.length === 1 ? ' conta marcada' : ' contas marcadas');
     const replaced = accs.filter(a => { const l = ccLinks[linksBulkKey(a, niche)]; return l && l.url; }).length;
     const note = document.getElementById('linksBulkNote');
@@ -8673,7 +8681,7 @@ function ccPreviewLines(adsets, nameOf){
   }
   let linksBulkBusy = false;
   async function linksBulkApply(){
-    const accs = allSubAccounts.filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
+    const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
     const urlEl = document.getElementById('linksBulkUrl'), url = urlEl.value.trim(), note = document.getElementById('linksBulkNote');
     if (linksBulkBusy || !accs.length || !linkUrlOk(url)) return;
     linksBulkBusy = true; linksBulkRefresh();
@@ -8698,7 +8706,7 @@ function ccPreviewLines(adsets, nameOf){
   }
   document.getElementById('linksBulkAll').addEventListener('click', () => {
     const on = document.getElementById('linksBulkAll').checked;
-    linksBulkSel.clear(); if (on) allSubAccounts.forEach(a => linksBulkSel.add(a.id));
+    linksBulkSel.clear(); if (on) linksAccts().forEach(a => linksBulkSel.add(a.id));
     renderLinksManager();
   });
   ['linksBulkNiche', 'linksBulkUrl'].forEach(id => document.getElementById(id).addEventListener('input', linksBulkRefresh));
