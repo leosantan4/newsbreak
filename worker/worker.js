@@ -3011,9 +3011,12 @@ async function handleRequest(request, env) {
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const prev = await loadCcSettings(env);
       const settings = {
         brandName: String(body.brandName || "").slice(0, 100),
         logoLibraryId: body.logoLibraryId || null,
+        // the MGID general UTMs live here too; a save that does not mention them keeps what was there
+        ...(body.mgidUtm !== undefined ? { mgidUtm: String(body.mgidUtm || "").slice(0, 2000) } : prev.mgidUtm !== undefined ? { mgidUtm: prev.mgidUtm } : {}),
       };
       await saveCcSettings(env, settings);
       return json({ settings }, 200, origin);

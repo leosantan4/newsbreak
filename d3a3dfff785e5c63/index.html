@@ -423,6 +423,9 @@
   .mgc-link.bad{border-color:var(--bad); color:var(--bad);}
   .mgc-tag{flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .mgc-host{text-align:left;}
+  .links-utm{padding:14px 18px 4px; display:flex; flex-direction:column; gap:8px;}
+  .links-utm textarea{width:100%; font-family:ui-monospace,Menlo,monospace; font-size:12px; resize:vertical; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--panel, #fff); color:inherit;}
+  .links-utm-bar{display:flex; gap:10px; align-items:center;}
   #criarOtherPanel.mgc-bare{background:none; border:none; box-shadow:none; padding:0;}
   #criarOtherPanel.mgc-bare .panel-head{display:none;}
   .mgc-root .form-grid{padding:16px 18px;}
@@ -2431,6 +2434,11 @@
             <span class="step-desc">cadastre o link de cada sub-conta aqui — na criação de campanha só aparece o nome, o link já vem junto sozinho. Conta que roda mais de um nicho: use "+ link de outro nicho" (vale o link do nicho escolhido; sem ele, o padrão)</span>
           </div>
           <div class="source-pills" style="padding:14px 18px 0;"></div>
+          <div class="links-utm" id="linksUtmBox" hidden>
+            <label for="linksUtmText"><b>UTMs gerais do MGID</b> <span class="cell-muted">entram em toda campanha criada (campo "tracking link"). Mude à vontade; vale para as próximas campanhas.</span></label>
+            <textarea id="linksUtmText" rows="3" spellcheck="false"></textarea>
+            <div class="links-utm-bar"><button type="button" id="linksUtmSave">Salvar</button><button type="button" class="acc-link-edit" id="linksUtmReset">Voltar ao padrão</button><span class="cell-muted" id="linksUtmNote"></span></div>
+          </div>
           <div class="links-bulk" id="linksBulk">
             <label class="links-bulk-all"><input type="checkbox" id="linksBulkAll"> Marcar todas</label>
             <span class="cell-muted" id="linksBulkCount">0 contas marcadas</span>
@@ -8130,6 +8138,7 @@
       document.getElementById('ccBrandDefault').value = s.brandName || '';
       selectedLogoLibraryId = s.logoLibraryId || null;
       updateSelectedLogoLabel();
+      if (typeof s.mgidUtm === 'string') { mgc.utm = s.mgidUtm; savePref('mgcUtm2', s.mgidUtm); try { renderLinksManager(); } catch (e) {} }
     }).catch(() => {});
   }
 
@@ -8706,10 +8715,22 @@ function ccPreviewLines(adsets, nameOf){
   // Links das contas shows one traffic source at a time (the same source pills as the other screens)
   function linksAllAccts(){ return allSubAccounts.concat((mgidState.connections || []).map(c => ({ id: 'MGID:' + c.id, accountKey: 'mgid', name: c.name, mgid: true }))); }
   function linksAccts(){ return linksAllAccts().filter(a => (a.mgid ? 'mgid' : 'newsbreak') === campSource); }
+  (() => {
+    const save = (val) => {
+      const note = document.getElementById('linksUtmNote'); note.textContent = 'Salvando…';
+      fetch(CC_SETTINGS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: JSON.stringify({ brandName: document.getElementById('ccBrandDefault').value.trim(), logoLibraryId: selectedLogoLibraryId, mgidUtm: val }) })
+        .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || 'falhou'); mgc.utm = val; savePref('mgcUtm2', val); document.getElementById('linksUtmText').value = val; note.textContent = 'Salvo.'; setTimeout(() => { note.textContent = ''; }, 1800); }))
+        .catch(() => { note.textContent = 'Falhou, tenta de novo.'; });
+    };
+    document.getElementById('linksUtmSave').addEventListener('click', () => save(document.getElementById('linksUtmText').value.trim()));
+    document.getElementById('linksUtmReset').addEventListener('click', () => { if (confirm('Voltar as UTMs do MGID para o padrão?')) save(MGC_UTM_DEFAULT); });
+  })();
   function renderLinksManager(){
     const el = document.getElementById('linksManagerList');
     if (!el) return;
     renderCampSourcePills();
+    const ub = document.getElementById('linksUtmBox');
+    if (ub) { ub.hidden = campSource !== 'mgid'; const ut = document.getElementById('linksUtmText'); if (ut && document.activeElement !== ut) ut.value = mgc.utm; }
     if (!linksAccts().length){ const sl = (TRAFFIC_SOURCES.find(x => x.key === campSource) || {}).label || campSource; el.innerHTML = '<span class="cell-muted">' + (campSource === 'newsbreak' ? 'Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).' : 'Nenhuma conta de ' + ccEsc(sl) + ' conectada ainda. Conecte em Integrações e ela aparece aqui.') + '</span>'; linksBulkSel.clear(); linksBulkRefresh(); return; }
     el.innerHTML = linksAccts().map(a => {
       const entries = [];
