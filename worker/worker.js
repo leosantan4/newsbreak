@@ -4024,6 +4024,21 @@ async function handleRequest(request, env) {
           if (body.startDate) { if (isNaN(Date.parse(String(body.startDate)))) return json({ error: "invalid_start" }, 400, origin); sched.startDate = String(body.startDate); }
           if (body.endDate) { if (isNaN(Date.parse(String(body.endDate)))) return json({ error: "invalid_start" }, 400, origin); sched.endDate = String(body.endDate); }
           if (tpl.schedule && Array.isArray(tpl.schedule.dayparting)) sched.dayparting = tpl.schedule.dayparting;
+          // the hours grid of the screen wins over the template: [] = 24/7, otherwise { day, ranges:[{ startHour, endHour }] } per enabled weekday
+          if (Array.isArray(body.dayparting)) {
+            const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"], dp = [];
+            for (const d of body.dayparting.slice(0, 7)) {
+              if (!d || DAYS.indexOf(d.day) === -1 || !Array.isArray(d.ranges) || dp.some((x) => x.day === d.day)) return json({ error: "invalid_dayparting" }, 400, origin);
+              const ranges = [];
+              for (const r of d.ranges.slice(0, 24)) {
+                const a = Number(r && r.startHour), b = Number(r && r.endHour);
+                if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || a > 23 || b < 1 || b > 24 || b <= a) return json({ error: "invalid_dayparting" }, 400, origin);
+                ranges.push({ startHour: a, endHour: b });
+              }
+              dp.push({ day: d.day, ranges });
+            }
+            sched.dayparting = dp;
+          }
           if (Object.keys(sched).length) camp.schedule = sched;
           const made = await mgidFetch(conn, `/account/${cl}/campaigns`, { method: "POST", body: camp });
           campaignId = mgIdOf(made);

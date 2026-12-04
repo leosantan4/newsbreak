@@ -423,6 +423,19 @@
   .mgc-link.bad{border-color:var(--bad); color:var(--bad);}
   .mgc-tag{flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .mgc-host{text-align:left;}
+  .mgc-gwrap{display:flex; flex-direction:column; gap:10px;}
+  .mgc-gmeta{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center; font-size:13px;}
+  .mgc-gbiz{display:flex; gap:8px; align-items:center; cursor:pointer;}
+  .mgc-g{overflow-x:auto; padding-bottom:4px; user-select:none;}
+  .mgc-grow{display:flex; gap:3px; margin-bottom:3px; align-items:center; min-width:max-content;}
+  .mgc-gday, .mgc-gh{background:none; border:none; color:var(--muted); font-size:11px; cursor:pointer; padding:0;}
+  .mgc-gday{width:34px; text-align:left;} .mgc-gh{width:20px; height:18px; text-align:center;}
+  .mgc-gday:hover, .mgc-gh:hover{color:var(--ink);}
+  .mgc-gc{width:20px; height:20px; border:1px solid var(--line); border-radius:4px; background:var(--surface); display:block; cursor:pointer;}
+  .mgc-gc:hover{border-color:var(--muted);}
+  .mgc-gc.on{background:var(--accent); border-color:var(--accent);}
+  .mgc-greset{margin-left:6px; width:24px; height:22px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--muted); cursor:pointer;}
+  .mgc-ghint{font-size:12px;}
   .links-utm{padding:14px 18px 4px; display:flex; flex-direction:column; gap:8px;}
   .links-utm textarea{width:100%; font-family:ui-monospace,Menlo,monospace; font-size:12px; resize:vertical; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--panel, #fff); color:inherit;}
   .links-utm-bar{display:flex; gap:10px; align-items:center;}
@@ -3079,7 +3092,7 @@
   const MGC_UTM_DEFAULT = 'ref_id=${CLICK_ID}&src={geo}&referrer={referrer}&cpc={click_price}&c={click_id}&sub1={campaign_id}&sub2={teaser_id}&sub3={widget_id}&sub4={category_id}&sub5={geo}&sub6={source}&sub7={source_id}&sub8={user_id}&sub9={geo_region}&sub10={referrer}&sub11={ifa}&sub12={gdpr}&sub13={gdpr_consent}&sub14={client_id}&sub15={title}&cost={click_price}';
   const MGC_STRAT = { targetCpa: ['CPA alvo', 'CPA alvo (USD por venda)'], manualBidding: ['Lance manual', 'Lance por clique (USD)'], maxConversions: ['Máx. conversões', 'Valor de referência (USD)'] };
   const mgc = {
-    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), startKey: '', startTime: '00:00', endKey: null, endTime: '', template: null, tplId: '', tplBusy: false,
+    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), startKey: '', startTime: '00:00', grid: null, bizOnly: false, endKey: null, endTime: '', template: null, tplId: '', tplBusy: false,
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
@@ -3115,7 +3128,7 @@
     if (geo.length) mgc.countries = geo.map(id => { const x = cd.find(c => c.id === id); return { id, name: x ? x.name : 'país ' + id, iso: x ? x.iso : '' }; });
     if (lg && lg.mode === 'include' && Array.isArray(lg.value)) mgc.languages = lg.value.map(id => { const x = ld.find(c => c.id === id); return { id, name: x ? x.name : 'idioma ' + id, iso: '' }; });
     const t = {}; ['conversionTracking', 'operatingSystemTargeting', 'browserTargeting', 'geoTargeting', 'sourcesOptimization'].forEach(k => { if (det[k] != null) t[k] = det[k]; });
-    if (det.schedule && Array.isArray(det.schedule.dayparting)) t.schedule = { dayparting: det.schedule.dayparting };
+    if (det.schedule && Array.isArray(det.schedule.dayparting)) { t.schedule = { dayparting: det.schedule.dayparting }; mgcGridFrom(det.schedule.dayparting); mgc.bizOnly = false; }
     mgc.template = t;
   }
   function mgcLoadTemplate(id){
@@ -3146,6 +3159,38 @@
     if (key === '' || key === null) return '<b>' + noneText + '</b>';
     const w = ccWhen(key, time, verb);
     return '<b>' + w.text + '</b><small' + (w.bad ? ' class="cc-warn"' : '') + '>' + w.sub + '</small>';
+  }
+  // ---- hours grid (like the MGID dashboard): 7 days x 24 hours in the account timezone; nothing marked = 24h, every day ----
+  const MGC_DAYS = [['sunday', 'dom.'], ['monday', 'seg.'], ['tuesday', 'ter.'], ['wednesday', 'qua.'], ['thursday', 'qui.'], ['friday', 'sex.'], ['saturday', 'sáb.']];
+  function mgcGrid(){ if (!mgc.grid) mgc.grid = MGC_DAYS.map(() => new Array(24).fill(false)); return mgc.grid; }
+  function mgcGridCount(){ return mgcGrid().reduce((n, row) => n + row.filter(Boolean).length, 0); }
+  function mgcDayparting(){
+    const out = [];
+    mgcGrid().forEach((row, di) => {
+      const ranges = []; let start = -1;
+      for (let h = 0; h <= 24; h++) {
+        if (h < 24 && row[h]) { if (start < 0) start = h; } else if (start >= 0) { ranges.push({ startHour: start, endHour: h }); start = -1; }
+      }
+      if (ranges.length) out.push({ day: MGC_DAYS[di][0], ranges });
+    });
+    return out; // [] = no restriction
+  }
+  function mgcGridFrom(dp){
+    const g = MGC_DAYS.map(() => new Array(24).fill(false));
+    (dp || []).forEach(d => { const di = MGC_DAYS.findIndex(x => x[0] === d.day); if (di < 0) return; (d.ranges || []).forEach(r => { for (let h = r.startHour; h < r.endHour && h < 24; h++) g[di][h] = true; }); });
+    mgc.grid = g;
+  }
+  function mgcGridHtml(){
+    const g = mgcGrid(), pad = (n) => String(n).padStart(2, '0');
+    let h = '<div class="mgc-gwrap"><div class="mgc-gmeta"><label class="mgc-gbiz"><input type="checkbox" data-mgc-biz' + (mgc.bizOnly ? ' checked' : '') + '> Executar apenas no horário comercial <span class="cell-muted">(seg–sex, 9h–18h)</span></label>' +
+      '<span class="cell-muted">Fuso horário: America/Los_Angeles (' + (laOffsetMinutes(todayKeyBR()) / 60) + ':00)</span></div>' +
+      '<div class="mgc-g" id="mgcGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gh" data-gcol="' + i + '" title="Marcar/desmarcar ' + pad(i) + 'h em todos os dias">' + (i % 2 === 0 ? i : '') + '</button>').join('') + '<button type="button" class="mgc-greset" data-mgc-act="gridclear" title="Limpar tudo (volta a rodar 24h)">↺</button></div>';
+    MGC_DAYS.forEach((d, di) => { h += '<div class="mgc-grow"><button type="button" class="mgc-gday" data-grow="' + di + '" title="Marcar/desmarcar o dia todo">' + d[1] + '</button>' + g[di].map((on, hi) => '<span class="mgc-gc' + (on ? ' on' : '') + '" data-gd="' + di + '" data-gh="' + hi + '" title="' + d[1] + ' ' + pad(hi) + 'h"></span>').join('') + '</div>'; });
+    return h + '</div><div class="cell-muted mgc-ghint" id="mgcGridHint"></div></div>';
+  }
+  function mgcGridSummary(){
+    const n = mgcGridCount();
+    return n ? n + ' h/semana' : 'Todos os horários';
   }
   function mgcDefaultName(){ const d = new Date(), p = n => String(n).padStart(2, '0'); return (mgc.niche ? '[' + mgc.niche + '] ' : '') + p(d.getDate()) + '/' + p(d.getMonth() + 1); }
   function mgcImages(){
@@ -3225,7 +3270,8 @@
         '<div class="form-field span2"><label>Dia de início</label><div class="pill-row" id="mgcStartDay">' + mgcPills('start') + '</div></div>' +
         '<div class="form-field"><label>Hora de início — fuso PDT</label><div class="time-with-brt"><input type="time" data-mgc="startTime" value="' + ccEsc(mgc.startTime) + '"' + (mgc.startKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="start"></span></div></div><div></div>' +
         '<div class="form-field span2"><label>Dia de término</label><div class="pill-row" id="mgcEndDay">' + mgcPills('end') + '</div></div>' +
-        '<div class="form-field"><label>Hora de término — fuso PDT</label><div class="time-with-brt"><input type="time" data-mgc="endTime" value="' + ccEsc(mgcEndTime()) + '"' + (mgc.endKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="end"></span></div></div></div>') +
+        '<div class="form-field"><label>Hora de término — fuso PDT</label><div class="time-with-brt"><input type="time" data-mgc="endTime" value="' + ccEsc(mgcEndTime()) + '"' + (mgc.endKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="end"></span></div></div></div>' +
+        '<div class="form-grid" style="padding-top:0;"><div class="form-field span2"><label>Dias e horários em que os anúncios rodam</label>' + mgcGridHtml() + '</div></div>') +
       step(4, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') + '</div>') +
       step(5, 'Estratégia', 'copie de uma campanha que já funciona ou preencha', '<div class="form-grid">' +
         '<div class="form-field span2"><label>Copiar a configuração de uma campanha existente (opcional)</label><select data-mgc="tpl"' + (mgc.tplBusy ? ' disabled' : '') + '><option value="">Começar do zero</option>' + tplOpts + '</select><span class="cell-muted" style="font-size:12px;">' + (mgc.tplId ? 'Copia estratégia, CPA/lance, orçamento, país, rastreio, sistema operacional e parâmetros. O que você mudar aqui vale no lugar.' : 'Recomendado: escolha a sua campanha manual como modelo.') + '</span></div>' +
@@ -3247,7 +3293,7 @@
     const budget = parseFloat(mgc.budget) || 0;
     el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(mgc.name.trim() || '—'), mgc.name) +
       row('Estratégia', ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' · $' + ccEsc(mgc.price || '—')) + row('Orçamento/dia', '$' + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
-      row('Início', mgcWhenCell(mgc.startKey, mgc.startTime || '00:00', 'sobe', 'Agora')) + row('Fim', mgcWhenCell(mgc.endKey, mgcEndTime(), 'termina', 'sem término')) +
+      row('Início', mgcWhenCell(mgc.startKey, mgc.startTime || '00:00', 'sobe', 'Agora')) + row('Fim', mgcWhenCell(mgc.endKey, mgcEndTime(), 'termina', 'sem término')) + row('Horários', ccEsc(mgcGridSummary())) +
       row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
@@ -3282,7 +3328,7 @@
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
     if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + '\nInício: ' + (mgc.startKey ? ccWhen(mgc.startKey, mgc.startTime || '00:00', 'sobe').text : 'agora') + (mgc.endKey ? '\nTérmino: ' + ccWhen(mgc.endKey, mgcEndTime(), 'termina').text : '') + '\n\nEla é criada ATIVA.')) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), startDate: mgc.startKey ? mgcIso(mgc.startKey, mgc.startTime || '00:00') : null, endDate: mgc.endKey ? mgcIso(mgc.endKey, mgcEndTime()) : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
+    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgc.startKey ? mgcIso(mgc.startKey, mgc.startTime || '00:00') : null, endDate: mgc.endKey ? mgcIso(mgc.endKey, mgcEndTime()) : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
         savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
         mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgcLinkUrl() }; mgc.msg = '';
@@ -3306,7 +3352,29 @@
       .catch(e => { mgc.msg = e.message; mgc.msgBad = true; })
       .finally(() => { mgc.sending = false; mgcPaint(); });
   }
+  function mgcGridPaintCell(el, on){ el.classList.toggle('on', on); }
+  function mgcGridSync(){
+    const root = document.getElementById('mgcGrid'); if (!root) return;
+    const g = mgcGrid();
+    root.querySelectorAll('.mgc-gc').forEach(c => c.classList.toggle('on', !!g[+c.dataset.gd][+c.dataset.gh]));
+    const h = document.getElementById('mgcGridHint'); if (h) h.textContent = mgcGridCount() ? mgcGridCount() + ' hora(s) marcada(s) na semana. Só nelas os anúncios rodam.' : 'Nada marcado: os anúncios rodam 24h, todos os dias. Marque células (ou arraste) para limitar.';
+    mgcSumPaint();
+  }
+  let mgcGridPaint = null; // true/false while the mouse is held down painting cells
+  document.addEventListener('mouseup', () => { if (mgcGridPaint !== null) { mgcGridPaint = null; mgcGridSync(); } });
+  function mgcBindGrid(root){
+    const gr = root.querySelector('#mgcGrid'); if (!gr) return;
+    const setCell = (c, v) => { const g = mgcGrid(); g[+c.dataset.gd][+c.dataset.gh] = v; mgcGridPaintCell(c, v); mgc.bizOnly = false; const cb = root.querySelector('[data-mgc-biz]'); if (cb) cb.checked = false; };
+    gr.addEventListener('mousedown', (e) => { const c = e.target.closest('.mgc-gc'); if (!c) return; e.preventDefault(); mgcGridPaint = !mgcGrid()[+c.dataset.gd][+c.dataset.gh]; setCell(c, mgcGridPaint); });
+    gr.addEventListener('mouseover', (e) => { if (mgcGridPaint === null) return; const c = e.target.closest('.mgc-gc'); if (c) setCell(c, mgcGridPaint); });
+    gr.querySelectorAll('[data-grow]').forEach(b => b.addEventListener('click', () => { const g = mgcGrid(), di = +b.dataset.grow, all = g[di].every(Boolean); g[di].fill(!all); mgc.bizOnly = false; const cb = root.querySelector('[data-mgc-biz]'); if (cb) cb.checked = false; mgcGridSync(); }));
+    gr.querySelectorAll('[data-gcol]').forEach(b => b.addEventListener('click', () => { const g = mgcGrid(), hi = +b.dataset.gcol, all = g.every(r => r[hi]); g.forEach(r => { r[hi] = !all; }); mgc.bizOnly = false; const cb = root.querySelector('[data-mgc-biz]'); if (cb) cb.checked = false; mgcGridSync(); }));
+    const biz = root.querySelector('[data-mgc-biz]');
+    if (biz) biz.addEventListener('change', () => { const g = MGC_DAYS.map(() => new Array(24).fill(false)); if (biz.checked) for (let di = 1; di <= 5; di++) for (let h = 9; h < 18; h++) g[di][h] = true; mgc.grid = g; mgc.bizOnly = biz.checked; mgcGridSync(); });
+    mgcGridSync();
+  }
   function mgcBind(root){
+    mgcBindGrid(root);
     const dictFind = (kind, v) => { const q = v.trim().toLowerCase(); return mgcDict(kind).find(x => (x.name + (x.iso ? ' (' + x.iso + ')' : '')).toLowerCase() === q || (x.iso && x.iso.toLowerCase() === q) || x.name.toLowerCase() === q); };
     root.querySelectorAll('[data-mgc]').forEach(el => {
       const k = el.dataset.mgc;
@@ -3352,6 +3420,7 @@
       else if (a === 'distribute') { const line = mgc.hl.split('\n').map(s => s.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha).', true); return; } mgc.ads.forEach((x, i) => { x.title = line[i % line.length]; }); mgcSay(''); mgcPaint(); }
       else if (a === 'combine') { const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha) para combinar.', true); return; } const imgs = Array.from(new Set(mgc.ads.map(x => x.imageId))); mgc.ads = [].concat.apply([], imgs.map(id => line.map(t => ({ imageId: id, title: t })))); mgcSay(imgs.length + ' imagens × ' + line.length + ' headlines = ' + mgc.ads.length + ' anúncios.'); mgcPaint(); }
       else if (a === 'usecopy') { const c = mgcNicheCopy(); mgc.hl = c.map(x => x.headline).join('\n'); const d = c.find(x => x.description); if (d && (!mgc.desc || mgc.desc === 'Try This Now!')) mgc.desc = d.description; mgcPaint(); }
+      else if (a === 'gridclear') { mgc.grid = null; mgc.bizOnly = false; mgcPaint(); }
       else if (a === 'gotolinks') { view = 'links'; savePref('view', view); renderAll(); }
       else if (a === 'send') mgcSend();
       else if (a === 'retry') mgcRetry();
