@@ -1674,7 +1674,7 @@ async function computeTaboolaItems(env, from, to, acctId, campaignId) {
 // ---------------------------------------------------------------------------------------------
 const MGID_BASE = "https://api.mgid.com/v2/ads";
 // The statistics API wants the period WITH an offset (docs example -07:00) and counts days in the account's timezone (Pacific, same as the NewsBreak side).
-const MG_TZ = "America/Los_Angeles";
+const MG_TZ = "America/Sao_Paulo"; // timezone set in the MGID account (changed from Los Angeles on 2026-12-04); statistics days and campaign hours follow it
 function mgOffsetFor(dateStr) {
   const part = (new Intl.DateTimeFormat("en-US", { timeZone: MG_TZ, timeZoneName: "shortOffset" }).formatToParts(new Date(dateStr + "T12:00:00Z")).find((x) => x.type === "timeZoneName") || {}).value || "GMT-8";
   const m = part.match(/GMT([+-])(\d+)(?::(\d+))?/);

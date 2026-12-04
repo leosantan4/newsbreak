@@ -3141,8 +3141,19 @@
       .finally(() => { mgc.tplBusy = false; mgcPaint(); });
   }
   const mgcPad = n => String(n).padStart(2, '0');
-  function mgcIso(dayKey, timeStr){ const m = laOffsetMinutes(dayKey), a = Math.abs(m); return dayKey + 'T' + timeStr + ':00' + (m < 0 ? '-' : '+') + mgcPad(Math.floor(a / 60)) + ':' + mgcPad(a % 60); }
-  function mgcEndTime(){ return mgc.endTime || ccDefaultEndTime(); }
+  // the MGID account runs on Brasília time (UTC-3, no daylight saving): start/end and the hours grid are all in it
+  const MGC_TZ = 'America/Sao_Paulo', MGC_OFF = '-03:00';
+  function mgcIso(dayKey, timeStr){ return dayKey + 'T' + timeStr + ':00' + MGC_OFF; }
+  const mgcEpoch = (dayKey, timeStr) => Math.floor(Date.parse(mgcIso(dayKey, timeStr)) / 1000);
+  function mgcEndTime(){ return mgc.endTime || '23:59'; }
+  function mgcWhen(dayKey, timeStr, verb){
+    const epoch = mgcEpoch(dayKey, timeStr), { wd, short } = fmtDate(dayKey), today = todayKeyBR();
+    const rel = dayKey === today ? 'hoje' : dayKey === shiftDateKey(today, 1) ? 'amanhã' : '';
+    const diff = epoch - Math.floor(Date.now() / 1000); let left;
+    if (diff <= 0) left = '⚠ esse horário já passou';
+    else { const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60); left = verb + ' em ' + (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h' + String(m).padStart(2, '0')); }
+    return { text: wd + ' ' + short + ' · ' + timeStr + ' (Brasília)', sub: (rel ? rel + ' · ' : '') + left, bad: diff <= 0 };
+  }
   function mgcDays(withNone){
     const t = todayKeyBR();
     const days = Array.from({ length: 7 }).map((_, i) => { const dk = shiftDateKey(t, i), f = fmtDate(dk); return { key: dk, label: i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : f.wd + ' ' + f.short }; });
@@ -3157,7 +3168,7 @@
   }
   function mgcWhenCell(key, time, verb, noneText){
     if (key === '' || key === null) return '<b>' + noneText + '</b>';
-    const w = ccWhen(key, time, verb);
+    const w = mgcWhen(key, time, verb);
     return '<b>' + w.text + '</b><small' + (w.bad ? ' class="cc-warn"' : '') + '>' + w.sub + '</small>';
   }
   // ---- hours grid (like the MGID dashboard): 7 days x 24 hours in the account timezone; nothing marked = 24h, every day ----
@@ -3183,7 +3194,7 @@
   function mgcGridHtml(){
     const g = mgcGrid(), pad = (n) => String(n).padStart(2, '0');
     let h = '<div class="mgc-gwrap"><div class="mgc-gmeta"><label class="mgc-gbiz"><input type="checkbox" data-mgc-biz' + (mgc.bizOnly ? ' checked' : '') + '> Executar apenas no horário comercial <span class="cell-muted">(seg–sex, 9h–18h)</span></label>' +
-      '<span class="cell-muted">Fuso horário: America/Los_Angeles (' + (laOffsetMinutes(todayKeyBR()) / 60) + ':00)</span></div>' +
+      '<span class="cell-muted">Fuso horário: (UTC -3) America/Sao_Paulo</span></div>' +
       '<div class="mgc-g" id="mgcGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gh" data-gcol="' + i + '" title="Marcar/desmarcar ' + pad(i) + 'h em todos os dias">' + (i % 2 === 0 ? i : '') + '</button>').join('') + '<button type="button" class="mgc-greset" data-mgc-act="gridclear" title="Limpar tudo (volta a rodar 24h)">↺</button></div>';
     MGC_DAYS.forEach((d, di) => { h += '<div class="mgc-grow"><button type="button" class="mgc-gday" data-grow="' + di + '" title="Marcar/desmarcar o dia todo">' + d[1] + '</button>' + g[di].map((on, hi) => '<span class="mgc-gc' + (on ? ' on' : '') + '" data-gd="' + di + '" data-gh="' + hi + '" title="' + d[1] + ' ' + pad(hi) + 'h"></span>').join('') + '</div>'; });
     return h + '</div><div class="cell-muted mgc-ghint" id="mgcGridHint"></div></div>';
@@ -3265,12 +3276,12 @@
       result +
       step(1, 'Nicho', 'escolha o nicho — define o link e as imagens da galeria', nichePills) +
       step(2, 'Conta', 'conta do MGID que vai rodar a campanha', '<div class="form-grid"><div class="form-field span2">' + connSel + '</div><div class="form-field span2"><label>Link de destino</label>' + linkLine + '<span class="cell-muted" style="font-size:12px;">Vem de Links das contas (por conta e nicho). Os parâmetros de rastreio já vão definidos.</span></div></div>') +
-      step(3, 'Orçamento e agendamento', 'horários no fuso PDT, com a conversão para Brasília', '<div class="form-grid">' +
+      step(3, 'Orçamento e agendamento', 'horários no fuso da conta MGID: Brasília (UTC -3)', '<div class="form-grid">' +
         '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"></div><div></div>' +
         '<div class="form-field span2"><label>Dia de início</label><div class="pill-row" id="mgcStartDay">' + mgcPills('start') + '</div></div>' +
-        '<div class="form-field"><label>Hora de início — fuso PDT</label><div class="time-with-brt"><input type="time" data-mgc="startTime" value="' + ccEsc(mgc.startTime) + '"' + (mgc.startKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="start"></span></div></div><div></div>' +
+        '<div class="form-field"><label>Hora de início — Brasília</label><div class="time-with-brt"><input type="time" data-mgc="startTime" value="' + ccEsc(mgc.startTime) + '"' + (mgc.startKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="start"></span></div></div><div></div>' +
         '<div class="form-field span2"><label>Dia de término</label><div class="pill-row" id="mgcEndDay">' + mgcPills('end') + '</div></div>' +
-        '<div class="form-field"><label>Hora de término — fuso PDT</label><div class="time-with-brt"><input type="time" data-mgc="endTime" value="' + ccEsc(mgcEndTime()) + '"' + (mgc.endKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="end"></span></div></div></div>' +
+        '<div class="form-field"><label>Hora de término — Brasília</label><div class="time-with-brt"><input type="time" data-mgc="endTime" value="' + ccEsc(mgcEndTime()) + '"' + (mgc.endKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="end"></span></div></div></div>' +
         '<div class="form-grid" style="padding-top:0;"><div class="form-field span2"><label>Dias e horários em que os anúncios rodam</label>' + mgcGridHtml() + '</div></div>') +
       step(4, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') + '</div>') +
       step(5, 'Estratégia', 'copie de uma campanha que já funciona ou preencha', '<div class="form-grid">' +
@@ -3298,8 +3309,8 @@
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
     const sb = document.querySelector('[data-mgc-brt="start"]'), eb = document.querySelector('[data-mgc-brt="end"]');
-    if (sb) sb.textContent = mgc.startKey ? '→ ' + laWallTimeToBrt(mgc.startKey, mgc.startTime || '00:00') + ' BRT' : '';
-    if (eb) eb.textContent = mgc.endKey ? '→ ' + laWallTimeToBrt(mgc.endKey, mgcEndTime()) + ' BRT' : '';
+    if (sb) sb.textContent = '';
+    if (eb) eb.textContent = '';
   }
   function mgcPaint(){
     const el = document.getElementById('criarOtherBody');
@@ -3313,8 +3324,8 @@
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
-    if (mgc.startKey && laWallTimeToEpoch(mgc.startKey, mgc.startTime || '00:00') * 1000 <= Date.now()) return 'O horário de início já passou. Escolha "Agora" ou outro horário.';
-    if (mgc.endKey && laWallTimeToEpoch(mgc.endKey, mgcEndTime()) <= (mgc.startKey ? laWallTimeToEpoch(mgc.startKey, mgc.startTime || '00:00') : Math.floor(Date.now() / 1000))) return 'O término precisa ser depois do início.';
+    if (mgc.startKey && mgcEpoch(mgc.startKey, mgc.startTime || '00:00') * 1000 <= Date.now()) return 'O horário de início já passou. Escolha "Agora" ou outro horário.';
+    if (mgc.endKey && mgcEpoch(mgc.endKey, mgcEndTime()) <= (mgc.startKey ? mgcEpoch(mgc.startKey, mgc.startTime || '00:00') : Math.floor(Date.now() / 1000))) return 'O término precisa ser depois do início.';
     if (!mgc.ads.length) return 'Adicione pelo menos um anúncio (abra a galeria).';
     const miss = mgc.ads.findIndex(a => !a.title.trim());
     if (miss !== -1) return 'O anúncio ' + (miss + 1) + ' está sem headline.';
@@ -3326,7 +3337,7 @@
   function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
-    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + '\nInício: ' + (mgc.startKey ? ccWhen(mgc.startKey, mgc.startTime || '00:00', 'sobe').text : 'agora') + (mgc.endKey ? '\nTérmino: ' + ccWhen(mgc.endKey, mgcEndTime(), 'termina').text : '') + '\n\nEla é criada ATIVA.')) return;
+    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + '\nInício: ' + (mgc.startKey ? mgcWhen(mgc.startKey, mgc.startTime || '00:00', 'sobe').text : 'agora') + (mgc.endKey ? '\nTérmino: ' + mgcWhen(mgc.endKey, mgcEndTime(), 'termina').text : '') + '\n\nEla é criada ATIVA.')) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
     mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgc.startKey ? mgcIso(mgc.startKey, mgc.startTime || '00:00') : null, endDate: mgc.endKey ? mgcIso(mgc.endKey, mgcEndTime()) : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
