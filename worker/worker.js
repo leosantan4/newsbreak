@@ -2102,8 +2102,8 @@ async function rkNicheCodes(env) {
   const out = new Set();
   for (const n of list || []) {
     const parts = String(n).split("/");
-    if (parts.length === 1 && ["NEWSBREAK", "TABOOLA"].indexOf(parts[0].toUpperCase()) === -1) out.add(parts[0].toUpperCase());
-    else if (parts.length === 2 && ["NEWSBREAK", "TABOOLA"].indexOf(parts[0].toUpperCase()) !== -1) out.add(parts[1].toUpperCase());
+    if (parts.length === 1 && ["NEWSBREAK", "TABOOLA", "MGID"].indexOf(parts[0].toUpperCase()) === -1) out.add(parts[0].toUpperCase());
+    else if (parts.length === 2 && ["NEWSBREAK", "TABOOLA", "MGID"].indexOf(parts[0].toUpperCase()) !== -1) out.add(parts[1].toUpperCase());
   }
   return out;
 }

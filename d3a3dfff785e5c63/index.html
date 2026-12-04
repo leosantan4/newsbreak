@@ -2772,7 +2772,7 @@
 
   let libraryItems = [];
   let niches = [];
-  const NB_ROOT = 'NEWSBREAK', SOURCE_ROOTS = ['NEWSBREAK', 'TABOOLA']; // declared here (not next to topNiches): renderAll runs before the gallery code
+  const NB_ROOT = 'NEWSBREAK', SOURCE_ROOTS = ['NEWSBREAK', 'TABOOLA', 'MGID']; // declared here (not next to topNiches): renderAll runs before the gallery code
   // a menu item opened in a new tab (right-click / Ctrl-click) arrives as #view
   let view = (() => { const h = String(location.hash || '').slice(1); return h && document.querySelector('.nav-item[data-view="' + h + '"]') ? h : loadPref('view', 'painel'); })();
   const integFromContas = view === 'contas'; if (integFromContas) view = 'integracoes'; // "Contas" now lives inside Integrações > NewsBreak
@@ -6970,7 +6970,7 @@
   }
   function folderItemCount(code){ return libraryItems.filter(it => inFolder(itemCategory(it), code)).length; }
   function folderList(){
-    const set = new Set(['logo'].concat(niches));
+    const set = new Set(['logo'].concat(SOURCE_ROOTS, niches));
     libraryItems.forEach(it => { const c = itemCategory(it); if (c) set.add(c); });
     const all = Array.from(set);
     const withParents = new Set(all);
@@ -7001,12 +7001,15 @@
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
     if (!clean) { note.textContent = 'Digite um nome pra pasta (ex: ED).'; return; }
     const parent = galleryOpenFolder && galleryOpenFolder !== 'logo' ? galleryOpenFolder : '';
-    if (!parent && nbRooted()) { note.textContent = 'Abra a pasta NEWSBREAK ou TABOOLA e crie a pasta lá dentro.'; return; }
+    if (!parent && nbRooted()) { note.textContent = 'Abra a pasta da fonte (' + SOURCE_ROOTS.join(', ') + ') e crie a pasta de nicho lá dentro.'; return; }
     note.textContent = 'Criando…';
-    fetch(NICHES_API, {
+    const postNiche = (code, par) => fetch(NICHES_API, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY },
-      body: JSON.stringify({ code: clean, parent }),
-    }).then(r => r.json().then(json => ({ ok: r.ok, json }))).then(({ ok, json }) => {
+      body: JSON.stringify({ code, parent: par }),
+    }).then(r => r.json().then(json => ({ ok: r.ok, json })));
+    // a source folder (e.g. MGID) may not exist yet in the saved list: create it first so the niche can live inside it
+    const needRoot = parent && SOURCE_ROOTS.indexOf(parent) !== -1 && niches.indexOf(parent) === -1;
+    (needRoot ? postNiche(parent, '').then(res => res.ok ? postNiche(clean, parent) : res) : postNiche(clean, parent)).then(({ ok, json }) => {
       if (!ok) { note.textContent = json.error === 'parent_not_found' ? 'A pasta de cima não existe mais.' : 'Falhou — tenta de novo.'; return; }
       niches = json.niches || niches;
       document.getElementById('newNicheInput').value = '';
