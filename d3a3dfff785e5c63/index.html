@@ -608,7 +608,12 @@
   .ctable-ident > div{min-width:0;}
   .ctable-name{font-weight:500; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .ctable-sub{font-size:11px; color:var(--muted); font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  .ctable-thumb{width:44px; height:58px; object-fit:cover; border-radius:6px; background:var(--neutral-bg); display:block; flex:none;}
+  .ctable-thumb{width:44px; height:58px; object-fit:cover; border-radius:6px; background:var(--neutral-bg); display:block; flex:none; cursor:zoom-in;}
+  .adprev{position:fixed; inset:0; z-index:200; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; padding:20px;}
+  .adprev[hidden]{display:none;}
+  .adprev-card{background:var(--panel, #fff); border-radius:14px; padding:16px; max-width:min(92vw,720px); max-height:92vh; display:flex; flex-direction:column; gap:10px; align-items:center;}
+  .adprev-title{font-weight:600; font-size:14px; align-self:flex-start;}
+  .adprev-media img, .adprev-media video{max-width:100%; max-height:70vh; border-radius:10px; display:block; background:var(--neutral-bg);}
   .budget-confirm{border:none; background:var(--accent); color:var(--accent-ink); font:inherit; font-size:11.5px; font-weight:600; padding:5px 10px; border-radius:var(--radius-xs); cursor:pointer;}
   .budget-confirm:disabled{opacity:.6; cursor:wait;}
   .budget-cancel{border:1px solid var(--line); background:none; color:var(--muted); font:inherit; font-size:11.5px; padding:4px 8px; border-radius:var(--radius-xs); cursor:pointer;}
@@ -2425,6 +2430,7 @@
             <div class="step-head-left"><span class="step-title">Links das contas</span></div>
             <span class="step-desc">cadastre o link de cada sub-conta aqui — na criação de campanha só aparece o nome, o link já vem junto sozinho. Conta que roda mais de um nicho: use "+ link de outro nicho" (vale o link do nicho escolhido; sem ele, o padrão)</span>
           </div>
+          <div class="source-pills" style="padding:14px 18px 0;"></div>
           <div class="links-bulk" id="linksBulk">
             <label class="links-bulk-all"><input type="checkbox" id="linksBulkAll"> Marcar todas</label>
             <span class="cell-muted" id="linksBulkCount">0 contas marcadas</span>
@@ -2999,7 +3005,7 @@
     if (!rows.length) return '<div class="empty-state">Nenhum anúncio nesta campanha.</div>';
     return '<div class="table-scroll"><table class="ctable" style="min-width:1000px"><thead><tr><th>Liga</th><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th><th>Lance (CPC)</th>' + TB_HEAD + '</tr></thead><tbody>' + rows.map(x => {
       const ap = x.rejected ? tbChip('Recusado', 'warn') + (x.rejectReason ? '<div class="rule-line cell-muted">' + ccEsc(x.rejectReason) + '</div>' : '') : x.moderation ? tbChip('Em análise', '') : x.blocked ? tbChip('Pausado', '') : tbChip('Aprovado', 'act');
-      return '<tr class="' + (x.blocked ? 'is-off' : '') + '"><td>' + mgSwitch('teaser', x.connection, x.id, !x.blocked) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.image ? '<img src="' + ccEsc(x.image) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;">' : '') + '<div><b>' + ccEsc(x.title) + '</b><div class="ctable-sub">ID ' + ccEsc(x.id) + '</div></div></div></td><td style="text-align:left;">' + ap + '</td><td class="num">' + mgEditCell('cpc', x.connection, x.id, MG_CPC(x.price)) + '</td>' + tbMetricCells(x) + '</tr>';
+      return '<tr class="' + (x.blocked ? 'is-off' : '') + '"><td>' + mgSwitch('teaser', x.connection, x.id, !x.blocked) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.image ? '<img class="ct-prev" src="' + ccEsc(x.image) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:zoom-in;">' : '') + '<div><b>' + ccEsc(x.title) + '</b><div class="ctable-sub">ID ' + ccEsc(x.id) + '</div></div></div></td><td style="text-align:left;">' + ap + '</td><td class="num">' + mgEditCell('cpc', x.connection, x.id, MG_CPC(x.price)) + '</td>' + tbMetricCells(x) + '</tr>';
     }).join('') + '</tbody></table></div>';
   }
   function mgBody(ov){ return mgTab === 'sites' ? mgTableSites() : mgTab === 'anuncios' ? mgTableAnuncios() : mgTableCampanhas(ov.data); }
@@ -3532,9 +3538,11 @@
     if (!TRAFFIC_SOURCES.some(x => x.key === key)) return;
     campSource = key; criarSource = key;
     savePref('source', key); savePref('campSource', key); savePref('criarSource', key);
+    linksBulkSel.clear(); linksEdit = null;
     renderAll();
     try { renderCriarSubNav(); } catch (e) {}
     renderSourcePanels();
+    try { renderLinksManager(); } catch (e) {}
   }
   function loadMgidState(){
     return fetch(MGID_STATUS_API, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json())
@@ -4280,6 +4288,27 @@
     '</div>';
   }
 
+  // click an ad's picture (Campanhas > Anúncios, MGID anúncios): see the image, or play the video, big
+  function adPreviewOpen(src, isVideo, title){
+    let box = document.getElementById('adPrev');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'adPrev'; box.className = 'adprev'; box.hidden = true;
+      box.innerHTML = '<div class="adprev-card" role="dialog" aria-modal="true"><div class="adprev-title"></div><div class="adprev-media"></div><button type="button" class="assign-sheet-close adprev-close">Fechar</button></div>';
+      document.body.appendChild(box);
+      box.addEventListener('click', (e) => { if (e.target === box || e.target.classList.contains('adprev-close')) adPreviewClose(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) adPreviewClose(); });
+    }
+    box.querySelector('.adprev-title').textContent = title || '';
+    box.querySelector('.adprev-media').innerHTML = isVideo ? '<video src="' + ccEsc(src) + '" controls autoplay playsinline></video>' : '<img src="' + ccEsc(src) + '" alt="">';
+    box.hidden = false;
+  }
+  function adPreviewClose(){ const box = document.getElementById('adPrev'); if (!box) return; box.hidden = true; box.querySelector('.adprev-media').innerHTML = ''; }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('.ctable-thumb, .ct-prev'); if (!t) return;
+    const src = t.currentSrc || t.getAttribute('src'); if (!src) return;
+    const row = t.closest('tr'), nm = row && row.querySelector('.ct-name-text, b');
+    e.preventDefault(); adPreviewOpen(src, t.tagName === 'VIDEO', nm ? nm.textContent : '');
+  });
   function wireCampanhaEvents(){
     document.querySelectorAll('[data-camp-toggle]').forEach(el => el.addEventListener('click', () => {
       const id = el.dataset.campToggle;
@@ -8674,11 +8703,14 @@ function ccPreviewLines(adsets, nameOf){
       .then(r => r.json()).then(json => { ccLinks = json.links || {}; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
   }
   // the Links screen lists the NewsBreak ad accounts plus the connected MGID accounts (their links live under "MGID:<connection id>")
-  function linksAccts(){ return allSubAccounts.concat((mgidState.connections || []).map(c => ({ id: 'MGID:' + c.id, accountKey: 'mgid', name: c.name, mgid: true }))); }
+  // Links das contas shows one traffic source at a time (the same source pills as the other screens)
+  function linksAllAccts(){ return allSubAccounts.concat((mgidState.connections || []).map(c => ({ id: 'MGID:' + c.id, accountKey: 'mgid', name: c.name, mgid: true }))); }
+  function linksAccts(){ return linksAllAccts().filter(a => (a.mgid ? 'mgid' : 'newsbreak') === campSource); }
   function renderLinksManager(){
     const el = document.getElementById('linksManagerList');
     if (!el) return;
-    if (!linksAccts().length){ el.innerHTML = '<span class="cell-muted">Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).</span>'; return; }
+    renderCampSourcePills();
+    if (!linksAccts().length){ const sl = (TRAFFIC_SOURCES.find(x => x.key === campSource) || {}).label || campSource; el.innerHTML = '<span class="cell-muted">' + (campSource === 'newsbreak' ? 'Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).' : 'Nenhuma conta de ' + ccEsc(sl) + ' conectada ainda. Conecte em Integrações e ela aparece aqui.') + '</span>'; linksBulkSel.clear(); linksBulkRefresh(); return; }
     el.innerHTML = linksAccts().map(a => {
       const entries = [];
       if (ccLinks[a.id] && ccLinks[a.id].url) entries.push({ key: '*', link: ccLinks[a.id] });
