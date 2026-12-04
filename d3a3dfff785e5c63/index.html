@@ -433,6 +433,7 @@
   .mgc-cal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;} .mgc-cal-head button{background:none; border:none; font-size:20px; cursor:pointer; color:var(--ink); width:30px; height:30px; border-radius:8px;} .mgc-cal-head button:hover{background:var(--bg);}
   .mgc-cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center;} .mgc-cal-wd{font-size:11px; color:var(--muted); padding:4px 0;}
   .mgc-cal-d{background:none; border:1px solid transparent; border-radius:8px; height:34px; cursor:pointer; color:var(--ink); font-size:13px;} .mgc-cal-d:hover:not(:disabled){background:var(--bg);} .mgc-cal-d:disabled{color:var(--muted); opacity:.4; cursor:default;} .mgc-cal-d.today{border-color:var(--line);} .mgc-cal-d.sel{background:#1a73e8; color:#fff;}
+  .cc-brt-row .mgc-gh{color:#1a73e8;} .cc-brt-row .mgc-gh.nx{opacity:.55;} .cc-dp-sum{font-size:12px; color:var(--muted); line-height:1.7; margin-top:8px;} .cc-dp-sum b{color:var(--ink);} .cc-dp-note{font-size:12px; color:var(--muted); margin:4px 0 8px;}
   .mgc-dplink{align-self:flex-start; background:none; border:none; color:#1a73e8; cursor:pointer; font-size:13px; padding:0;}
   .mgc-tz svg, .mgc-dfi svg{width:15px; height:15px; flex:none;}
   .step-head:has(.mgc-chev){position:relative;} .step-head .step-desc:has(.mgc-chev){position:absolute; right:20px; top:14px; flex:none; width:auto; order:0;}
@@ -2292,6 +2293,7 @@
                   <span class="cell-muted" id="ccEndTimeBrt"></span>
                 </div>
               </div>
+              <div class="form-field span2" id="ccDpBox"></div>
             </div>
           </section>
 
@@ -9149,6 +9151,7 @@ function ccPreviewLines(adsets, nameOf){
     const sw = ccWhen(startDayKey, startTimeStr, 'sobe');
     document.getElementById('ccSumStart').innerHTML = '<b>' + sw.text + '</b><small' + (sw.bad ? ' class="cc-warn"' : '') + '>' + sw.sub + '</small>';
     document.getElementById('ccStartTimeBrt').textContent = '→ ' + laWallTimeToBrt(startDayKey, startTimeStr) + ' BRT';
+    if (typeof ccDpSync === 'function') ccDpSync();
 
     const sumEnd = document.getElementById('ccSumEnd');
     if (endDayKey === null) {
@@ -9162,6 +9165,90 @@ function ccPreviewLines(adsets, nameOf){
     }
 
   }
+
+
+  // ---- Horário por dia e hora (day parting): a grade é no fuso PST/PDT (é assim que a NewsBreak lê); embaixo de cada hora vai a hora de Brasília ----
+  const CC_DAYS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
+  let ccSchedMode = loadPref('ccSchedMode', 'all') === 'specific' ? 'specific' : 'all';
+  let ccGrid = null;
+  try { const a = JSON.parse(loadPref('ccSchedGrid', '')); if (Array.isArray(a) && a.length === 7) ccGrid = a.map(r => Array.from({ length: 24 }, (_, h) => !!(r && r[h]))); } catch {}
+  if (!ccGrid) ccGrid = CC_DAYS.map(() => new Array(24).fill(false));
+  // hours to add to a Pacific hour to get the Brasília hour (5 in winter, 4 in summer time) — taken at the start day
+  function ccBrtShift(){ return (-180 - laOffsetMinutes(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR())) / 60; }
+  function ccGridCount(){ return ccGrid.reduce((n, r) => n + r.filter(Boolean).length, 0); }
+  function ccSchedPayload(){
+    if (ccSchedMode !== 'specific') return null;
+    const out = {};
+    ccGrid.forEach((r, di) => { const hs = []; r.forEach((on, h) => { if (on) hs.push(h); }); if (hs.length) out[String(di)] = hs; });
+    return Object.keys(out).length ? out : null;
+  }
+  function ccDpRangesText(){
+    const sh = ccBrtShift(), tz = laTzAbbr(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR()), lines = [];
+    ccGrid.forEach((r, di) => {
+      const rg = []; let a = -1;
+      for (let h = 0; h <= 24; h++) { if (h < 24 && r[h]) { if (a < 0) a = h; } else if (a >= 0) { rg.push([a, h]); a = -1; } }
+      if (!rg.length) return;
+      if (rg.length === 1 && rg[0][0] === 0 && rg[0][1] === 24) { lines.push('<b>' + CC_DAYS[di] + '</b> o dia todo'); return; }
+      const pt = rg.map(x => ccPad2(x[0]) + 'h→' + ccPad2(x[1] % 24) + 'h').join(', ');
+      const bt = rg.map(x => { const a2 = x[0] + sh, b2 = x[1] + sh; const nd = a2 >= 24 ? ' (' + CC_DAYS[(di + 1) % 7] + ')' : ''; return ccPad2(a2 % 24) + 'h→' + ccPad2(b2 % 24) + 'h' + nd; }).join(', ');
+      lines.push('<b>' + CC_DAYS[di] + '</b> ' + pt + ' ' + tz + ' = ' + bt + ' BRT');
+    });
+    return lines.join('<br>');
+  }
+  function ccDpHtml(){
+    const spec = ccSchedMode === 'specific';
+    let h = '<label>Horário de veiculação (dias e horas da semana)</label><div class="pill-row"><button type="button" class="pill' + (spec ? '' : ' active') + '" data-cc-dpm="all">Todo o horário</button><button type="button" class="pill' + (spec ? ' active' : '') + '" data-cc-dpm="specific">Horário específico</button></div>';
+    if (!spec) return h;
+    const tz = laTzAbbr(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR());
+    h += '<div class="cc-dp-note">Marque (ou arraste) as horas em que os anúncios podem rodar. A grade usa o fuso <b data-cc-tz>' + tz + '</b> — o da NewsBreak, que não muda com o fuso da conta. A linha azul mostra a hora de Brasília correspondente.</div>';
+    h += '<div class="mgc-gwrap"><div class="mgc-g" id="ccGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday" data-cc-tz>' + tz + '</span>' + Array.from({ length: 24 }).map((_, i) => '<span class="mgc-gh">' + (i % 2 === 0 ? ccPad2(i) : '') + '</span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>' +
+      '<div class="mgc-grow cc-brt-row" id="ccBrtRow"><span class="mgc-gday">BRT</span>' + Array.from({ length: 24 }).map(() => '<span class="mgc-gh"></span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>';
+    CC_DAYS.forEach((d, di) => {
+      h += '<div class="mgc-grow"><span class="mgc-gday">' + d + '</span>' + Array.from({ length: 24 }).map((_, hi) => '<span class="mgc-gc" data-gd="' + di + '" data-gh="' + hi + '"></span>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-gx" data-ccrow="' + di + '" title="Marcar/desmarcar o dia todo" aria-label="Dia todo"></button></div>';
+    });
+    h += '<div class="mgc-grow mgc-gbot"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gx" data-cccol="' + i + '" title="Marcar/desmarcar ' + ccPad2(i) + 'h em todos os dias" aria-label="Hora ' + i + '"></button>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-greset" data-cc-dpclear title="Limpar tudo">↺</button></div></div>';
+    h += '<div class="cc-dp-sum" id="ccDpSum"></div></div>';
+    return h;
+  }
+  function ccDpSync(){
+    const box = document.getElementById('ccDpBox'); if (!box) return;
+    const root = box.querySelector('#ccGrid'); if (!root) return;
+    const sh = ccBrtShift(), tz = laTzAbbr(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR());
+    box.querySelectorAll('[data-cc-tz]').forEach(e => { e.textContent = tz; });
+    root.querySelectorAll('.mgc-gc').forEach(c => {
+      const di = +c.dataset.gd, hi = +c.dataset.gh, b = hi + sh, nx = b >= 24;
+      c.classList.toggle('on', !!ccGrid[di][hi]);
+      c.title = CC_DAYS[di] + ' ' + ccPad2(hi) + 'h ' + tz + ' = ' + (nx ? CC_DAYS[(di + 1) % 7] + ' ' : '') + ccPad2(b % 24) + 'h BRT';
+    });
+    root.querySelectorAll('[data-ccrow]').forEach(b => b.classList.toggle('on', ccGrid[+b.dataset.ccrow].every(Boolean)));
+    root.querySelectorAll('[data-cccol]').forEach(b => b.classList.toggle('on', ccGrid.every(r => r[+b.dataset.cccol])));
+    root.querySelectorAll('#ccBrtRow .mgc-gh').forEach((e, i) => { const b = i + sh; e.textContent = i % 2 === 0 ? ccPad2(b % 24) : ''; e.classList.toggle('nx', b >= 24); e.title = b >= 24 ? 'dia seguinte' : ''; });
+    const n = ccGridCount(), sum = document.getElementById('ccDpSum');
+    if (sum) sum.innerHTML = n ? '<b>' + n + ' h/semana</b><br>' + ccDpRangesText() : '<span class="cc-warn">Nenhuma hora marcada — marque ao menos uma, ou volte para "Todo o horário".</span>';
+    savePref('ccSchedGrid', JSON.stringify(ccGrid));
+  }
+  function ccDpRender(){
+    const box = document.getElementById('ccDpBox'); if (!box) return;
+    box.innerHTML = ccDpHtml(); ccDpSync();
+  }
+  (function ccDpBind(){
+    const box = document.getElementById('ccDpBox'); if (!box) return;
+    let paint = null;
+    const setCell = (c, v) => { ccGrid[+c.dataset.gd][+c.dataset.gh] = v; c.classList.toggle('on', v); };
+    box.addEventListener('mousedown', (e) => { const c = e.target.closest('.mgc-gc'); if (!c) return; e.preventDefault(); paint = !ccGrid[+c.dataset.gd][+c.dataset.gh]; setCell(c, paint); });
+    box.addEventListener('mouseover', (e) => { if (paint === null) return; const c = e.target.closest('.mgc-gc'); if (c) setCell(c, paint); });
+    document.addEventListener('mouseup', () => { if (paint !== null) { paint = null; ccDpSync(); } });
+    box.addEventListener('click', (e) => {
+      const m = e.target.closest('[data-cc-dpm]');
+      if (m) { ccSchedMode = m.dataset.ccDpm === 'specific' ? 'specific' : 'all'; savePref('ccSchedMode', ccSchedMode); ccDpRender(); return; }
+      const r = e.target.closest('[data-ccrow]');
+      if (r) { const di = +r.dataset.ccrow, all = ccGrid[di].every(Boolean); ccGrid[di].fill(!all); ccDpSync(); return; }
+      const c = e.target.closest('[data-cccol]');
+      if (c) { const hi = +c.dataset.cccol, all = ccGrid.every(x => x[hi]); ccGrid.forEach(x => { x[hi] = !all; }); ccDpSync(); return; }
+      if (e.target.closest('[data-cc-dpclear]')) { ccGrid.forEach(x => x.fill(false)); ccDpSync(); }
+    });
+    ccDpRender();
+  })();
 
   function renderStartDayPills(){
     const el = document.getElementById('ccStartDay');
@@ -9565,7 +9652,7 @@ function ccPreviewLines(adsets, nameOf){
       const buildAdSetBody = (name) => ({
         accountKey: acc.accountKey, campaignId: run.campaignId, name,
         budgetType: 'DAILY', budget: shared.budgetCents,
-        startTime: shared.startTime, endTime: shared.endTime,
+        startTime: shared.startTime, endTime: shared.endTime, ...(shared.schedule ? { schedule: shared.schedule } : {}),
         bidType: 'MAX_CONVERSION', trackingId: run.trackingId, status: 'ON',
         targeting: {
           gender: { positive: genderSel },
@@ -9714,6 +9801,7 @@ function ccPreviewLines(adsets, nameOf){
     if (endTime <= startTime) { ccLog('A hora de término precisa ser depois da hora de início.', 'err'); btn.disabled = false; return; }
     if (dayKey < todayKeyBR()) { ccLog('O dia de início escolhido (' + fmtDateShort(dayKey) + ') já passou. Escolha o dia de novo — não criei nada.', 'err'); btn.disabled = false; return; }
     if (endDayKey !== null && endTime <= Math.floor(Date.now() / 1000)) { ccLog('O horário de término já passou — a campanha seria encerrada na hora. Ajuste o dia/hora de término.', 'err'); btn.disabled = false; return; }
+    if (ccSchedMode === 'specific' && !ccSchedPayload()) { ccLog('Horário específico: marque ao menos uma hora na grade (ou volte para "Todo o horário"). Não criei nada.', 'err'); btn.disabled = false; return; }
     if (platformProblem()) { ccLog('Plataforma: ' + platformProblem() + '.', 'err'); btn.disabled = false; return; }
 
     const toCreative = (id) => {
@@ -9734,7 +9822,9 @@ function ccPreviewLines(adsets, nameOf){
     { const w1 = ccWhen(dayKey, timeStr, 'sobe'); const w2 = endDayKey === null ? null : ccWhen(endDayKey, document.getElementById('ccEndTime').value || '23:59', 'termina');
       ccLog('Agendamento enviado: início ' + w1.text + ' (' + timeStr + ' ' + laTzAbbr(dayKey) + ')' + (w2 ? ' · fim ' + w2.text : ' · sem término') + '.'); }
 
-    const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
+    const schedule = ccSchedPayload();
+    if (schedule) ccLog('Horário específico: ' + ccGridCount() + ' h/semana no fuso ' + laTzAbbr(dayKey) + ' (a hora de Brasília correspondente está na grade).');
+    const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, ...(schedule ? { schedule } : {}), headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
     const runs = [];
     accountList.forEach(acc => {
       ccPlanFor(baseNameFor(acc)).forEach(camp => {
