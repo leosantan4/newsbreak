@@ -187,9 +187,28 @@ async function saveCopyPresets(env, items) {
 
 const DEFAULT_NICHES = ["ED", "NP", "BS", "TN", "WL"];
 
+// One top folder per traffic source in the gallery, each with the niche folders inside (NEWSBREAK/ED, MGID/ED ...).
+const SOURCE_ROOTS = ["NEWSBREAK", "MGID", "ADSKEEPER", "REVCONTENT", "TABOOLA", "OUTBRAIN"];
+// A source folder that does not exist yet is created with a copy of the NewsBreak niche folders; existing ones are never touched.
+function withSourceRoots(list) {
+  if (list.indexOf("NEWSBREAK") === -1) return { list, changed: false };
+  const nb = list.filter((n) => n.indexOf("NEWSBREAK/") === 0 && n.split("/").length === 2).map((n) => n.slice(10));
+  const out = list.slice(); let changed = false;
+  for (const root of SOURCE_ROOTS) {
+    if (out.indexOf(root) !== -1) continue;
+    out.push(root); changed = true;
+    for (const n of nb) out.push(root + "/" + n);
+  }
+  return { list: out, changed };
+}
 async function loadNiches(env) {
   const raw = await env.COSTS_KV.get("niches");
-  if (raw) return JSON.parse(raw);
+  if (raw) {
+    const list = JSON.parse(raw);
+    const r = withSourceRoots(list);
+    if (r.changed) await env.COSTS_KV.put("niches", JSON.stringify(r.list));
+    return r.list;
+  }
   await env.COSTS_KV.put("niches", JSON.stringify(DEFAULT_NICHES));
   return DEFAULT_NICHES;
 }
@@ -2102,8 +2121,8 @@ async function rkNicheCodes(env) {
   const out = new Set();
   for (const n of list || []) {
     const parts = String(n).split("/");
-    if (parts.length === 1 && ["NEWSBREAK", "TABOOLA", "MGID"].indexOf(parts[0].toUpperCase()) === -1) out.add(parts[0].toUpperCase());
-    else if (parts.length === 2 && ["NEWSBREAK", "TABOOLA", "MGID"].indexOf(parts[0].toUpperCase()) !== -1) out.add(parts[1].toUpperCase());
+    if (parts.length === 1 && SOURCE_ROOTS.indexOf(parts[0].toUpperCase()) === -1) out.add(parts[0].toUpperCase());
+    else if (parts.length === 2 && SOURCE_ROOTS.indexOf(parts[0].toUpperCase()) !== -1) out.add(parts[1].toUpperCase());
   }
   return out;
 }
@@ -2690,6 +2709,7 @@ async function handleRequest(request, env) {
       if (parent && !niches.includes(parent)) return json({ error: "parent_not_found" }, 400, origin);
       if (!niches.includes(code)) {
         niches.push(code);
+        if (parent === "NEWSBREAK") for (const root of SOURCE_ROOTS) { const c = root + "/" + leaf; if (root !== "NEWSBREAK" && niches.includes(root) && !niches.includes(c)) niches.push(c); }
         await saveNiches(env, niches);
       }
       return json({ niches }, 201, origin);
