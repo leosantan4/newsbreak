@@ -2275,7 +2275,7 @@
                 <div class="pill-row" id="ccStartDay"></div>
               </div>
               <div class="form-field">
-                <label for="ccStartTime">Hora de início — fuso PDT</label>
+                <label for="ccStartTime">Hora de início — fuso PST/PDT</label>
                 <div class="time-with-brt">
                   <input type="time" id="ccStartTime" value="04:00">
                   <span class="cell-muted" id="ccStartTimeBrt"></span>
@@ -2286,7 +2286,7 @@
                 <div class="pill-row" id="ccEndDay"></div>
               </div>
               <div class="form-field">
-                <label for="ccEndTime">Hora de término — fuso PDT</label>
+                <label for="ccEndTime">Hora de término — fuso PST/PDT</label>
                 <div class="time-with-brt">
                   <input type="time" id="ccEndTime" value="20:00">
                   <span class="cell-muted" id="ccEndTimeBrt"></span>
@@ -9100,6 +9100,8 @@ function ccPreviewLines(adsets, nameOf){
     return m ? parseInt(m[1], 10) * 60 : -420;
   }
 
+  // Pacific clock name for that day: the NewsBreak schedule is always PST/PDT, whatever the account timezone
+  function laTzAbbr(dateKey){ return laOffsetMinutes(dateKey) === -480 ? 'PST' : 'PDT'; }
   function laWallTimeToEpoch(dateKey, timeStr){
     const [hh, mm] = timeStr.split(':').map(Number);
     const [y, mo, d] = dateKey.split('-').map(Number);
@@ -9135,7 +9137,7 @@ function ccPreviewLines(adsets, nameOf){
     let left;
     if (diff <= 0) left = '⚠ esse horário já passou';
     else { const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60); left = verb + ' em ' + (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h' + String(m).padStart(2, '0')); }
-    return { epoch, brDay, text: wd + ' ' + short + ' · ' + hm + ' BRT', sub: timeStr + ' PDT' + (rel ? ' · ' + rel : '') + ' · ' + left, bad: diff <= 0 };
+    return { epoch, brDay, text: wd + ' ' + short + ' · ' + hm + ' BRT', sub: timeStr + ' ' + laTzAbbr(dayKey) + (rel ? ' · ' + rel : '') + ' · ' + left, bad: diff <= 0 };
   }
   // a form left open across midnight: relabel Hoje/Amanhã and re-check the chosen days, never move them
   let ccSeenToday = todayKeyBR();
@@ -9730,7 +9732,7 @@ function ccPreviewLines(adsets, nameOf){
     accountList.forEach(acc => { if (!baseNameFor(acc)) problems.push(subAccountLabel(acc) + ': falta nome'); });
     if (problems.length) { ccLog('Corrige antes de criar: ' + problems.join('; '), 'err'); btn.disabled = false; return; }
     { const w1 = ccWhen(dayKey, timeStr, 'sobe'); const w2 = endDayKey === null ? null : ccWhen(endDayKey, document.getElementById('ccEndTime').value || '23:59', 'termina');
-      ccLog('Agendamento enviado: início ' + w1.text + ' (' + timeStr + ' PDT)' + (w2 ? ' · fim ' + w2.text : ' · sem término') + '.'); }
+      ccLog('Agendamento enviado: início ' + w1.text + ' (' + timeStr + ' ' + laTzAbbr(dayKey) + ')' + (w2 ? ' · fim ' + w2.text : ' · sem término') + '.'); }
 
     const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
     const runs = [];
