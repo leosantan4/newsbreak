@@ -4725,8 +4725,19 @@
     if (!force && e && Date.now() - e.ts < 45000) return Promise.resolve();
     if (!quiet) document.getElementById('ctLoadMsg').textContent = 'Carregando ' + ctPeriodLabel(range) + '…';
     return fetch(METRICS_API + '?range=' + (ctIsDate(range) ? 'FIXED&date=' + range.slice(5) : range), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json()).then(j => {
-      if (j && !j.error) ctMetrics[range] = { data: j, ts: Date.now() };
-    }).catch(() => {}).finally(() => { if (!quiet) document.getElementById('ctLoadMsg').textContent = ''; });
+      if (j && !j.error) { ctMetrics[range] = { data: j, ts: Date.now() }; ctCheckFailed(range, j.failedAccounts || []); }
+    }).catch(() => {}).finally(() => { if (!quiet) { document.getElementById('ctLoadMsg').textContent = ''; if (ctRetryN[range]) ctCheckFailed(range, ((ctMetrics[range] || {}).data || {}).failedAccounts || []); } });
+  }
+  // the server could not get some accounts from NewsBreak: never leave that unsaid, and ask again a few times (the server does not keep partial answers)
+  const ctRetryN = {};
+  function ctCheckFailed(range, failed){
+    const msg = document.getElementById('ctLoadMsg');
+    if (!failed.length) { if (ctRetryN[range]) { delete ctRetryN[range]; if (msg) msg.textContent = ''; } return; }
+    const n = ctRetryN[range] = (ctRetryN[range] || 0) + 1;
+    const names = failed.map(k => { const a = ACCOUNTS.find(x => x.key === k); return a ? (a.label || a.name || k) : k; }).join(', ');
+    if (msg) msg.textContent = n > 4 ? '⚠ A NewsBreak não respondeu para: ' + names + '. Os números estão incompletos. Escolha o período de novo pra tentar outra vez.' : '⚠ A NewsBreak não respondeu para ' + names + ' — buscando de novo…';
+    if (n > 4) { delete ctRetryN[range]; return; }
+    setTimeout(() => ctLoadMetrics(range, true, true).then(() => renderCampanhas()), 3000);
   }
 
   function ctAccountOptions(){

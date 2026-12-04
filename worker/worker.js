@@ -37,17 +37,24 @@ async function computeMetricsByLevel(env, range) {
   const out = { campaign: {}, adset: {}, ad: {} };
   const failed = [];
   const tokens = await getAllTokens(env, { visibleOnly: true });
+  // NewsBreak now and then refuses an account for a moment (rate limit): ask again a couple of times before giving up on it,
+  // so a day never comes back with some accounts silently missing.
   await Promise.all(tokens.map(async ([key, token]) => {
-    try {
-      const [c, a, d] = await Promise.all([
-        nbFetchReport(token, range, ["CAMPAIGN"], ["IMPRESSION"]),
-        nbFetchReport(token, range, ["AD_SET"], ["IMPRESSION"]),
-        nbFetchReport(token, range, ["AD"], ["IMPRESSION"]),
-      ]);
-      for (const r of c) out.campaign[r.campaignId] = nbRowToDoc(r);
-      for (const r of a) out.adset[r.adSetId] = nbRowToDoc(r);
-      for (const r of d) out.ad[r.adId] = nbRowToDoc(r);
-    } catch (e) { failed.push(key); }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, attempt * 900));
+      try {
+        const [c, a, d] = await Promise.all([
+          nbFetchReport(token, range, ["CAMPAIGN"], ["IMPRESSION"]),
+          nbFetchReport(token, range, ["AD_SET"], ["IMPRESSION"]),
+          nbFetchReport(token, range, ["AD"], ["IMPRESSION"]),
+        ]);
+        for (const r of c) out.campaign[r.campaignId] = nbRowToDoc(r);
+        for (const r of a) out.adset[r.adSetId] = nbRowToDoc(r);
+        for (const r of d) out.ad[r.adId] = nbRowToDoc(r);
+        return;
+      } catch (e) { /* try again */ }
+    }
+    failed.push(key);
   }));
   return { range, ...out, failedAccounts: failed, generatedAt: new Date().toISOString() };
 }
@@ -118,7 +125,7 @@ async function vturbStats(env) {
   return { liveNow, devices, countries, updatedAt: new Date().toISOString() };
 }
 
-async function getCached(env, key, ttlSeconds, computeFn) {
+async function getCached(env, key, ttlSeconds, computeFn, shouldCache) {
   const raw = await env.COSTS_KV.get(key);
   if (raw) {
     try {
@@ -127,7 +134,7 @@ async function getCached(env, key, ttlSeconds, computeFn) {
     } catch {}
   }
   const data = await computeFn();
-  await env.COSTS_KV.put(key, JSON.stringify({ ts: Date.now(), data }));
+  if (!shouldCache || shouldCache(data)) await env.COSTS_KV.put(key, JSON.stringify({ ts: Date.now(), data }));
   return data;
 }
 
@@ -3617,7 +3624,7 @@ async function handleRequest(request, env) {
         range = { fixed: d }; cacheKey = "metrics:FIXED:" + d; ttl = d === todayKeySaoPaulo() ? 15 : 300;
       } else if (METRIC_RANGES.indexOf(range) === -1) return json({ error: "invalid_range" }, 400, origin);
       try {
-        const data = await getCached(env, cacheKey, ttl, () => computeMetricsByLevel(env, range));
+        const data = await getCached(env, cacheKey, ttl, () => computeMetricsByLevel(env, range), (d) => !(d.failedAccounts && d.failedAccounts.length)); // never keep a partial answer
         return json(data, 200, origin);
       } catch (e) {
         return json({ error: "metrics_failed", detail: String((e && e.message) || e) }, 502, origin);
