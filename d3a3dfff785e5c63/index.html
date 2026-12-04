@@ -423,15 +423,33 @@
   .mgc-link.bad{border-color:var(--bad); color:var(--bad);}
   .mgc-tag{flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .mgc-host{text-align:left;}
+  .mgc-crono{padding:18px 20px 8px; display:flex; flex-direction:column; gap:16px;}
+  .mgc-ch{font-weight:600; font-size:15px;}
+  .mgc-radios{display:flex; gap:28px; flex-wrap:wrap;} .mgc-radios label{display:flex; gap:8px; align-items:center; cursor:pointer; font-size:14px;} .mgc-radios input{accent-color:#1a73e8; width:17px; height:17px;}
+  .mgc-dates{display:flex; gap:12px; align-items:center; flex-wrap:wrap;} .mgc-dl{font-weight:600; font-size:14px; color:var(--muted);} .mgc-dash{color:var(--muted);}
+  .mgc-df{position:relative; display:flex; gap:8px; align-items:center; border:1px solid var(--line); border-radius:8px; padding:11px 12px; min-width:170px; cursor:pointer; background:var(--surface); font-size:14px;}
+  .mgc-df.open{border-color:#1a73e8;} .mgc-dfi{color:var(--muted); display:flex;} .mgc-dfv{flex:1;} .mgc-dfv.ph{color:var(--muted);} .mgc-dfx{background:none; border:none; color:var(--muted); cursor:pointer; font-size:13px; padding:0 2px;}
+  .mgc-cal{position:absolute; top:calc(100% + 6px); left:0; z-index:60; width:288px; background:var(--surface-raised, #fff); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.18); padding:12px; cursor:default;}
+  .mgc-cal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;} .mgc-cal-head button{background:none; border:none; font-size:20px; cursor:pointer; color:var(--ink); width:30px; height:30px; border-radius:8px;} .mgc-cal-head button:hover{background:var(--bg);}
+  .mgc-cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center;} .mgc-cal-wd{font-size:11px; color:var(--muted); padding:4px 0;}
+  .mgc-cal-d{background:none; border:1px solid transparent; border-radius:8px; height:34px; cursor:pointer; color:var(--ink); font-size:13px;} .mgc-cal-d:hover:not(:disabled){background:var(--bg);} .mgc-cal-d:disabled{color:var(--muted); opacity:.4; cursor:default;} .mgc-cal-d.today{border-color:var(--line);} .mgc-cal-d.sel{background:#1a73e8; color:#fff;}
+  .mgc-dplink{align-self:flex-start; background:none; border:none; color:#1a73e8; cursor:pointer; font-size:13px; padding:0;}
+  .mgc-tz svg, .mgc-dfi svg{width:15px; height:15px; flex:none;}
+  .step-head:has(.mgc-chev){position:relative;} .step-head .step-desc:has(.mgc-chev){position:absolute; right:20px; top:14px; flex:none; width:auto; order:0;}
+  .mgc-chev{width:34px; height:30px; border:1px solid #1a73e8; border-radius:6px; background:var(--surface); color:#1a73e8; cursor:pointer;}
+  .mgc-dpbar{display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:14px;} .mgc-tz{margin-left:auto; display:flex; gap:7px; align-items:center;}
+  .mgc-gx{width:24px; height:24px; border:1px solid var(--line); border-radius:4px; background:var(--surface); cursor:pointer; padding:0;} .mgc-gx.on{background:var(--accent); border-color:var(--accent);} .mgc-gx0{width:24px;}
+  .mgc-gsp{width:10px; flex:none;} .mgc-gh{width:24px; text-align:center; font-size:12px; color:var(--muted);} .mgc-gh.b{color:var(--ink); font-weight:600;}
+  .mgc-gbot{margin-top:10px;}
   .mgc-gwrap{display:flex; flex-direction:column; gap:10px;}
   .mgc-gmeta{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center; font-size:13px;}
   .mgc-gbiz{display:flex; gap:8px; align-items:center; cursor:pointer;}
   .mgc-g{overflow-x:auto; padding-bottom:4px; user-select:none;}
   .mgc-grow{display:flex; gap:3px; margin-bottom:3px; align-items:center; min-width:max-content;}
   .mgc-gday, .mgc-gh{background:none; border:none; color:var(--muted); font-size:11px; cursor:pointer; padding:0;}
-  .mgc-gday{width:34px; text-align:left;} .mgc-gh{width:20px; height:18px; text-align:center;}
+  .mgc-gday{width:38px; text-align:left; flex:none; color:var(--muted); font-size:12px;}
   .mgc-gday:hover, .mgc-gh:hover{color:var(--ink);}
-  .mgc-gc{width:20px; height:20px; border:1px solid var(--line); border-radius:4px; background:var(--surface); display:block; cursor:pointer;}
+  .mgc-gc{width:24px; height:24px; flex:none; border:1px solid var(--line); border-radius:4px; background:var(--surface); display:block; cursor:pointer;}
   .mgc-gc:hover{border-color:var(--muted);}
   .mgc-gc.on{background:var(--accent); border-color:var(--accent);}
   .mgc-greset{margin-left:6px; width:24px; height:22px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--muted); cursor:pointer;}
@@ -3092,7 +3110,7 @@
   const MGC_UTM_DEFAULT = 'ref_id=${CLICK_ID}&src={geo}&referrer={referrer}&cpc={click_price}&c={click_id}&sub1={campaign_id}&sub2={teaser_id}&sub3={widget_id}&sub4={category_id}&sub5={geo}&sub6={source}&sub7={source_id}&sub8={user_id}&sub9={geo_region}&sub10={referrer}&sub11={ifa}&sub12={gdpr}&sub13={gdpr_consent}&sub14={client_id}&sub15={title}&cost={click_price}';
   const MGC_STRAT = { targetCpa: ['CPA alvo', 'CPA alvo (USD por venda)'], manualBidding: ['Lance manual', 'Lance por clique (USD)'], maxConversions: ['Máx. conversões', 'Valor de referência (USD)'] };
   const mgc = {
-    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), startKey: '', startTime: '00:00', grid: null, bizOnly: false, endKey: null, endTime: '', template: null, tplId: '', tplBusy: false,
+    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), sched: 'approved', startDate: '', endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
@@ -3141,36 +3159,34 @@
       .finally(() => { mgc.tplBusy = false; mgcPaint(); });
   }
   const mgcPad = n => String(n).padStart(2, '0');
-  // the MGID account runs on Brasília time (UTC-3, no daylight saving): start/end and the hours grid are all in it
+  // the MGID account runs on Brasília time (UTC-3, no daylight saving): start/end dates and the hours grid are all in it
   const MGC_TZ = 'America/Sao_Paulo', MGC_OFF = '-03:00';
-  function mgcIso(dayKey, timeStr){ return dayKey + 'T' + timeStr + ':00' + MGC_OFF; }
-  const mgcEpoch = (dayKey, timeStr) => Math.floor(Date.parse(mgcIso(dayKey, timeStr)) / 1000);
-  function mgcEndTime(){ return mgc.endTime || '23:59'; }
-  function mgcWhen(dayKey, timeStr, verb){
-    const epoch = mgcEpoch(dayKey, timeStr), { wd, short } = fmtDate(dayKey), today = todayKeyBR();
-    const rel = dayKey === today ? 'hoje' : dayKey === shiftDateKey(today, 1) ? 'amanhã' : '';
-    const diff = epoch - Math.floor(Date.now() / 1000); let left;
-    if (diff <= 0) left = '⚠ esse horário já passou';
-    else { const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60); left = verb + ' em ' + (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h' + String(m).padStart(2, '0')); }
-    return { text: wd + ' ' + short + ' · ' + timeStr + ' (Brasília)', sub: (rel ? rel + ' · ' : '') + left, bad: diff <= 0 };
+  const mgcDateBR = (k) => k ? k.split('-').reverse().join('/') : '';
+  // "Quando aprovado" (or a start date of today or earlier) = no start date: the campaign goes up as soon as it is approved
+  function mgcStartISO(){ return mgc.sched === 'time' && mgc.startDate && mgc.startDate > todayKeyBR() ? mgc.startDate + 'T00:00:00' + MGC_OFF : null; }
+  function mgcEndISO(){ return mgc.sched === 'time' && mgc.endDate ? mgc.endDate + 'T23:59:59' + MGC_OFF : null; }
+  function mgcStartLabel(){ return mgc.sched === 'time' && mgc.startDate ? mgcDateBR(mgc.startDate) + (mgc.startDate <= todayKeyBR() ? ' (hoje)' : '') : 'Quando aprovado'; }
+  function mgcEndLabel(){ return mgc.sched === 'time' && mgc.endDate ? mgcDateBR(mgc.endDate) : 'Sem data de término'; }
+  // ---- date fields with a calendar pop-up (like the MGID dashboard) ----
+  const MGC_CAL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+  function mgcCalHtml(kind){
+    const c = mgc.cal, today = todayKeyBR(), min = kind === 'start' ? today : (mgc.startDate && mgc.startDate > today ? mgc.startDate : today), sel = kind === 'start' ? mgc.startDate : mgc.endDate;
+    const first = new Date(Date.UTC(c.y, c.m, 1)), lead = first.getUTCDay(), days = new Date(Date.UTC(c.y, c.m + 1, 0)).getUTCDate(), p = (n) => String(n).padStart(2, '0');
+    let h = '<div class="mgc-cal" role="dialog"><div class="mgc-cal-head"><button type="button" data-mgc-cnav="-1" aria-label="Mês anterior">‹</button><b>' + MONTHS_FULL[c.m] + ' ' + c.y + '</b><button type="button" data-mgc-cnav="1" aria-label="Próximo mês">›</button></div><div class="mgc-cal-grid">' +
+      ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(d => '<span class="mgc-cal-wd">' + d + '</span>').join('') + '<span></span>'.repeat(lead);
+    for (let d = 1; d <= days; d++) {
+      const k = c.y + '-' + p(c.m + 1) + '-' + p(d);
+      h += '<button type="button" class="mgc-cal-d' + (k === sel ? ' sel' : '') + (k === today ? ' today' : '') + '" data-mgc-cday="' + k + '"' + (k < min ? ' disabled' : '') + '>' + d + '</button>';
+    }
+    return h + '</div></div>';
   }
-  function mgcDays(withNone){
-    const t = todayKeyBR();
-    const days = Array.from({ length: 7 }).map((_, i) => { const dk = shiftDateKey(t, i), f = fmtDate(dk); return { key: dk, label: i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : f.wd + ' ' + f.short }; });
-    return [withNone].concat(days);
+  function mgcDateField(kind){
+    const v = kind === 'start' ? mgc.startDate : mgc.endDate;
+    return '<div class="mgc-df' + (mgc.cal && mgc.cal.kind === kind ? ' open' : '') + '" data-mgc-df="' + kind + '" tabindex="0"><span class="mgc-dfi">' + MGC_CAL_SVG + '</span><span class="mgc-dfv' + (v ? '' : ' ph') + '">' + (v ? mgcDateBR(v) : (kind === 'start' ? 'Selecione' : 'Sem data de término')) + '</span>' +
+      (v ? '<button type="button" class="mgc-dfx" data-mgc-dfx="' + kind + '" title="Limpar" aria-label="Limpar">✕</button>' : '') + (mgc.cal && mgc.cal.kind === kind ? mgcCalHtml(kind) : '') + '</div>';
   }
-  function mgcPills(kind){
-    const startK = mgc.startKey, cur = kind === 'start' ? mgc.startKey : mgc.endKey;
-    return mgcDays(kind === 'start' ? { key: '', label: 'Agora' } : { key: null, label: 'Sem término' }).map(o => {
-      const before = kind === 'end' && o.key !== null && startK && o.key < startK;
-      return '<button type="button" class="pill' + (cur === o.key ? ' active' : '') + '" data-mgc-day="' + kind + '" data-key="' + (o.key === null ? '' : ccEsc(o.key)) + '" data-none="' + (o.key === null ? '1' : '') + '"' + (before ? ' disabled title="Antes do dia de início"' : '') + '>' + o.label + '</button>';
-    }).join('');
-  }
-  function mgcWhenCell(key, time, verb, noneText){
-    if (key === '' || key === null) return '<b>' + noneText + '</b>';
-    const w = mgcWhen(key, time, verb);
-    return '<b>' + w.text + '</b><small' + (w.bad ? ' class="cc-warn"' : '') + '>' + w.sub + '</small>';
-  }
+  document.addEventListener('mousedown', (e) => { if (mgc.cal && !e.target.closest('.mgc-df')) { mgc.cal = null; mgcPaint(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mgc.cal) { mgc.cal = null; mgcPaint(); } });
   // ---- hours grid (like the MGID dashboard): 7 days x 24 hours in the account timezone; nothing marked = 24h, every day ----
   const MGC_DAYS = [['sunday', 'dom.'], ['monday', 'seg.'], ['tuesday', 'ter.'], ['wednesday', 'qua.'], ['thursday', 'qui.'], ['friday', 'sex.'], ['saturday', 'sáb.']];
   function mgcGrid(){ if (!mgc.grid) mgc.grid = MGC_DAYS.map(() => new Array(24).fill(false)); return mgc.grid; }
@@ -3193,11 +3209,14 @@
   }
   function mgcGridHtml(){
     const g = mgcGrid(), pad = (n) => String(n).padStart(2, '0');
-    let h = '<div class="mgc-gwrap"><div class="mgc-gmeta"><label class="mgc-gbiz"><input type="checkbox" data-mgc-biz' + (mgc.bizOnly ? ' checked' : '') + '> Executar apenas no horário comercial <span class="cell-muted">(seg–sex, 9h–18h)</span></label>' +
-      '<span class="cell-muted">Fuso horário: (UTC -3) America/Sao_Paulo</span></div>' +
-      '<div class="mgc-g" id="mgcGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gh" data-gcol="' + i + '" title="Marcar/desmarcar ' + pad(i) + 'h em todos os dias">' + (i % 2 === 0 ? i : '') + '</button>').join('') + '<button type="button" class="mgc-greset" data-mgc-act="gridclear" title="Limpar tudo (volta a rodar 24h)">↺</button></div>';
-    MGC_DAYS.forEach((d, di) => { h += '<div class="mgc-grow"><button type="button" class="mgc-gday" data-grow="' + di + '" title="Marcar/desmarcar o dia todo">' + d[1] + '</button>' + g[di].map((on, hi) => '<span class="mgc-gc' + (on ? ' on' : '') + '" data-gd="' + di + '" data-gh="' + hi + '" title="' + d[1] + ' ' + pad(hi) + 'h"></span>').join('') + '</div>'; });
-    return h + '</div><div class="cell-muted mgc-ghint" id="mgcGridHint"></div></div>';
+    const globe = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
+    let h = '<div class="mgc-gwrap"><div class="mgc-dpbar"><label class="toggle-switch"><input type="checkbox" data-mgc-biz' + (mgc.bizOnly ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="mgc-biztxt">Execute campanhas apenas durante o horário comercial</span><span class="mgc-tz">' + globe + ' Fuso horário: (UTC -3:00) America/Sao Paulo</span></div>' +
+      '<div class="mgc-g" id="mgcGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<span class="mgc-gh' + (i === 12 ? ' b' : '') + '">' + (i > 0 && i % 2 === 0 ? i : '') + '</span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>';
+    MGC_DAYS.forEach((d, di) => {
+      h += '<div class="mgc-grow"><span class="mgc-gday">' + d[1] + '</span>' + g[di].map((on, hi) => '<span class="mgc-gc' + (on ? ' on' : '') + '" data-gd="' + di + '" data-gh="' + hi + '" title="' + d[1] + ' ' + pad(hi) + 'h"></span>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-gx" data-grow="' + di + '" title="Marcar/desmarcar o dia todo" aria-label="Dia todo"></button></div>';
+    });
+    h += '<div class="mgc-grow mgc-gbot"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gx" data-gcol="' + i + '" title="Marcar/desmarcar ' + pad(i) + 'h em todos os dias" aria-label="Hora ' + i + '"></button>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-greset" data-mgc-act="gridclear" title="Limpar tudo (volta a rodar 24h)" aria-label="Limpar">↺</button></div></div></div>';
+    return h;
   }
   function mgcGridSummary(){
     const n = mgcGridCount();
@@ -3276,21 +3295,22 @@
       result +
       step(1, 'Nicho', 'escolha o nicho — define o link e as imagens da galeria', nichePills) +
       step(2, 'Conta', 'conta do MGID que vai rodar a campanha', '<div class="form-grid"><div class="form-field span2">' + connSel + '</div><div class="form-field span2"><label>Link de destino</label>' + linkLine + '<span class="cell-muted" style="font-size:12px;">Vem de Links das contas (por conta e nicho). Os parâmetros de rastreio já vão definidos.</span></div></div>') +
-      step(3, 'Orçamento e agendamento', 'horários no fuso da conta MGID: Brasília (UTC -3)', '<div class="form-grid">' +
+      step(3, 'Orçamento', 'quanto gastar por dia', '<div class="form-grid">' +
         '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"></div><div></div>' +
-        '<div class="form-field span2"><label>Dia de início</label><div class="pill-row" id="mgcStartDay">' + mgcPills('start') + '</div></div>' +
-        '<div class="form-field"><label>Hora de início — Brasília</label><div class="time-with-brt"><input type="time" data-mgc="startTime" value="' + ccEsc(mgc.startTime) + '"' + (mgc.startKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="start"></span></div></div><div></div>' +
-        '<div class="form-field span2"><label>Dia de término</label><div class="pill-row" id="mgcEndDay">' + mgcPills('end') + '</div></div>' +
-        '<div class="form-field"><label>Hora de término — Brasília</label><div class="time-with-brt"><input type="time" data-mgc="endTime" value="' + ccEsc(mgcEndTime()) + '"' + (mgc.endKey ? '' : ' disabled') + '><span class="cell-muted" data-mgc-brt="end"></span></div></div></div>' +
-        '<div class="form-grid" style="padding-top:0;"><div class="form-field span2"><label>Dias e horários em que os anúncios rodam</label>' + mgcGridHtml() + '</div></div>') +
-      step(4, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') + '</div>') +
-      step(5, 'Estratégia', 'copie de uma campanha que já funciona ou preencha', '<div class="form-grid">' +
+        '</div>') +
+      step(4, 'Cronograma', '<button type="button" class="mgc-chev" data-mgc-crono title="' + (mgc.cronoOpen ? 'Recolher' : 'Abrir') + '">' + (mgc.cronoOpen ? '▴' : '▾') + '</button>', !mgc.cronoOpen ? '' :
+        '<div class="mgc-crono"><div class="mgc-ch">Selecione quando exibir anúncios</div>' +
+        '<div class="mgc-radios"><label><input type="radio" name="mgcSched" value="approved"' + (mgc.sched === 'approved' ? ' checked' : '') + '> Quando aprovado</label><label><input type="radio" name="mgcSched" value="time"' + (mgc.sched === 'time' ? ' checked' : '') + '> No horário</label></div>' +
+        (mgc.sched === 'time' ? '<div class="mgc-dates"><span class="mgc-dl">Começar</span>' + mgcDateField('start') + '<span class="mgc-dash">-</span><span class="mgc-dl">Fim</span>' + mgcDateField('end') + '</div>' : '') +
+        '<button type="button" class="mgc-dplink" data-mgc-dp>Defina o horário e os dias. ' + (mgc.dpOpen ? '⌃' : '⌄') + '</button>' + (mgc.dpOpen ? mgcGridHtml() : '') + '</div>') +
+      step(5, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') + '</div>') +
+      step(6, 'Estratégia', 'copie de uma campanha que já funciona ou preencha', '<div class="form-grid">' +
         '<div class="form-field span2"><label>Copiar a configuração de uma campanha existente (opcional)</label><select data-mgc="tpl"' + (mgc.tplBusy ? ' disabled' : '') + '><option value="">Começar do zero</option>' + tplOpts + '</select><span class="cell-muted" style="font-size:12px;">' + (mgc.tplId ? 'Copia estratégia, CPA/lance, orçamento, país, rastreio, sistema operacional e parâmetros. O que você mudar aqui vale no lugar.' : 'Recomendado: escolha a sua campanha manual como modelo.') + '</span></div>' +
         '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
         '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
         '<div class="form-field span2"><label>Nome de exibição (showName)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div></div>') +
-      step(6, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
-      step(7, 'Anúncios', 'cada imagem vira um anúncio com a headline ao lado', '<div class="form-grid"><div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
+      step(7, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
+      step(8, 'Anúncios', 'cada imagem vira um anúncio com a headline ao lado', '<div class="form-grid"><div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
         '<div class="mgc-ads"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>Anúncios (' + mgc.ads.length + ')</b><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button></div>' + picker +
         (cp.length ? '<div class="mgc-saved"><button type="button" class="pill small" data-mgc-act="usecopy">Usar as ' + cp.length + ' headlines salvas do nicho ' + ccEsc(mgc.niche) + '</button></div>' : '') +
         (mgc.ads.length ? '<div class="mgc-hl"><button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada headline">Todas as combinações</button><textarea data-mgc="hl" rows="3" placeholder="Headlines em lote (uma por linha) — são distribuídas nos anúncios em ordem; com 1 linha só, vale para todos" style="resize:vertical;">' + ccEsc(mgc.hl) + '</textarea><button type="button" class="pill small" data-mgc-act="distribute">Distribuir nos anúncios</button></div>' : '') + ads + '</div>');
@@ -3304,7 +3324,7 @@
     const budget = parseFloat(mgc.budget) || 0;
     el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(mgc.name.trim() || '—'), mgc.name) +
       row('Estratégia', ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' · $' + ccEsc(mgc.price || '—')) + row('Orçamento/dia', '$' + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
-      row('Início', mgcWhenCell(mgc.startKey, mgc.startTime || '00:00', 'sobe', 'Agora')) + row('Fim', mgcWhenCell(mgc.endKey, mgcEndTime(), 'termina', 'sem término')) + row('Horários', ccEsc(mgcGridSummary())) +
+      row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
       row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
@@ -3324,8 +3344,8 @@
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
-    if (mgc.startKey && mgcEpoch(mgc.startKey, mgc.startTime || '00:00') * 1000 <= Date.now()) return 'O horário de início já passou. Escolha "Agora" ou outro horário.';
-    if (mgc.endKey && mgcEpoch(mgc.endKey, mgcEndTime()) <= (mgc.startKey ? mgcEpoch(mgc.startKey, mgc.startTime || '00:00') : Math.floor(Date.now() / 1000))) return 'O término precisa ser depois do início.';
+    if (mgc.sched === 'time' && mgc.startDate && mgc.startDate < todayKeyBR()) return 'A data de início já passou. Escolha hoje ou outro dia.';
+    if (mgc.sched === 'time' && mgc.endDate && mgc.endDate < (mgc.startDate > todayKeyBR() ? mgc.startDate : todayKeyBR())) return 'A data de término precisa ser depois do início.';
     if (!mgc.ads.length) return 'Adicione pelo menos um anúncio (abra a galeria).';
     const miss = mgc.ads.findIndex(a => !a.title.trim());
     if (miss !== -1) return 'O anúncio ' + (miss + 1) + ' está sem headline.';
@@ -3337,9 +3357,9 @@
   function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
-    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + '\nInício: ' + (mgc.startKey ? mgcWhen(mgc.startKey, mgc.startTime || '00:00', 'sobe').text : 'agora') + (mgc.endKey ? '\nTérmino: ' + mgcWhen(mgc.endKey, mgcEndTime(), 'termina').text : '') + '\n\nEla é criada ATIVA.')) return;
+    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + '\nInício: ' + mgcStartLabel() + (mgc.sched === 'time' && mgc.endDate ? '\nTérmino: ' + mgcEndLabel() : '') + '\n\nEla é criada ATIVA.')) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgc.startKey ? mgcIso(mgc.startKey, mgc.startTime || '00:00') : null, endDate: mgc.endKey ? mgcIso(mgc.endKey, mgcEndTime()) : null, callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
+    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
         savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
         mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgcLinkUrl() }; mgc.msg = '';
@@ -3368,7 +3388,8 @@
     const root = document.getElementById('mgcGrid'); if (!root) return;
     const g = mgcGrid();
     root.querySelectorAll('.mgc-gc').forEach(c => c.classList.toggle('on', !!g[+c.dataset.gd][+c.dataset.gh]));
-    const h = document.getElementById('mgcGridHint'); if (h) h.textContent = mgcGridCount() ? mgcGridCount() + ' hora(s) marcada(s) na semana. Só nelas os anúncios rodam.' : 'Nada marcado: os anúncios rodam 24h, todos os dias. Marque células (ou arraste) para limitar.';
+    root.querySelectorAll('[data-grow]').forEach(b => b.classList.toggle('on', g[+b.dataset.grow].every(Boolean)));
+    root.querySelectorAll('[data-gcol]').forEach(b => b.classList.toggle('on', g.every(r => r[+b.dataset.gcol])));
     mgcSumPaint();
   }
   let mgcGridPaint = null; // true/false while the mouse is held down painting cells
@@ -3415,12 +3436,22 @@
     }
     root.querySelectorAll('[data-mgc-title]').forEach(el => el.addEventListener('input', () => { mgc.ads[+el.dataset.mgcTitle].title = el.value; mgcSumPaint(); }));
     root.querySelectorAll('[data-mgc-niche]').forEach(b => b.addEventListener('click', () => { mgcSetNiche(mgc.niche === b.dataset.mgcNiche ? '' : b.dataset.mgcNiche); mgc.pickSel = []; mgcPaint(); }));
-    root.querySelectorAll('[data-mgc-day]').forEach(b => b.addEventListener('click', () => {
-      const none = b.dataset.none === '1', v = b.dataset.key;
-      if (b.dataset.mgcDay === 'start') { mgc.startKey = v; if (v && mgc.endKey && mgc.endKey < v) mgc.endKey = v; }
-      else mgc.endKey = none ? null : v;
-      mgcPaint();
+    root.querySelectorAll('input[name="mgcSched"]').forEach(r => r.addEventListener('change', () => { mgc.sched = r.value; if (r.value === 'time' && !mgc.startDate) mgc.startDate = todayKeyBR(); mgc.cal = null; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-df]').forEach(f => f.addEventListener('click', (e) => {
+      if (e.target.closest('.mgc-cal') || e.target.closest('[data-mgc-dfx]')) return;
+      const kind = f.dataset.mgcDf; if (mgc.cal && mgc.cal.kind === kind) { mgc.cal = null; mgcPaint(); return; }
+      const v = (kind === 'start' ? mgc.startDate : mgc.endDate) || (kind === 'end' && mgc.startDate) || todayKeyBR(), [y, m] = v.split('-').map(Number);
+      mgc.cal = { kind, y, m: m - 1 }; mgcPaint();
     }));
+    root.querySelectorAll('[data-mgc-dfx]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); if (b.dataset.mgcDfx === 'start') mgc.startDate = ''; else mgc.endDate = ''; mgc.cal = null; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-cnav]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); const c = mgc.cal, n = c.m + (+b.dataset.mgcCnav); c.y += Math.floor(n / 12); c.m = ((n % 12) + 12) % 12; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-cday]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation(); const k = b.dataset.mgcCday;
+      if (mgc.cal.kind === 'start') { mgc.startDate = k; if (mgc.endDate && mgc.endDate < k) mgc.endDate = k; } else mgc.endDate = k;
+      mgc.cal = null; mgcPaint();
+    }));
+    root.querySelectorAll('[data-mgc-dp]').forEach(b => b.addEventListener('click', () => { mgc.dpOpen = !mgc.dpOpen; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-crono]').forEach(b => b.addEventListener('click', () => { mgc.cronoOpen = !mgc.cronoOpen; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-rm]').forEach(b => b.addEventListener('click', () => { mgc.ads.splice(+b.dataset.mgcRm, 1); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-pick]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.mgcPick, i = mgc.pickSel.indexOf(id); if (i === -1) mgc.pickSel.push(id); else mgc.pickSel.splice(i, 1); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-act]').forEach(b => b.addEventListener('click', () => {
