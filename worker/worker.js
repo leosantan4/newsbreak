@@ -1819,17 +1819,53 @@ async function computeMgidTeasers(env, from, to, connId, campaignId) {
   for (const r of rep) byId[String(r.teaserId)] = mgMetrics(r);
   return { from, to, teasers: list.map((t) => ({ ...mgTeaser(t, conn), ...(byId[String(t.id)] || mgMetrics({})) })) };
 }
+// per campaign: the ids behind the source names (the report only says the name) and what the campaign's sources filter currently does
+async function mgidSourceFilter(conn, campaignId) {
+  const cl = encodeURIComponent(conn.clientId), ids = new Set(); let filterType = "off";
+  for (let page = 0; page < 20; page++) {
+    const j = await mgidFetch(conn, `/account/${cl}/campaigns/${campaignId}/sources/filters`, { query: { limit: 1000, offset: page * 1000 } });
+    filterType = (j && j.filterType) || "off";
+    const data = (j && j.data) || [];
+    data.forEach((x) => { if (x && x.sourceId != null) ids.add(Number(x.sourceId)); });
+    const total = Number(j && j.meta && j.meta.total);
+    if (data.length < 1000 || (isFinite(total) && ids.size >= total)) break;
+  }
+  return { filterType, ids };
+}
+async function mgidSourceIds(conn, campaignId, from, to) {
+  const cl = encodeURIComponent(conn.clientId), map = new Map();
+  const walk = (list) => (list || []).forEach((x) => { if (x && x.sourceId != null && x.sourceName) map.set(String(x.sourceName).trim().toLowerCase(), Number(x.sourceId)); if (x && x.children && x.children.length) walk(x.children); });
+  for (let page = 0; page < 12; page++) {
+    const j = await mgidFetch(conn, `/account/${cl}/campaigns/${campaignId}/sources/selective-bidding-statistics`, { query: { limit: 1000, offset: page * 1000, filters: { dateRange: { dateFrom: `${from}T00:00:00${mgOffsetFor(from)}`, dateTo: `${to}T23:59:59${mgOffsetFor(to)}` } } } });
+    const data = (j && j.data) || [];
+    walk(data);
+    const total = Number(j && j.meta && j.meta.total);
+    if (data.length < 1000 || (isFinite(total) && map.size >= total)) break;
+  }
+  return map;
+}
 async function computeMgidSites(env, from, to, connId, campaignId) {
   const conns = (await mgidConns(env)).filter((c) => !connId || c.id === connId);
-  const sites = [];
+  const sites = []; let filterType = null, note = null;
   await Promise.all(conns.map(async (conn) => {
     try {
       const rep = await mgidReport(conn, from, to, ["source"], campaignId ? { campaigns: [campaignId] } : {});
-      for (const r of rep) sites.push({ connection: conn.id, accountName: conn.name, site: String(r.source != null && r.source !== "" ? r.source : "—"), ...mgMetrics(r) });
+      let ids = null, flt = null;
+      if (campaignId) {
+        // best effort: without the ids the list still shows, the switches are just off
+        try { [ids, flt] = await Promise.all([mgidSourceIds(conn, campaignId, from, to), mgidSourceFilter(conn, campaignId)]); filterType = flt.filterType; }
+        catch (e) { note = String((e && e.message) || e).slice(0, 160); }
+      }
+      for (const r of rep) {
+        const name = String(r.source != null && r.source !== "" ? r.source : "—"), sid = ids ? ids.get(name.trim().toLowerCase()) : undefined;
+        const row = { connection: conn.id, accountName: conn.name, site: name, ...mgMetrics(r) };
+        if (campaignId) { row.campaign = String(campaignId); row.sourceId = sid != null ? sid : null; row.blocked = sid != null && flt ? (flt.filterType === "except" ? flt.ids.has(sid) : flt.filterType === "only" ? !flt.ids.has(sid) : false) : false; }
+        sites.push(row);
+      }
     } catch (e) { /* one client failing does not hide the others */ }
   }));
   sites.sort((x, y) => y.spent - x.spent);
-  return { from, to, campaign: campaignId || null, sites };
+  return { from, to, campaign: campaignId || null, filterType, note, sites };
 }
 // every write of a campaign needs its current name/auto-launch/bidding back (the API requires them), so the campaign is read first
 
@@ -3898,6 +3934,34 @@ async function handleRequest(request, env) {
       try {
         const data = await getCached(env, `mg_${kind}:${ver}:${f2}:${t2}:${cn}:${camp}`, ttl, () => kind === "overview" ? computeMgidOverview(env, f2, t2) : kind === "sites" ? computeMgidSites(env, f2, t2, cn, camp) : computeMgidTeasers(env, f2, t2, cn, camp));
         return json(data, 200, origin);
+      } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
+    }
+
+    if (url.pathname === "/mgid/source-block" && request.method === "POST") {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      const conn = (await mgidConns(env)).find((c) => c.id === (body && body.connection));
+      if (!conn) return json({ error: "connection_not_found" }, 404, origin);
+      const camp = String((body && body.campaign) || ""), blocked = body && body.blocked;
+      const sids = Array.isArray(body && body.sourceIds) ? [...new Set(body.sourceIds.map(Number))] : [];
+      if (!/^\d{1,20}$/.test(camp) || typeof blocked !== "boolean" || !sids.length || sids.length > 200 || sids.some((x) => !Number.isInteger(x) || x <= 0)) return json({ error: "invalid_fields" }, 400, origin);
+      const cl = encodeURIComponent(conn.clientId), data = sids.map((x) => ({ sourceId: x })), base = `/account/${cl}/campaigns/${camp}/sources/filters`;
+      try {
+        // read first: "block" means add to a blacklist, but if the campaign uses a whitelist ("only these") it means taking it off the list
+        const cur = await mgidSourceFilter(conn, camp);
+        let action;
+        if (blocked) {
+          if (cur.filterType === "only") { await mgidFetch(conn, base + "/batch-delete", { method: "PATCH", body: { data } }); action = "removed_from_whitelist"; }
+          else { await mgidFetch(conn, base, { method: "PATCH", body: { filterType: "except", data } }); action = "added_to_blacklist"; }
+        } else {
+          if (cur.filterType === "off") action = "nothing_to_do";
+          else if (cur.filterType === "only") { await mgidFetch(conn, base, { method: "PATCH", body: { filterType: "only", data } }); action = "added_to_whitelist"; }
+          else { await mgidFetch(conn, base + "/batch-delete", { method: "PATCH", body: { data } }); action = "removed_from_blacklist"; }
+        }
+        await env.COSTS_KV.put("mgid_ver", String(Date.now()));
+        return json({ ok: true, filterType: cur.filterType, action }, 200, origin);
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 
