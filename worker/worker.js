@@ -4032,7 +4032,7 @@ async function handleRequest(request, env) {
           const showName = String(body.showName || "").trim().slice(0, 120);
           const tpl = body.template && typeof body.template === "object" && JSON.stringify(body.template).length < 30000 ? body.template : {};
           const camp = {
-            name, type: "product", isAutoLaunchAdsAfterApproval: true, sourcesOptimization: tpl.sourcesOptimization === true,
+            name, type: "product", isAutoLaunchAdsAfterApproval: true, sourcesOptimization: body.sourcesOptimization !== false, // on by default (MGID cannot change it after the campaign exists)
             bidding: { strategy, price: Number(bid.toFixed(4)) },
             limits: { limitType: "budget", dailyLimit: Number(daily.toFixed(2)) },
             geoTargeting: { countries: body.countries },
