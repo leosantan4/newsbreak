@@ -2998,7 +2998,7 @@
     return tbFresh(c.data) + (rows.length ? '<div class="table-scroll"><table class="ctable" style="min-width:860px"><thead><tr><th style="text-align:left;">Site</th><th style="text-align:left;">Conta</th>' + TB_HEAD + '</tr></thead><tbody>' + rows.map(x => '<tr><td style="text-align:left;"><b>' + ccEsc(x.site) + '</b></td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + tbMetricCells(x) + '</tr>').join('') + '</tbody></table></div>' : '<div class="empty-state">O Taboola só lista o site depois que ele recebe o primeiro clique. Ainda não há sites com cliques neste período.</div>');
   }
   function tbTableAnuncios(){
-    if (!tbCamp) return '<div class="empty-state">Escolha uma campanha na aba Campanhas (botão Anúncios) para ver os anúncios dela.</div>';
+    if (!tbCamp) return '<div class="empty-state">Clique no nome de uma campanha na aba Campanhas para ver os anúncios dela.</div>';
     const c = tbGet('items', { account: tbCamp.account, campaign: tbCamp.id });
     if (!c.data) return '<div class="empty-state">' + (c.error || 'Carregando anúncios…') + '</div>';
     const q = tbSearch.trim().toLowerCase();
@@ -3053,6 +3053,37 @@
   const mgCache = {};
   // Campanhas filters/period, modeled on the NewsBreak tab: one calendar (‹ › step a day), "Só com gasto", status, account, niche, column picker
   let mgPer = { preset: 'today', start: null, end: null }, mgStatusF = 'active', mgSpentOnly = false, mgNicheF = 'all';
+  let mgSort = { key: 'spent', dir: -1 }, mgLastDrag = 0;
+  let mgWidths = (() => { try { return JSON.parse(loadPref('mgWidths', '{}')) || {}; } catch (e) { return {}; } })();
+  function mgDefW(label){ const l = String(label).toLowerCase(); if (l === 'liga') return 70; if (l === '') return 190; if (l === 'campanha' || l === 'anúncio' || l === 'site / fonte') return 300; if (l === 'status' || l === 'aprovação') return 130; if (l === 'conta') return 140; return Math.max(88, label.length * 9 + 38); }
+  function mgThKey(th){ return mgTab + ':' + th.textContent.replace(/[↑↓]/g, '').trim(); }
+  // same behaviour as the NewsBreak table: every column has its own width (drag the edge; double-click fits it), saved on this device
+  function mgDecorate(root){
+    root.querySelectorAll('table.ctable').forEach(table => {
+      const ths = [...table.querySelectorAll('thead th')]; if (!ths.length) return;
+      const keys = ths.map(mgThKey), w = ths.map((th, i) => Math.max(50, Math.round(mgWidths[keys[i]] || mgDefW(th.textContent.replace(/[↑↓]/g, '').trim()))));
+      let cg = table.querySelector('colgroup'); if (cg) cg.remove();
+      cg = document.createElement('colgroup'); cg.innerHTML = w.map(x => '<col style="width:' + x + 'px">').join(''); table.insertBefore(cg, table.firstChild);
+      const total = () => [...cg.children].reduce((a, c) => a + parseFloat(c.style.width), 0);
+      table.style.width = total() + 'px'; table.style.minWidth = '0';
+      ths.forEach((th, i) => {
+        if (i === ths.length - 1 && th.textContent.trim() === '') return; // the actions column keeps its width
+        th.style.position = 'relative';
+        const h = document.createElement('span'); h.className = 'col-rs'; th.appendChild(h);
+        h.addEventListener('click', (e) => e.stopPropagation());
+        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete mgWidths[keys[i]]; savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); cg.children[i].style.width = mgDefW(th.textContent.replace(/[↑↓]/g, '').trim()) + 'px'; table.style.width = total() + 'px'; });
+        h.addEventListener('mousedown', (e) => {
+          e.preventDefault(); e.stopPropagation(); const startX = e.clientX, startW = parseFloat(cg.children[i].style.width);
+          h.classList.add('on'); document.body.classList.add('col-resizing');
+          const mv = (ev) => { const nw = Math.max(50, Math.round(startW + ev.clientX - startX)); mgWidths[keys[i]] = nw; cg.children[i].style.width = nw + 'px'; table.style.width = total() + 'px'; };
+          const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); h.classList.remove('on'); document.body.classList.remove('col-resizing'); savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); };
+          document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+        });
+      });
+    });
+  }
+  function mgCopyBtn(text){ return '<button type="button" class="ct-copy" data-mg-copy="' + ccEsc(text) + '" title="Copiar nome" aria-label="Copiar nome">' + CT_COPY_ICON + '</button>'; }
+  function mgSetBox(box, ov){ box.innerHTML = mgBody(ov); mgDecorate(box); mgBind(box); }
   const MG_COLS = [['status', 'Status'], ['account', 'Conta'], ['budget', 'Orç. diário'], ['bid', 'Lance / CPA'], ['spent', 'Gasto'], ['clicks', 'Cliques'], ['cpc', 'CPC'], ['impr', 'Impr.'], ['ctr', 'CTR'], ['conv', 'Conv.'], ['cpa', 'CPA']];
   let mgColsOff = (() => { try { return JSON.parse(loadPref('mgColsOff', '[]')) || []; } catch (e) { return []; } })();
   function mgPresets(){ const r = drpRanges(); return [{ key: 'today', label: 'Hoje', range: r.today }, { key: 'yesterday', label: 'Ontem', range: r.yesterday }, { key: 'd3', label: 'Últimos 3 dias', range: r.d3 }, { key: 'd7', label: 'Últimos 7 dias', range: r.d7 }, { key: 'd14', label: 'Últimos 14 dias', range: r.d14 }, { key: 'd30', label: 'Últimos 30 dias', range: r.d30 }, { key: 'month', label: 'Este mês', range: r.month }, { key: 'lastMonth', label: 'Mês passado', range: r.lastMonth }]; }
@@ -3110,7 +3141,7 @@
     const a = ' data-conn="' + ccEsc(c.connection) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '"';
     return '<button type="button" class="pill small" data-mg-go="sites"' + a + '>Sites</button> <button type="button" class="pill small" data-mg-go="anuncios"' + a + '>Anúncios</button>';
   }
-  function mgTableCampanhas(d){
+  function mgCampRows(d){
     const q = mgSearch.trim().toLowerCase(), rows = [];
     mgAllCamps(d).forEach(c => {
       if (mgConn && c.connection !== mgConn) return;
@@ -3120,11 +3151,21 @@
       if (mgNicheF !== 'all' && (mgNicheF === 'none' ? mgNicheOfName(c.name) !== '' : mgNicheOfName(c.name) !== mgNicheF)) return;
       rows.push(c);
     });
-    rows.sort((x, y) => y.spent - x.spent);
+    return rows;
+  }
+  function mgSortVal(c, k){ return k === 'name' ? c.name.toLowerCase() : k === 'status' ? mgStKey(c) : k === 'account' ? String(c.accountName || '').toLowerCase() : k === 'budget' ? (c.dailyBudget == null ? -Infinity : c.dailyBudget) : k === 'bid' ? (c.bid == null ? -Infinity : c.bid) : k === 'impr' ? c.impressions : k === 'conv' ? c.conversions : (c[k] == null ? -Infinity : c[k]); }
+  function mgTableCampanhas(d){
+    const rows = mgCampRows(d);
+    rows.sort((x, y) => { const a = mgSortVal(x, mgSort.key), b = mgSortVal(y, mgSort.key); return (a < b ? -1 : a > b ? 1 : 0) * mgSort.dir || x.name.localeCompare(y.name); });
     if (!rows.length) return '<div class="empty-state">' + (mgAllCamps(d).length ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas no MGID. Quando a primeira subir, ela aparece aqui.') + '</div>';
     const on = k => mgColsOff.indexOf(k) === -1, num = (cls, v) => '<td class="num' + (cls ? ' ' + cls : '') + '">' + v + '</td>';
-    const head = [['status', '<th style="text-align:left;">Status</th>'], ['account', '<th style="text-align:left;">Conta</th>'], ['budget', '<th>Orç. diário</th>'], ['bid', '<th>Lance / CPA</th>'], ['spent', '<th>Gasto</th>'], ['clicks', '<th>Cliques</th>'], ['cpc', '<th>CPC</th>'], ['impr', '<th>Impr.</th>'], ['ctr', '<th>CTR</th>'], ['conv', '<th>Conv.</th>'], ['cpa', '<th>CPA</th>']].filter(h => on(h[0])).map(h => h[1]).join('');
-    return '<div class="table-scroll"><table class="ctable" style="min-width:' + (420 + MG_COLS.filter(c => on(c[0])).length * 92) + 'px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th>' + head + '<th></th></tr></thead><tbody>' + rows.map(c => {
+    const arrow = k => mgSort.key === k ? (mgSort.dir < 0 ? ' ↓' : ' ↑') : '';
+    const th = (k, label, left) => '<th' + (left ? ' style="text-align:left;"' : '') + ' data-mgs="' + k + '" title="Ordenar">' + label + arrow(k) + '</th>';
+    const heads = { status: th('status', 'Status', 1), account: th('account', 'Conta', 1), budget: th('budget', 'Orç. diário'), bid: th('bid', 'Lance / CPA'), spent: th('spent', 'Gasto'), clicks: th('clicks', 'Cliques'), cpc: th('cpc', 'CPC'), impr: th('impr', 'Impr.'), ctr: th('ctr', 'CTR'), conv: th('conv', 'Conv.'), cpa: th('cpa', 'CPA') };
+    const vis = MG_COLS.filter(c => on(c[0]));
+    const t = tbSum(rows);
+    const tot = { spent: fmtUSD(t.spent), clicks: tbInt(t.clicks), cpc: fmtUSD(t.cpc), impr: tbInt(t.impressions), ctr: tbPct(t.ctr), conv: tbInt(t.conversions), cpa: t.cpa === null ? '–' : fmtUSD(t.cpa) };
+    return '<div class="table-scroll"><table class="ctable"><thead><tr><th>Liga</th>' + th('name', 'Campanha', 1) + vis.map(c => heads[c[0]]).join('') + '<th></th></tr></thead><tbody>' + rows.map(c => {
       const st = mgStatus(c);
       const cell = {
         status: '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' && c.reason !== 'unfulfilled' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td>',
@@ -3133,9 +3174,10 @@
         bid: num('', c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid)) + (c.bidStrategy === 'targetCpa' ? '<div class="ctable-sub">CPA alvo</div>' : c.bidStrategy === 'maxConversions' ? '<div class="ctable-sub">máx. conv.</div>' : '')),
         spent: num('', fmtUSD(c.spent)), clicks: num('', tbInt(c.clicks)), cpc: num('cell-muted', fmtUSD(c.cpc)), impr: num('cell-muted', tbInt(c.impressions)), ctr: num('cell-muted', tbPct(c.ctr)), conv: num('', tbInt(c.conversions)), cpa: num('', c.cpa === null ? '–' : fmtUSD(c.cpa))
       };
-      return '<tr class="' + (c.blockedByClient ? 'is-off' : '') + '"><td>' + mgSwitch('campaign', c.connection, c.id, !c.blockedByClient) + '</td><td style="text-align:left;"><b>' + ccEsc(c.name) + '</b><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td>' +
-        MG_COLS.filter(k => on(k[0])).map(k => cell[k[0]]).join('') + '<td style="white-space:nowrap;">' + mgGoButtons(c) + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
+      const a = ' data-conn="' + ccEsc(c.connection) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '"';
+      return '<tr class="' + (c.blockedByClient ? 'is-off' : '') + '"><td>' + mgSwitch('campaign', c.connection, c.id, !c.blockedByClient) + '</td><td style="text-align:left;"><span class="ct-name-line"><button type="button" class="ctable-name-link" data-mg-go="anuncios"' + a + ' title="Ver os anúncios desta campanha">' + ccEsc(c.name) + '</button>' + mgCopyBtn(c.name) + '</span><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td>' +
+        vis.map(k => cell[k[0]]).join('') + '<td style="white-space:nowrap;">' + mgGoButtons(c) + '</td></tr>';
+    }).join('') + '</tbody><tfoot><tr><td class="l" colspan="2" style="text-align:left;">Total (' + rows.length + ')</td>' + vis.map(c => tot[c[0]] !== undefined ? '<td class="num">' + tot[c[0]] + '</td>' : '<td></td>').join('') + '<td></td></tr></tfoot></table></div>';
   }
   function mgTableSites(){
     const params = {}; if (mgCamp) { params.connection = mgCamp.conn; params.campaign = mgCamp.id; } else if (mgConn) params.connection = mgConn;
@@ -3179,10 +3221,20 @@
     const campChip = mgCamp ? '<span class="rule-chip act">Campanha: ' + ccEsc(mgCamp.name) + ' <button type="button" class="tb-x" data-mg-clear title="Tirar filtro">✕</button></span>' : '';
     return warn + '<div class="ct-toolbar" style="padding:0 0 12px;"><input type="text" class="camp-search ct-search" data-mg-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(mgSearch) + '"><div data-mg-drp-slot></div>' +
       (isC ? '<label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" data-mg-spent' + (mgSpentOnly ? ' checked' : '') + '> Só com gasto</label>' + stSel : '') + accSel + (isC ? niSel + colsBtn : '') + '</div>' +
-      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (mgTab === t[0] ? ' active' : '') + '" data-mg-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + campChip + '</div><div id="mgTableBox">' + mgBody(ov) + '</div><div class="cell-muted" id="mgMsg" style="margin-top:8px;font-size:12.5px;"></div>' + note;
+      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (mgTab === t[0] ? ' active' : '') + '" data-mg-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + mgCampRows(d).length + '</span>' : '') + '</button>').join('') + '</div>' + campChip + '</div><div id="mgTableBox">' + mgBody(ov) + '</div><div class="cell-muted" id="mgMsg" style="margin-top:8px;font-size:12.5px;"></div>' + note;
   }
   function mgBind(root){
     const msg = (t, bad) => { const m = document.getElementById('mgMsg'); if (m) { m.textContent = t || ''; m.style.color = bad ? 'var(--bad)' : ''; } };
+    root.querySelectorAll('[data-mg-copy]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation(); const txt = b.dataset.mgCopy;
+      const done = () => { b.classList.add('done'); b.innerHTML = CT_DONE_ICON; setTimeout(() => { b.classList.remove('done'); b.innerHTML = CT_COPY_ICON; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => uiPrompt('Copie o nome:', txt)); else uiPrompt('Copie o nome:', txt);
+    }));
+    root.querySelectorAll('[data-mgs]').forEach(h => h.addEventListener('click', () => {
+      if (Date.now() - mgLastDrag < 300) return; const k = h.dataset.mgs;
+      mgSort = mgSort.key === k ? { key: k, dir: -mgSort.dir } : { key: k, dir: k === 'name' || k === 'account' ? 1 : -1 };
+      const box = document.getElementById('mgTableBox'), ov = mgGet('overview'); if (box && ov.data) mgSetBox(box, ov);
+    }));
     root.querySelectorAll('[data-mg-go]').forEach(b => b.addEventListener('click', () => { mgCamp = { conn: b.dataset.conn, id: b.dataset.id, name: b.dataset.name }; mgTab = b.dataset.mgGo; savePref('mgTab', mgTab); renderSourcePanels(); }));
     root.querySelectorAll('[data-mg-toggle]').forEach(x => x.addEventListener('change', () => {
       const kind = x.dataset.mgToggle, on = x.checked; x.closest('.toggle-switch').setAttribute('data-busy', '1');
@@ -3221,12 +3273,12 @@
     const cb = el.querySelector('[data-mg-colsbtn]'), cp = el.querySelector('[data-mg-colspanel]');
     if (cb && cp) {
       cb.addEventListener('click', (e) => { e.stopPropagation(); cp.hidden = !cp.hidden; if (!cp.hidden) { const r = cb.getBoundingClientRect(), w = Math.min(300, window.innerWidth * 0.9); cp.style.top = Math.round(r.bottom + 6) + 'px'; cp.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px'; } });
-      cp.addEventListener('change', (e) => { const k = e.target.dataset.mgCol; if (!k) return; mgColsOff = mgColsOff.filter(x => x !== k); if (!e.target.checked) mgColsOff.push(k); savePref('mgColsOff', JSON.stringify(mgColsOff)); const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) { box.innerHTML = mgBody(ov); mgBind(box); } });
+      cp.addEventListener('change', (e) => { const k = e.target.dataset.mgCol; if (!k) return; mgColsOff = mgColsOff.filter(x => x !== k); if (!e.target.checked) mgColsOff.push(k); savePref('mgColsOff', JSON.stringify(mgColsOff)); const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) mgSetBox(box, ov); });
     }
     if (mode === 'camp') { const hd = document.getElementById('campOtherHead'), ov0 = mgGet('overview'); if (hd) hd.textContent = ov0.data ? mgHeadText(ov0.data) : 'Campanhas — MGID'; }
     const inp = el.querySelector('[data-mg-search]');
-    if (inp) inp.addEventListener('input', () => { mgSearch = inp.value; const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) { box.innerHTML = mgBody(ov); mgBind(box); } });
-    mgBind(el);
+    if (inp) inp.addEventListener('input', () => { mgSearch = inp.value; const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) mgSetBox(box, ov); });
+    mgBind(el); mgDecorate(el);
   }
   document.addEventListener('click', (e) => { document.querySelectorAll('[data-mg-colspanel]').forEach(p => { if (!p.hidden && !e.target.closest('.ct-cols-wrap')) p.hidden = true; }); });
   setInterval(() => { if (mgReady() && (view === 'painel' || view === 'campanhas') && !document.hidden && !(document.activeElement && document.activeElement.matches('.tb-root input, .tb-root select'))) mgRefresh(); }, 30000);
