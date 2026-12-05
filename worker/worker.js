@@ -1721,9 +1721,9 @@ function mgNum(x) {
   return isFinite(n) ? n : 0;
 }
 function mgMetrics(r) {
-  const spent = mgNum(r.spent), clicks = mgNum(r.clicks), impressions = mgNum(r.impressions), conversions = mgNum(r.conversionsBuy != null ? r.conversionsBuy : r.conversions);
+  const spent = mgNum(r.spent), clicks = mgNum(r.clicks), impressions = mgNum(r.impressions), conversions = mgNum(r.conversionsBuy != null ? r.conversionsBuy : r.conversions), ic = mgNum(r.conversionsDecision != null ? r.conversionsDecision : r.ic);
   return {
-    spent: round2(spent), clicks, impressions,
+    spent: round2(spent), clicks, impressions, ic,
     cpc: clicks ? round4(spent / clicks) : 0, ctr: impressions ? round4(clicks / impressions * 100) : 0, cpm: impressions ? round2(spent / impressions * 1000) : 0,
     conversions, cpa: conversions ? round2(spent / conversions) : null, revenue: round2(mgNum(r.revenue)),
   };
@@ -1737,7 +1737,7 @@ async function mgidReport(conn, from, to, dims, extra = {}) {
     if (extra.campaigns && extra.campaigns.length) filters.campaigns = extra.campaigns;
     if (extra.teasers && extra.teasers.length) filters.teasers = extra.teasers;
     const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/statistics/reports`, {
-      query: { metrics: "clicks,impressions,spent,cpc,ctr,revenue,conversionsBuy", dimensions: dims.join(","), limit: 1000, offset: page * 1000, filters },
+      query: { metrics: "clicks,impressions,spent,cpc,ctr,revenue,conversionsBuy,conversionsDecision", dimensions: dims.join(","), limit: 1000, offset: page * 1000, filters },
     });
     const data = (j && j.data) || [];
     rows.push(...data);
@@ -1782,7 +1782,7 @@ async function computeMgidOverview(env, from, to) {
       const byId = {};
       for (const r of rep) byId[String(r.campaignId)] = mgMetrics(r);
       const list = camps.map((c) => ({ ...c, ...(byId[c.id] || mgMetrics({})) }));
-      const total = mgMetrics({ spent: list.reduce((x, c) => x + c.spent, 0), clicks: list.reduce((x, c) => x + c.clicks, 0), impressions: list.reduce((x, c) => x + c.impressions, 0), conversionsBuy: list.reduce((x, c) => x + c.conversions, 0), revenue: list.reduce((x, c) => x + c.revenue, 0) });
+      const total = mgMetrics({ spent: list.reduce((x, c) => x + c.spent, 0), clicks: list.reduce((x, c) => x + c.clicks, 0), impressions: list.reduce((x, c) => x + c.impressions, 0), conversionsBuy: list.reduce((x, c) => x + c.conversions, 0), conversionsDecision: list.reduce((x, c) => x + (c.ic || 0), 0), revenue: list.reduce((x, c) => x + c.revenue, 0) });
       return { id: conn.id, name: conn.name, ok: true, campaigns: list, total };
     } catch (err) {
       const m = String((err && err.message) || err); const st = (m.match(/-> (\d{3})/) || [])[1];
