@@ -3598,7 +3598,7 @@
       prog.status = prog.failed.length ? 'Campanha criada, mas ' + prog.failed.length + ' anúncio(s) não subiram' : 'Pronto: campanha criada com ' + prog.ok + ' anúncio(s)';
       prog.open = prog.failed.length > 0; mgcProgPaint();
       if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
-      mgRefresh();
+      mgRefresh(); if (!prog.failed.length) setTimeout(() => { if (mgc.prog === prog && !mgc.sending) { mgc.prog = null; mgcProgPaint(); } }, 6000);
     } catch (e) {
       prog.err = true; prog.status = campaignId ? 'Parou no meio: ' + e.message : 'Não criou a campanha'; prog.open = true; L(e.message, 'err');
       if (!campaignId) { mgc.msg = e.message; mgc.msgBad = true; }
@@ -3623,12 +3623,12 @@
     mgc.result = { campaignId: r.campaignId, created: r.created + prog.ok, failed: prog.failed, url: r.url };
     prog.err = prog.failed.length > 0; prog.status = prog.failed.length ? prog.failed.length + ' anúncio(s) ainda não subiram' : 'Pronto: todos os anúncios subiram'; prog.open = prog.err; mgcProgPaint();
     if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
-    mgRefresh(); mgc.sending = false; mgcPaint();
+    mgRefresh(); mgc.sending = false; mgcPaint(); if (!prog.failed.length) setTimeout(() => { if (mgc.prog === prog && !mgc.sending) { mgc.prog = null; mgcProgPaint(); } }, 6000);
   }
   function mgcProgHtml(){
     const p = mgc.prog; if (!p) return '';
     const pct = p.total ? Math.round(p.done / p.total * 100) : 0;
-    return '<div class="cc-progress-wrap"><div class="cc-progress-track"><div class="cc-progress-fill" style="width:' + pct + '%' + (p.err ? ';background:var(--bad)' : (p.done >= p.total && p.total ? ';background:var(--good)' : '')) + '"></div></div>' +
+    return '<div class="cc-progress-wrap" style="position:relative;">' + (!mgc.sending ? '<button type="button" class="mgc-progx" data-mgc-act="progclose" title="Fechar" style="position:absolute;right:-4px;top:-26px;border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer;padding:4px 6px;">✕</button>' : '') + '<div class="cc-progress-track"><div class="cc-progress-fill" style="width:' + pct + '%' + (p.err ? ';background:var(--bad)' : (p.done >= p.total && p.total ? ';background:var(--good)' : '')) + '"></div></div>' +
       '<div class="cc-progress-label">' + (p.total ? 'Anúncios ' + p.done + '/' + p.total + ' · ' + pct + '%' : '') + '</div><div class="cc-progress-status' + (p.err ? ' err' : '') + '">' + ccEsc(p.status) + '</div>' +
       '<details class="cc-log-details"' + (p.open ? ' open' : '') + '><summary>ver detalhes</summary><div class="create-log">' + p.log.join('') + '</div></details></div>';
   }
@@ -3787,6 +3787,7 @@
       else if (a === 'gotolinks') { view = 'links'; savePref('view', view); renderAll(); }
       else if (a === 'send') mgcSend();
       else if (a === 'retry') mgcRetry();
+      else if (a === 'progclose') { mgc.prog = null; mgcProgPaint(); }
       else if (a === 'clearresult') { mgc.result = null; mgc.prog = null; mgcPaint(); }
       else if (a === 'goto') { campSource = 'mgid'; savePref('source', 'mgid'); savePref('campSource', 'mgid'); view = 'campanhas'; savePref('view', view); renderAll(); }
     }));
