@@ -3115,25 +3115,31 @@
   function mgDecorate(root){
     root.querySelectorAll('table.ctable').forEach(table => {
       const ths = [...table.querySelectorAll('thead th')]; if (!ths.length) return;
-      const keys = ths.map(mgThKey), w = ths.map((th, i) => Math.max(50, Math.round(mgWidths[keys[i]] || mgDefW(mgThLabel(th)))));
+      const keys = ths.map(mgThKey), base = ths.map((th, i) => Math.max(40, Math.round(mgWidths[keys[i]] || mgDefW(mgThLabel(th)))));
       let cg = table.querySelector('colgroup'); if (cg) cg.remove();
-      cg = document.createElement('colgroup'); cg.innerHTML = w.map(x => '<col style="width:' + x + 'px">').join(''); table.insertBefore(cg, table.firstChild);
-      const total = () => [...cg.children].reduce((a, c) => a + (parseFloat(c.style.width) || 0), 0);
-      cg.insertAdjacentHTML('beforeend', '<col>'); // no width: takes whatever is left, so the table always fills the page
-      table.querySelectorAll('thead tr').forEach(tr => tr.insertAdjacentHTML('beforeend', '<th class="spacer"></th>')); table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => { if (tr.children.length > 1) tr.insertAdjacentHTML('beforeend', '<td class="spacer"></td>'); });
-      table.style.width = '100%'; table.style.minWidth = total() + 'px';
+      cg = document.createElement('colgroup'); cg.innerHTML = base.map(x => '<col style="width:' + x + 'px">').join(''); table.insertBefore(cg, table.firstChild);
+      // the table always fills the page: with room to spare the columns grow together (proportionally); too narrow, it scrolls
+      const total = () => base.reduce((a, b) => a + b, 0), fill = () => { table.style.width = '100%'; table.style.minWidth = total() + 'px'; };
+      fill();
       ths.forEach((th, i) => {
-        if (i === ths.length - 1 && th.textContent.trim() === '') return; // the actions column keeps its width
         if (th.dataset.mgk === 'sel') return;
         th.style.position = 'relative';
         const h = document.createElement('span'); h.className = 'col-rs'; th.appendChild(h);
         h.addEventListener('click', (e) => e.stopPropagation());
-        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete mgWidths[keys[i]]; savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); cg.children[i].style.width = mgDefW(mgThLabel(th)) + 'px'; table.style.minWidth = total() + 'px'; });
+        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete mgWidths[keys[i]]; savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); base[i] = Math.max(40, mgDefW(mgThLabel(th))); cg.children[i].style.width = base[i] + 'px'; fill(); });
         h.addEventListener('mousedown', (e) => {
-          e.preventDefault(); e.stopPropagation(); const startX = e.clientX, startW = parseFloat(cg.children[i].style.width);
+          e.preventDefault(); e.stopPropagation();
+          // while dragging, freeze the columns at what is on screen so the edge follows the mouse exactly
+          const shown = ths.map(t => t.getBoundingClientRect().width); shown.forEach((x, k) => { cg.children[k].style.width = x + 'px'; });
+          table.style.minWidth = '0'; table.style.width = shown.reduce((a, b) => a + b, 0) + 'px';
+          const startX = e.clientX, startW = shown[i]; let nw = startW;
           h.classList.add('on'); document.body.classList.add('col-resizing');
-          const mv = (ev) => { const nw = Math.max(50, Math.round(startW + ev.clientX - startX)); mgWidths[keys[i]] = nw; cg.children[i].style.width = nw + 'px'; table.style.minWidth = total() + 'px'; };
-          const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); h.classList.remove('on'); document.body.classList.remove('col-resizing'); savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); };
+          const mv = (ev) => { nw = Math.max(40, Math.round(startW + ev.clientX - startX)); cg.children[i].style.width = nw + 'px'; table.style.width = (shown.reduce((a, b) => a + b, 0) - startW + nw) + 'px'; };
+          const up = () => {
+            document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); h.classList.remove('on'); document.body.classList.remove('col-resizing');
+            if (nw !== startW) { base[i] = nw; mgWidths[keys[i]] = nw; savePref('mgWidths', JSON.stringify(mgWidths)); }
+            base.forEach((x, k) => { cg.children[k].style.width = x + 'px'; }); fill(); mgLastDrag = Date.now();
+          };
           document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
         });
       });
