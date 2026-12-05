@@ -3964,7 +3964,7 @@ async function handleRequest(request, env) {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       const kind = url.searchParams.get("kind") || "", cn = url.searchParams.get("connection") || "";
-      if (!["countries", "languages", "macros"].includes(kind) || !/^[A-Za-z0-9_\-]{1,80}$/.test(cn)) return json({ error: "bad_params" }, 400, origin);
+      if (!["countries", "languages", "macros", "operating-systems"].includes(kind) || !/^[A-Za-z0-9_\-]{1,80}$/.test(cn)) return json({ error: "bad_params" }, 400, origin);
       const conn = (await mgidConns(env)).find((c) => c.id === cn);
       if (!conn) return json({ error: "connection_not_found" }, 404, origin);
       try {
@@ -4050,6 +4050,18 @@ async function handleRequest(request, env) {
           } else if (camp.conversionTracking) {
             const c0 = camp.conversionTracking;
             camp.conversionTracking = { type: c0.type, buyStage: stageOf(c0.buyStage), decisionStage: stageOf(c0.decisionStage), interestStage: stageOf(c0.interestStage) };
+          }
+          // platforms picked in the form (Desktop / Mobile / Tablet / Smart TV) -> every OS of those device types; none picked = all platforms (MGID's own default)
+          if (Array.isArray(body.platforms)) {
+            delete camp.operatingSystemTargeting;
+            const want = body.platforms.filter((p) => ["desktop", "mobile", "tablet", "tv"].includes(p));
+            if (want.length && want.length < 4) {
+              const osd = await getCached(env, `mg_dict:operating-systems:${conn.id}`, 86400, async () => { const j = await mgidFetch(conn, "/dictionaries/operating-systems"); return { items: (j && j.data) || [] }; });
+              const kindOf = (t) => { t = String(t || "").toLowerCase(); return /tv/.test(t) ? "tv" : /tablet/.test(t) ? "tablet" : /desk|pc|comput/.test(t) ? "desktop" : /mob|phone/.test(t) ? "mobile" : null; };
+              const ids = osd.items.filter((o) => want.includes(kindOf(o.deviceType))).map((o) => o.id);
+              if (!ids.length) return json({ error: "platforms_unavailable" }, 502, origin);
+              camp.operatingSystemTargeting = { mode: "include", value: ids };
+            }
           }
           // CPA / max-conversions bidding needs a Purchase event; MGID answers BIDDING_STRATEGY_CPA_TRACKING_ERROR without it
           if (strategy !== "manualBidding" && !(camp.conversionTracking && camp.conversionTracking.buyStage)) return json({ error: "conversion_tracking_required" }, 400, origin);

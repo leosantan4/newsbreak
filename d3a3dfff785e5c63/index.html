@@ -3170,6 +3170,8 @@
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   mgc.srcOpt = true;
+  mgc.plat = { desktop: false, mobile: true, tablet: false, tv: false };
+  try { const p = JSON.parse(loadPref('mgcPlat', 'null')); if (p && typeof p === 'object') mgc.plat = { desktop: !!p.desktop, mobile: !!p.mobile, tablet: !!p.tablet, tv: !!p.tv }; } catch (e) {}
   mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; mgc.trkInit = {}; mgc.targets = {}; mgc.targetsLoading = {};
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
   function mgcConnOk(){ return (mgidState.connections || []).filter(c => c.ok); }
@@ -3187,6 +3189,9 @@
     } catch (e) {}
   }
   // ---- conversion tracking (Purchase = main event, Initiate Checkout = secondary), per MGID account ----
+  const MGC_PLATS = [['desktop', 'Desktop'], ['mobile', 'Mobile'], ['tablet', 'Tablet'], ['tv', 'Smart TV']];
+  function mgcPlatList(){ return MGC_PLATS.filter(p => mgc.plat[p[0]]); }
+  function mgcPlatLabel(){ const l = mgcPlatList(); return l.length && l.length < 4 ? l.map(x => x[1]).join(' + ') : 'Todas'; }
   function mgcTargets(){
     if (!mgc.conn) return [];
     const k = mgc.conn;
@@ -3248,6 +3253,11 @@
     const t = {}; ['conversionTracking', 'operatingSystemTargeting', 'browserTargeting', 'geoTargeting', 'sourcesOptimization'].forEach(k => { if (det[k] != null) t[k] = det[k]; });
     if (det.schedule && Array.isArray(det.schedule.dayparting)) { t.schedule = { dayparting: det.schedule.dayparting }; mgcGridFrom(det.schedule.dayparting); mgc.bizOnly = false; }
     mgc.template = t;
+    const os = det.operatingSystemTargeting, osd = mgcDict('operating-systems');
+    if (os && os.mode === 'include' && Array.isArray(os.value) && os.value.length && osd.length) {
+      const kinds = new Set(osd.filter(o => os.value.indexOf(o.id) !== -1).map(o => { const x = String(o.deviceType || '').toLowerCase(); return /tv/.test(x) ? 'tv' : /tablet/.test(x) ? 'tablet' : /desk|pc|comput/.test(x) ? 'desktop' : 'mobile'; }));
+      mgc.plat = { desktop: kinds.has('desktop'), mobile: kinds.has('mobile'), tablet: kinds.has('tablet'), tv: kinds.has('tv') };
+    }
     const ct = det.conversionTracking;
     if (ct && typeof ct === 'object') {
       mgc.trk = { type: ct.type === 'gtm' ? 'gtm' : 'sensors', buy: ct.buyStage ? String(ct.buyStage.targetId) : '', decision: ct.decisionStage ? String(ct.decisionStage.targetId) : '', interest: ct.interestStage ? String(ct.interestStage.targetId) : '' };
@@ -3374,6 +3384,7 @@
     const lk = linkFor('MGID:' + mgc.conn, mgc.niche);
     if (!mgc.linksReq) { mgc.linksReq = true; loadCcLinks().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     const ovd = mgGet('overview').data, tplOpts = ovd ? [].concat.apply([], ovd.accounts.map(a => a.campaigns)).filter(c => c.connection === mgc.conn && c.statusName !== 'deleted').sort((x, y) => String(y.id).localeCompare(String(x.id), 'en', { numeric: true })).map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.tplId === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') : '';
+    mgcDict('operating-systems');
     const tg = mgcTargets(); if (tg.length) mgcTrkDefaults();
     const tgOpts = (sel, none) => '<option value="">' + none + '</option>' + tg.map(t => '<option value="' + t.id + '"' + (String(sel) === String(t.id) ? ' selected' : '') + '>' + ccEsc(t.name) + (t.eventName ? ' (' + ccEsc(t.eventName) + ')' : '') + '</option>').join('') + (sel && !tg.some(t => String(t.id) === String(sel)) ? '<option value="' + ccEsc(sel) + '" selected>evento ' + ccEsc(sel) + '</option>' : '');
     const trkBody = '<div class="form-grid"><div class="form-field"><label>Tipo de rastreamento</label><select data-mgc-trk="type"><option value="sensors"' + (mgc.trk.type === 'sensors' ? ' selected' : '') + '>Sensors / postback (RedTrack)</option><option value="gtm"' + (mgc.trk.type === 'gtm' ? ' selected' : '') + '>Google Tag Manager</option></select></div>' +
@@ -3415,7 +3426,8 @@
         '<div class="mgc-radios"><label><input type="radio" name="mgcSched" value="approved"' + (mgc.sched === 'approved' ? ' checked' : '') + '> Quando aprovado</label><label><input type="radio" name="mgcSched" value="time"' + (mgc.sched === 'time' ? ' checked' : '') + '> No horário</label></div>' +
         (mgc.sched === 'time' ? '<div class="mgc-dates"><span class="mgc-dl">Começar</span>' + mgcDateField('start') + '<span class="mgc-dash">-</span><span class="mgc-dl">Fim</span>' + mgcDateField('end') + '</div>' : '') +
         '<button type="button" class="mgc-dplink" data-mgc-dp>Defina o horário e os dias. ' + (mgc.dpOpen ? '⌃' : '⌄') + '</button>' + (mgc.dpOpen ? mgcGridHtml() : '') + '</div>') +
-      step(5, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') + '</div>') +
+      step(5, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') +
+        '<div class="form-field span2"><label>Plataformas</label><div class="pill-row">' + MGC_PLATS.map(p => '<button type="button" class="pill' + (mgc.plat[p[0]] ? ' active' : '') + '" data-mgc-plat="' + p[0] + '">' + p[1] + '</button>').join('') + '</div><span class="cell-muted" style="font-size:12.5px;">' + (mgcPlatList().length ? 'Só ' + ccEsc(mgcPlatList().map(x => x[1]).join(' + ')) + ' — o MGID usa todos os sistemas operacionais desses aparelhos.' : '<b>Nenhuma marcada = o MGID segmenta em todas as plataformas</b> (desktop, mobile, tablet e Smart TV), como no painel dele.') + '</span></div></div>') +
       step(6, 'Estratégia', 'copie de uma campanha que já funciona ou preencha', '<div class="form-grid">' +
         '<div class="form-field span2"><label>Copiar a configuração de uma campanha existente (opcional)</label><select data-mgc="tpl"' + (mgc.tplBusy ? ' disabled' : '') + '><option value="">Começar do zero</option>' + tplOpts + '</select><span class="cell-muted" style="font-size:12px;">' + (mgc.tplId ? 'Copia estratégia, CPA/lance, orçamento, país, rastreio, sistema operacional e parâmetros. O que você mudar aqui vale no lugar.' : 'Recomendado: escolha a sua campanha manual como modelo.') + '</span></div>' +
         '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
@@ -3445,7 +3457,7 @@
     el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(mgc.name.trim() || '—'), mgc.name) +
       row('Estratégia', ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' · $' + ccEsc(mgc.price || '—')) + row('Orçamento/dia', '$' + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
-      row('Rastreamento', mgcTrkLabel()) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
+      row('Rastreamento', mgcTrkLabel()) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
     const sb = document.querySelector('[data-mgc-brt="start"]'), eb = document.querySelector('[data-mgc-brt="end"]');
@@ -3482,10 +3494,10 @@
     if (!(await uiDialog({ title: 'Criar esta campanha no MGID?', okText: 'Criar campanha', cancelText: 'Voltar', rows: [
       ['Nome', mgc.name.trim()], ['Conta', cn], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
       ['Orçamento', 'US$ ' + mgc.budget + '/dia'], [MGC_STRAT[mgc.strategy][0], 'US$ ' + mgc.price], ['Rastreamento', trkTxt],
-      ['Otimização de fontes', mgc.srcOpt ? 'Ativada' : 'Desativada'], ['Início', mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : []),
+      ['Plataformas', mgcPlatLabel()], ['Otimização de fontes', mgc.srcOpt ? 'Ativada' : 'Desativada'], ['Início', mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : []),
       note: 'A campanha é criada <b>ativa</b> e começa a gastar assim que o MGID aprovar.' }))) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
+    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, platforms: mgcPlatList().map(p => p[0]), sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
         mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
         mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgcLinkUrl() }; mgc.msg = '';
@@ -3542,6 +3554,7 @@
         el.addEventListener('input', () => { mgc[k] = el.value; mgcSumPaint(); });
       }
     });
+    root.querySelectorAll('[data-mgc-plat]').forEach(b => b.addEventListener('click', () => { mgc.plat[b.dataset.mgcPlat] = !mgc.plat[b.dataset.mgcPlat]; savePref('mgcPlat', JSON.stringify(mgc.plat)); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-srcopt]').forEach(el => el.addEventListener('change', () => { mgc.srcOpt = el.checked; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-trk]').forEach(el => el.addEventListener('change', () => { mgc.trk[el.dataset.mgcTrk] = el.value; mgcSumPaint(); }));
     root.querySelectorAll('[data-mgc-hli]').forEach(el => {
