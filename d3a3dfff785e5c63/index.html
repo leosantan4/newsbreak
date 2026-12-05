@@ -416,6 +416,7 @@
   .mgc-th img{width:100%; height:90px; object-fit:cover; display:block;}
   .mgc-th span{display:block; font-size:11px; padding:4px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .mgc-th.on{border-color:var(--accent, #2e7d32); box-shadow:0 0 0 2px rgba(46,125,50,.25);}
+  .mgc-hlrow{display:flex; gap:8px; align-items:center; margin-top:8px;} .mgc-hlrow input{flex:1;} .mgc-hladd{display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap;}
   .mgc-hlbox textarea{width:100%; border:1px solid var(--line); border-radius:var(--radius-sm); padding:9px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink); resize:vertical; margin-top:6px; box-sizing:border-box;}
   .mgc-hlbtns{display:flex; gap:8px; flex-wrap:wrap;} .mgc-adlist{display:flex; flex-direction:column; gap:8px;}
   .mgc-ads{padding-top:12px;} .mgc-ad{background:var(--bg);} .mgc-ad .cell-muted{font-size:11.5px; margin-bottom:2px;}
@@ -437,6 +438,22 @@
   .mgc-cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center;} .mgc-cal-wd{font-size:11px; color:var(--muted); padding:4px 0;}
   .mgc-cal-d{background:none; border:1px solid transparent; border-radius:8px; height:34px; cursor:pointer; color:var(--ink); font-size:13px;} .mgc-cal-d:hover:not(:disabled){background:var(--bg);} .mgc-cal-d:disabled{color:var(--muted); opacity:.4; cursor:default;} .mgc-cal-d.today{border-color:var(--line);} .mgc-cal-d.sel{background:#1a73e8; color:#fff;}
   .cc-brt-row .mgc-gh{color:#1a73e8;} .cc-brt-row .mgc-gh.nx{opacity:.55;} .cc-dp-sum{font-size:12px; color:var(--muted); line-height:1.7; margin-top:8px;} .cc-dp-sum b{color:var(--ink);} .cc-dp-note{font-size:12px; color:var(--muted); margin:4px 0 8px;}
+
+  /* friendly centered dialogs (replace the browser's confirm / alert / prompt) */
+  .ui-dlg-back{position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,12,10,.55); backdrop-filter:blur(3px); animation:uiDlgFade .15s ease;}
+  .ui-dlg{width:min(440px,100%); background:var(--surface-raised); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius-lg, 16px); box-shadow:0 24px 70px -12px rgba(0,0,0,.55); padding:24px 24px 20px; animation:uiDlgPop .18s ease;}
+  .ui-dlg h3{margin:0 0 6px; font-size:17px; font-weight:650; letter-spacing:-.01em;}
+  .ui-dlg-msg{font-size:14px; line-height:1.55; color:var(--muted); white-space:pre-line;}
+  .ui-dlg-rows{margin:14px 0 4px; border:1px solid var(--line); border-radius:12px; background:var(--bg); overflow:hidden;}
+  .ui-dlg-row{display:flex; justify-content:space-between; gap:16px; padding:9px 14px; font-size:13.5px;} .ui-dlg-row + .ui-dlg-row{border-top:1px solid var(--line);}
+  .ui-dlg-row span:first-child{color:var(--muted);} .ui-dlg-row span:last-child{font-weight:600; text-align:right; min-width:0; overflow-wrap:anywhere;}
+  .ui-dlg-note{margin-top:12px; font-size:13px; color:var(--muted);} .ui-dlg-note b{color:var(--ink);}
+  .ui-dlg input[type=text]{width:100%; box-sizing:border-box; margin-top:12px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; font-size:14px; background:var(--input-bg, var(--bg)); color:var(--ink);}
+  .ui-dlg-btns{display:flex; justify-content:flex-end; gap:10px; margin-top:20px;}
+  .ui-dlg-btns button{font:inherit; font-weight:600; font-size:13.5px; padding:10px 20px; border-radius:10px; cursor:pointer; border:1px solid var(--line); background:var(--surface-raised); color:var(--ink);}
+  .ui-dlg-btns button:hover{border-color:var(--muted);}
+  .ui-dlg-btns .ok{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);} .ui-dlg-btns .ok.danger{background:var(--bad); color:#fff; border-color:var(--bad);}
+  @keyframes uiDlgFade{from{opacity:0}to{opacity:1}} @keyframes uiDlgPop{from{opacity:0; transform:translateY(8px) scale(.98)}to{opacity:1; transform:none}}
   .mgc-dplink{align-self:flex-start; background:none; border:none; color:#1a73e8; cursor:pointer; font-size:13px; padding:0;}
   .mgc-tz svg, .mgc-dfi svg{width:15px; height:15px; flex:none;}
   .step-head:has(.mgc-chev){position:relative;} .step-head .step-desc:has(.mgc-chev){position:absolute; right:20px; top:14px; flex:none; width:auto; order:0;}
@@ -2786,6 +2803,39 @@
     try { localStorage.setItem('nb_' + key, value); } catch {}
   }
 
+  // ---- friendly dialogs: a centered card instead of the browser's own boxes ----
+  function uiDialog(o){
+    return new Promise((resolve) => {
+      const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const back = document.createElement('div'); back.className = 'ui-dlg-back';
+      const rows = (o.rows || []).map(r => '<div class="ui-dlg-row"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>').join('');
+      back.innerHTML = '<div class="ui-dlg" role="dialog" aria-modal="true"><h3>' + esc(o.title || 'Confirmar') + '</h3>' +
+        (o.message ? '<div class="ui-dlg-msg">' + esc(o.message) + '</div>' : '') + (rows ? '<div class="ui-dlg-rows">' + rows + '</div>' : '') +
+        (o.note ? '<div class="ui-dlg-note">' + o.note + '</div>' : '') +
+        (o.input ? '<input type="text" value="' + esc(o.value || '') + '" placeholder="' + esc(o.placeholder || '') + '" maxlength="120">' : '') +
+        '<div class="ui-dlg-btns">' + (o.hideCancel ? '' : '<button type="button" data-ui-no>' + esc(o.cancelText || 'Cancelar') + '</button>') + '<button type="button" class="ok' + (o.danger ? ' danger' : '') + '" data-ui-ok>' + esc(o.okText || 'OK') + '</button></div></div>';
+      const prevFocus = document.activeElement;
+      const inp = back.querySelector('input');
+      const done = (v) => { document.removeEventListener('keydown', onKey, true); back.remove(); try { if (prevFocus && prevFocus.focus) prevFocus.focus(); } catch (e) {} resolve(v); };
+      const ok = () => done(o.input ? inp.value : true), no = () => done(o.input ? null : false);
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); o.hideCancel ? ok() : no(); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); ok(); } };
+      document.addEventListener('keydown', onKey, true);
+      back.addEventListener('mousedown', (e) => { if (e.target === back && !o.hideCancel) no(); });
+      back.querySelector('[data-ui-ok]').addEventListener('click', ok);
+      const nb = back.querySelector('[data-ui-no]'); if (nb) nb.addEventListener('click', no);
+      document.body.appendChild(back);
+      (inp || back.querySelector('[data-ui-ok]')).focus(); if (inp) inp.select();
+    });
+  }
+  // plain text in, same yes-or-no answer as the browser box, as a Promise<boolean>. Deleting messages get a red button.
+  function uiConfirm(msg, o){
+    const text = String(msg || ''), verb = (text.match(/^(Excluir|Apagar|Remover)\b/) || [])[1];
+    const parts = text.split('\n\n'), first = parts.shift();
+    return uiDialog(Object.assign({ title: verb ? (verb + '?') : 'Tudo certo?', message: verb ? text : (parts.length ? parts.join('\n\n') : first), okText: verb || 'Continuar', danger: !!verb }, parts.length && !verb ? { title: first.length < 70 ? first : 'Tudo certo?', message: parts.join('\n\n') } : {}, o || {}));
+  }
+  function uiAlert(msg){ return uiDialog({ title: 'Aviso', message: String(msg || ''), okText: 'OK', hideCancel: true }); }
+  function uiPrompt(msg, value){ return uiDialog({ title: String(msg || ''), input: true, value: value || '', okText: 'Salvar' }); }
+
 
   function applyTheme(t){
     document.documentElement.dataset.theme = t;
@@ -3003,7 +3053,7 @@
       .then(r => r.json().then(j => { if (!r.ok || j.error) throw new Error(mgErrText(j)); return j; }));
   }
   function mgErrText(j){
-    const m = { limits_unreadable: 'Não consegui ler o limite atual da campanha, então não mexi (para não apagar o limite total).', limit_is_clicks: 'Essa campanha limita por cliques, não por orçamento.', invalid_teasers: 'Algum anúncio está sem headline ou com imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_countries: 'Escolha pelo menos um país.', invalid_name: 'Nome da campanha inválido.', invalid_tracking: 'UTMs longos demais.', invalid_languages: 'Idiomas inválidos.', bidding_unreadable: 'Não consegui ler o lance atual da campanha, então não mexi.', invalid_budget: 'Orçamento inválido.', invalid_cpc: 'CPC inválido.', connection_not_found: 'Essa conta do MGID não está mais conectada.' };
+    const m = { conversion_tracking_required: 'Falta o rastreamento: escolha o evento de Compra (Purchase) na seção Rastreamento.', invalid_conversion_tracking: 'Rastreamento inválido: escolha de novo o evento de Compra.', limits_unreadable: 'Não consegui ler o limite atual da campanha, então não mexi (para não apagar o limite total).', limit_is_clicks: 'Essa campanha limita por cliques, não por orçamento.', invalid_teasers: 'Algum anúncio está sem headline ou com imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_countries: 'Escolha pelo menos um país.', invalid_name: 'Nome da campanha inválido.', invalid_tracking: 'UTMs longos demais.', invalid_languages: 'Idiomas inválidos.', bidding_unreadable: 'Não consegui ler o lance atual da campanha, então não mexi.', invalid_budget: 'Orçamento inválido.', invalid_cpc: 'CPC inválido.', connection_not_found: 'Essa conta do MGID não está mais conectada.' };
     const d = String(j.detail || '').replace(/^mgid \S+ -> /, '');
     return m[j.error] || (j.error === 'mgid_failed' ? 'O MGID não aceitou' + (d ? ': ' + d : '.') : friendlyError(j.error || 'falhou'));
   }
@@ -3119,6 +3169,7 @@
     conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), sched: 'approved', startDate: '', endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
+  mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; mgc.trkInit = {}; mgc.targets = {}; mgc.targetsLoading = {};
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
   function mgcConnOk(){ return (mgidState.connections || []).filter(c => c.ok); }
   // United States + English are the default until the user saves a different choice (the saved choice always wins)
@@ -3134,6 +3185,35 @@
       }
     } catch (e) {}
   }
+  // ---- conversion tracking (Purchase = main event, Initiate Checkout = secondary), per MGID account ----
+  function mgcTargets(){
+    if (!mgc.conn) return [];
+    const k = mgc.conn;
+    if (mgc.targets[k]) return mgc.targets[k];
+    if (!mgc.targetsLoading[k]) {
+      mgc.targetsLoading[k] = true;
+      fetch(MG_API + 'targets?connection=' + encodeURIComponent(k), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
+        .then(r => r.json()).then(j => { mgc.targets[k] = j.items || []; })
+        .catch(() => { mgc.targets[k] = []; })
+        .finally(() => { mgc.targetsLoading[k] = false; if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); });
+    }
+    return [];
+  }
+  // first time on an account: use what was saved last time, else guess by the event names (Purchase / Initiate Checkout)
+  function mgcTrkDefaults(){
+    const list = mgc.targets[mgc.conn] || [];
+    if (!list.length || mgc.trkInit[mgc.conn]) return;
+    mgc.trkInit[mgc.conn] = true;
+    let saved = {}; try { saved = (JSON.parse(loadPref('mgcTrk', '{}')) || {})[mgc.conn] || {}; } catch (e) {}
+    const has = (id) => id && list.some(t => String(t.id) === String(id));
+    const find = (re) => { const t = list.find(x => re.test((x.name || '') + ' ' + (x.eventName || ''))); return t ? String(t.id) : ''; };
+    if (!mgc.trk.buy) mgc.trk.buy = has(saved.buy) ? String(saved.buy) : find(/purchase|compra|venda|sale/i);
+    if (!mgc.trk.decision) mgc.trk.decision = has(saved.decision) ? String(saved.decision) : find(/initiate|checkout|in[ií]cio/i);
+    if (saved.type === 'gtm' || saved.type === 'sensors') mgc.trk.type = saved.type;
+  }
+  function mgcTrkName(id){ const t = (mgc.targets[mgc.conn] || []).find(x => String(x.id) === String(id)); return t ? t.name : (id ? 'evento ' + id : ''); }
+  function mgcTrkLabel(){ return mgc.trk.buy ? ccEsc(mgcTrkName(mgc.trk.buy)) + (mgc.trk.decision ? ' + ' + ccEsc(mgcTrkName(mgc.trk.decision)) : '') : '<span class="cell-muted">—</span>'; }
+  function mgcTrkSave(){ try { const all = JSON.parse(loadPref('mgcTrk', '{}')) || {}; all[mgc.conn] = { type: mgc.trk.type, buy: mgc.trk.buy, decision: mgc.trk.decision }; savePref('mgcTrk', JSON.stringify(all)); } catch (e) {} }
   function mgcDict(kind){
     if (!mgc.conn) return [];
     const k = kind + ':' + mgc.conn;
@@ -3167,6 +3247,11 @@
     const t = {}; ['conversionTracking', 'operatingSystemTargeting', 'browserTargeting', 'geoTargeting', 'sourcesOptimization'].forEach(k => { if (det[k] != null) t[k] = det[k]; });
     if (det.schedule && Array.isArray(det.schedule.dayparting)) { t.schedule = { dayparting: det.schedule.dayparting }; mgcGridFrom(det.schedule.dayparting); mgc.bizOnly = false; }
     mgc.template = t;
+    const ct = det.conversionTracking;
+    if (ct && typeof ct === 'object') {
+      mgc.trk = { type: ct.type === 'gtm' ? 'gtm' : 'sensors', buy: ct.buyStage ? String(ct.buyStage.targetId) : '', decision: ct.decisionStage ? String(ct.decisionStage.targetId) : '', interest: ct.interestStage ? String(ct.interestStage.targetId) : '' };
+      mgc.trkInit[mgc.conn] = true;
+    }
   }
   function mgcLoadTemplate(id){
     if (!id) { mgc.tplId = ''; mgc.template = null; mgcPaint(); return; }
@@ -3288,6 +3373,13 @@
     const lk = linkFor('MGID:' + mgc.conn, mgc.niche);
     if (!mgc.linksReq) { mgc.linksReq = true; loadCcLinks().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     const ovd = mgGet('overview').data, tplOpts = ovd ? [].concat.apply([], ovd.accounts.map(a => a.campaigns)).filter(c => c.connection === mgc.conn && c.statusName !== 'deleted').sort((x, y) => String(y.id).localeCompare(String(x.id), 'en', { numeric: true })).map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.tplId === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') : '';
+    const tg = mgcTargets(); if (tg.length) mgcTrkDefaults();
+    const tgOpts = (sel, none) => '<option value="">' + none + '</option>' + tg.map(t => '<option value="' + t.id + '"' + (String(sel) === String(t.id) ? ' selected' : '') + '>' + ccEsc(t.name) + (t.eventName ? ' (' + ccEsc(t.eventName) + ')' : '') + '</option>').join('') + (sel && !tg.some(t => String(t.id) === String(sel)) ? '<option value="' + ccEsc(sel) + '" selected>evento ' + ccEsc(sel) + '</option>' : '');
+    const trkBody = '<div class="form-grid"><div class="form-field"><label>Tipo de rastreamento</label><select data-mgc-trk="type"><option value="sensors"' + (mgc.trk.type === 'sensors' ? ' selected' : '') + '>Sensors / postback (RedTrack)</option><option value="gtm"' + (mgc.trk.type === 'gtm' ? ' selected' : '') + '>Google Tag Manager</option></select></div>' +
+      '<div class="form-field"><label>Compra — evento principal</label><select data-mgc-trk="buy">' + tgOpts(mgc.trk.buy, mgc.targetsLoading[mgc.conn] ? 'carregando…' : '— escolha —') + '</select></div>' +
+      '<div class="form-field"><label>Initiate Checkout — secundário</label><select data-mgc-trk="decision">' + tgOpts(mgc.trk.decision, 'Nenhum') + '</select></div>' +
+      '<div class="form-field span2"><span class="cell-muted" style="font-size:12.5px;">A estratégia ' + ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' precisa do evento de Compra. Os eventos vêm da sua conta MGID; ao copiar uma campanha já existente, o rastreamento dela vem junto.</span></div></div>';
+    const hlLines = mgc.hl.split('\n'); if (!hlLines.length) hlLines.push('');
     const ads = mgc.ads.map((a, i) => {
       const it = libraryItems.find(x => x.id === a.imageId);
       return '<div class="mgc-ad"><img src="' + ccEsc(LIBRARY_API + '/' + a.imageId + '/file') + '" alt="" loading="lazy"><div style="flex:1;min-width:0;"><div class="cell-muted" style="font-size:12px;">' + ccEsc(it ? it.name : a.imageId) + '</div><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(a.title) + '" placeholder="Headline deste anúncio" maxlength="200"></div><button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Remover">✕</button></div>';
@@ -3328,16 +3420,18 @@
         '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
         '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
         '<div class="form-field span2"><label>Nome de exibição (showName)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div></div>') +
-      step(7, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
-      step(8, 'Anúncio', 'cada imagem vira um anúncio, com o título ao lado', '<div class="form-grid"><div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
+      step(7, 'Rastreamento', 'o evento de conversão que o MGID otimiza e conta', trkBody) +
+      step(8, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
+      step(9, 'Anúncio', 'título, descrição e as imagens — cada imagem vira um anúncio', '<div class="form-grid"><div class="form-field span2 mgc-hlbox"><div class="cc-hl-top"><label>Título</label><div class="mgc-hlbtns">' +
+          (cp.length ? '<button type="button" class="pill small" data-mgc-act="usecopy">Usar as ' + cp.length + ' salvas do nicho ' + ccEsc(mgc.niche) + '</button>' : '') +
+          (mgc.ads.length > 1 && hlLines.length > 1 ? '<button type="button" class="pill small" data-mgc-act="distribute" title="Um título por anúncio, em ordem">Distribuir nos anúncios</button>' : '') +
+          (mgc.ads.length && hlLines.length > 1 ? '<button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada título">Todas as combinações</button>' : '') + '</div></div>' +
+          hlLines.map((t, i) => '<div class="mgc-hlrow"><input type="text" data-mgc-hli="' + i + '" value="' + ccEsc(t) + '" maxlength="200" placeholder="' + (i === 0 ? 'Título do anúncio' : 'Outro título') + '">' + (hlLines.length > 1 ? '<button type="button" class="budget-cancel" data-mgc-hlrm="' + i + '" title="Tirar este título">✕</button>' : '') + '</div>').join('') +
+          '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><span class="cell-muted">' + (hlLines.length > 1 ? 'com mais de um, os títulos são distribuídos nos anúncios (ou combinados com cada imagem)' : 'um título só vale para todos os anúncios') + '</span></div></div>' +
+          '<div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
         '<div class="step-head" style="margin-top:8px;"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
         '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
-        '<div class="mgc-ads">' + picker +
-        ((cp.length || mgc.ads.length) ? '<div class="form-field mgc-hlbox"><div class="cc-hl-top"><label>Títulos</label><div class="mgc-hlbtns">' +
-          (cp.length ? '<button type="button" class="pill small" data-mgc-act="usecopy">Usar as ' + cp.length + ' salvas do nicho ' + ccEsc(mgc.niche) + '</button>' : '') +
-          (mgc.ads.length ? '<button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada título">Todas as combinações</button><button type="button" class="pill small" data-mgc-act="distribute" title="Um título por anúncio, em ordem">Distribuir nos anúncios</button>' : '') +
-          '</div></div>' + (mgc.ads.length ? '<textarea data-mgc="hl" rows="2" placeholder="Um título por linha — distribuídos nos anúncios em ordem (com 1 linha só, vale para todos)">' + ccEsc(mgc.hl) + '</textarea>' : '') + '</div>' : '') +
-        (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
+        '<div class="mgc-ads">' + picker + (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
     const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div></div></aside>';
     return '<div class="mgc-root criar-layout"><div class="criar-main">' + main + '</div>' + aside + '</div>';
   }
@@ -3349,7 +3443,7 @@
     el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(mgc.name.trim() || '—'), mgc.name) +
       row('Estratégia', ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' · $' + ccEsc(mgc.price || '—')) + row('Orçamento/dia', '$' + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
-      row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
+      row('Rastreamento', mgcTrkLabel()) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
     const sb = document.querySelector('[data-mgc-brt="start"]'), eb = document.querySelector('[data-mgc-brt="end"]');
@@ -3367,6 +3461,7 @@
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
+    if (mgc.strategy !== 'manualBidding' && !mgc.trk.buy && !(mgc.template && mgc.template.conversionTracking && mgc.template.conversionTracking.buyStage)) return 'Rastreamento: escolha o evento de Compra (a estratégia ' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0] + ' precisa dele).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
     if (mgc.sched === 'time' && mgc.startDate && mgc.startDate < todayKeyBR()) return 'A data de início já passou. Escolha hoje ou outro dia.';
     if (mgc.sched === 'time' && mgc.endDate && mgc.endDate < (mgc.startDate > todayKeyBR() ? mgc.startDate : todayKeyBR())) return 'A data de término precisa ser depois do início.';
@@ -3378,14 +3473,19 @@
   function mgcNicheCopy(){ return mgc.niche ? copyPresets.filter(c => String(c.niche || '').toUpperCase() === mgc.niche.toUpperCase() && c.headline) : []; }
   function mgcLinkUrl(){ const l = linkFor('MGID:' + mgc.conn, mgc.niche); return l && l.url ? l.url.trim() : ''; }
   function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: mgc.desc.trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
-  function mgcSend(){
+  async function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
-    if (!confirm('Criar a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')?\n\n' + mgc.ads.length + ' anúncio(s) · ' + mgc.countries.map(c => c.iso || c.name).join(', ') + ' · orçamento US$ ' + mgc.budget + '/dia · ' + MGC_STRAT[mgc.strategy][0] + ' US$ ' + mgc.price + '\nInício: ' + mgcStartLabel() + (mgc.sched === 'time' && mgc.endDate ? '\nTérmino: ' + mgcEndLabel() : '') + '\n\nEla é criada ATIVA.')) return;
+    const trkTxt = mgc.trk.buy ? mgcTrkName(mgc.trk.buy) + (mgc.trk.decision ? ' + ' + mgcTrkName(mgc.trk.decision) : '') : 'copiado da campanha modelo';
+    if (!(await uiDialog({ title: 'Criar esta campanha no MGID?', okText: 'Criar campanha', cancelText: 'Voltar', rows: [
+      ['Nome', mgc.name.trim()], ['Conta', cn], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
+      ['Orçamento', 'US$ ' + mgc.budget + '/dia'], [MGC_STRAT[mgc.strategy][0], 'US$ ' + mgc.price], ['Rastreamento', trkTxt],
+      ['Início', mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : []),
+      note: 'A campanha é criada <b>ativa</b> e começa a gastar assim que o MGID aprovar.' }))) return;
     mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
+    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
       .then(j => {
-        savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
+        mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
         mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgcLinkUrl() }; mgc.msg = '';
         if (!mgc.result.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
         mgRefresh();
@@ -3435,11 +3535,17 @@
     root.querySelectorAll('[data-mgc]').forEach(el => {
       const k = el.dataset.mgc;
       if (el.tagName === 'SELECT') {
-        el.addEventListener('change', () => { if (k === 'tpl') { mgcLoadTemplate(el.value); return; } if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
+        el.addEventListener('change', () => { if (k === 'tpl') { mgcLoadTemplate(el.value); return; } if (k === 'conn') mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
       } else {
         el.addEventListener('input', () => { mgc[k] = el.value; mgcSumPaint(); });
       }
     });
+    root.querySelectorAll('[data-mgc-trk]').forEach(el => el.addEventListener('change', () => { mgc.trk[el.dataset.mgcTrk] = el.value; mgcSumPaint(); }));
+    root.querySelectorAll('[data-mgc-hli]').forEach(el => {
+      el.addEventListener('input', () => { const l = mgc.hl.split('\n'); l[+el.dataset.mgcHli] = el.value; mgc.hl = l.join('\n'); });
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = root.querySelector('[data-mgc-act="hladd"]'); if (b) b.click(); } });
+    });
+    root.querySelectorAll('[data-mgc-hlrm]').forEach(b => b.addEventListener('click', () => { const l = mgc.hl.split('\n'); l.splice(+b.dataset.mgcHlrm, 1); mgc.hl = l.join('\n'); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-ms]').forEach(tr => tr.addEventListener('click', (e) => {
       const kind = tr.dataset.mgcMs, del = e.target.closest('[data-mgc-del]');
       if (del) { const arr = kind === 'countries' ? mgc.countries : mgc.languages, i = arr.findIndex(x => String(x.id) === del.dataset.id); if (i !== -1) arr.splice(i, 1); tr.innerHTML = mgcMsTrigger(kind); const l = root.querySelector('[data-mgc-mslist]'); if (l) l.innerHTML = mgcMsRows(kind); return; }
@@ -3483,6 +3589,7 @@
       if (a === 'pickopen') { mgc.pick = true; mgc.pickSel = []; mgcPaint(); (typeof ensureLibrary === 'function' ? ensureLibrary() : Promise.resolve()).then(mgcPaint); }
       else if (a === 'pickclose') { mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
       else if (a === 'pickadd') { const line = (mgc.hl.split('\n').map(s => s.trim()).filter(Boolean)); mgc.pickSel.forEach((id, n) => mgc.ads.push({ imageId: id, title: line.length ? line[(mgc.ads.length) % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
+      else if (a === 'hladd') { const l = mgc.hl.split('\n'); l.push(''); mgc.hl = l.join('\n'); mgcPaint(); setTimeout(() => { const ins = document.querySelectorAll('[data-mgc-hli]'); if (ins.length) ins[ins.length - 1].focus(); }, 0); }
       else if (a === 'distribute') { const line = mgc.hl.split('\n').map(s => s.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha).', true); return; } mgc.ads.forEach((x, i) => { x.title = line[i % line.length]; }); mgcSay(''); mgcPaint(); }
       else if (a === 'combine') { const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha) para combinar.', true); return; } const imgs = Array.from(new Set(mgc.ads.map(x => x.imageId))); mgc.ads = [].concat.apply([], imgs.map(id => line.map(t => ({ imageId: id, title: t })))); mgcSay(imgs.length + ' imagens × ' + line.length + ' headlines = ' + mgc.ads.length + ' anúncios.'); mgcPaint(); }
       else if (a === 'usecopy') { const c = mgcNicheCopy(); mgc.hl = c.map(x => x.headline).join('\n'); const d = c.find(x => x.description); if (d && (!mgc.desc || mgc.desc === 'Try This Now!')) mgc.desc = d.description; mgcPaint(); }
@@ -3634,26 +3741,26 @@
     const rr = () => { renderSourcePanels(); };
     const rule = id => tbrData.rules.find(x => x.id === id);
     el.querySelectorAll('[data-tbr-sec]').forEach(b => b.addEventListener('click', () => { tbrSection = b.dataset.tbrSec; savePref('tbrSection', tbrSection); rr(); }));
-    el.querySelectorAll('[data-tbr-mode]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-tbr-mode]').forEach(b => b.addEventListener('click', async () => {
       const m = b.dataset.tbrMode; if (m === tbrData.mode) return;
-      if (m === 'on' && !confirm('Ligar o modo AGIR? As regras vão bloquear sites de verdade no Taboola, sozinhas, a cada minuto.')) return;
-      tbrApi('/mode', 'POST', { mode: m }).then(() => { tbrData.mode = m; rr(); }).catch(e => alert(tbrErrText(e.message)));
+      if (m === 'on' && !await uiConfirm('Ligar o modo AGIR? As regras vão bloquear sites de verdade no Taboola, sozinhas, a cada minuto.')) return;
+      tbrApi('/mode', 'POST', { mode: m }).then(() => { tbrData.mode = m; rr(); }).catch(e => uiAlert(tbrErrText(e.message)));
     }));
-    el.querySelectorAll('[data-tbr-toggle]').forEach(c => c.addEventListener('change', () => { const r = rule(c.dataset.tbrToggle); tbrApi('', 'POST', Object.assign({}, r, { enabled: c.checked })).then(() => tbrLoad()).catch(e => { c.checked = !c.checked; alert(tbrErrText(e.message)); }); }));
-    el.querySelectorAll('[data-tbr-del]').forEach(b => b.addEventListener('click', () => { const r = rule(b.dataset.tbrDel); if (r && confirm('Excluir a regra "' + r.name + '"?' + (r.type === 'block_pattern' ? ' Os sites que ela já bloqueou continuam bloqueados no Taboola.' : ''))) tbrApi('/' + encodeURIComponent(r.id), 'DELETE').then(() => tbrLoad()).catch(e => alert(tbrErrText(e.message))); }));
+    el.querySelectorAll('[data-tbr-toggle]').forEach(c => c.addEventListener('change', () => { const r = rule(c.dataset.tbrToggle); tbrApi('', 'POST', Object.assign({}, r, { enabled: c.checked })).then(() => tbrLoad()).catch(e => { c.checked = !c.checked; uiAlert(tbrErrText(e.message)); }); }));
+    el.querySelectorAll('[data-tbr-del]').forEach(b => b.addEventListener('click', async () => { const r = rule(b.dataset.tbrDel); if (r && await uiConfirm('Excluir a regra "' + r.name + '"?' + (r.type === 'block_pattern' ? ' Os sites que ela já bloqueou continuam bloqueados no Taboola.' : ''))) tbrApi('/' + encodeURIComponent(r.id), 'DELETE').then(() => tbrLoad()).catch(e => uiAlert(tbrErrText(e.message))); }));
     el.querySelectorAll('[data-tbr-edit]').forEach(b => b.addEventListener('click', () => { const r = rule(b.dataset.tbrEdit); if (r) (r.type === 'block_pattern' ? openTbrSiteSheet : openTbrCondSheet)(r); }));
     const nc = el.querySelector('[data-tbr-new-cond]'); if (nc) nc.addEventListener('click', () => openTbrCondSheet(null));
     const ns = el.querySelector('[data-tbr-new-site]'); if (ns) ns.addEventListener('click', () => openTbrSiteSheet(null));
     const ex = el.querySelector('[data-tbr-example]'); if (ex) ex.addEventListener('click', () => openTbrSiteSheet({ name: 'Rede UME', accounts: [], patterns: ['UME-'], minClicks: 1, notify: true, enabled: true }));
     el.querySelectorAll('[data-tbr-blocked]').forEach(b => b.addEventListener('click', () => openTbrBlocked(rule(b.dataset.tbrBlocked))));
-    el.querySelectorAll('[data-tbr-run]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-tbr-run]').forEach(b => b.addEventListener('click', async () => {
       const r = rule(b.dataset.tbrRun);
-      if (tbrData.mode === 'off') { alert('O motor das regras do Taboola está desligado. Escolha "Só avisar" ou "Agir" no topo.'); return; }
-      if (tbrData.mode === 'on' && !confirm('Executar "' + r.name + '" agora? O modo é AGIR: ela vai bloquear de verdade no Taboola.')) return;
+      if (tbrData.mode === 'off') { uiAlert('O motor das regras do Taboola está desligado. Escolha "Só avisar" ou "Agir" no topo.'); return; }
+      if (tbrData.mode === 'on' && !await uiConfirm('Executar "' + r.name + '" agora? O modo é AGIR: ela vai bloquear de verdade no Taboola.')) return;
       b.disabled = true;
-      tbrApi('/' + encodeURIComponent(r.id) + '/run', 'POST', {}).then(j => { alert(j.actions ? (j.mode === 'on' ? j.actions + ' site(s) bloqueado(s).' : j.actions + ' site(s) seriam bloqueados (modo Só avisar, nada foi alterado).') : 'Avaliou ' + (j.evaluated || 0) + ' site(s): nenhum para bloquear agora.'); return tbrLoad(); }).catch(e => alert(tbrErrText(e.message))).finally(() => { b.disabled = false; });
+      tbrApi('/' + encodeURIComponent(r.id) + '/run', 'POST', {}).then(j => { uiAlert(j.actions ? (j.mode === 'on' ? j.actions + ' site(s) bloqueado(s).' : j.actions + ' site(s) seriam bloqueados (modo Só avisar, nada foi alterado).') : 'Avaliou ' + (j.evaluated || 0) + ' site(s): nenhum para bloquear agora.'); return tbrLoad(); }).catch(e => uiAlert(tbrErrText(e.message))).finally(() => { b.disabled = false; });
     }));
-    const pv = el.querySelector('[data-tbr-preview]'); if (pv) pv.addEventListener('click', () => { tbrBusy = true; tbrPreview = null; rr(); tbrApi('/preview', 'POST', {}).then(j => { tbrPreview = j; }).catch(e => { alert(tbrErrText(e.message)); }).finally(() => { tbrBusy = false; rr(); }); });
+    const pv = el.querySelector('[data-tbr-preview]'); if (pv) pv.addEventListener('click', () => { tbrBusy = true; tbrPreview = null; rr(); tbrApi('/preview', 'POST', {}).then(j => { tbrPreview = j; }).catch(e => { uiAlert(tbrErrText(e.message)); }).finally(() => { tbrBusy = false; rr(); }); });
     const hi = el.querySelector('[data-tbr-hist]'); if (hi) hi.addEventListener('click', () => openTbrHistory(null));
     el.querySelectorAll('[data-tbr-rhist]').forEach(b => b.addEventListener('click', () => openTbrHistory(b.dataset.tbrRhist)));
   }
@@ -4469,7 +4576,7 @@
       el.closest('.toggle-switch').setAttribute('data-busy', '1');
       setEntityStatus(el.dataset.accountKey, 'campaign', el.dataset.campStatus, status)
         .then(() => loadLiveCampanhas())
-        .catch(() => { el.checked = prev; alert('Não consegui atualizar o status da campanha.'); })
+        .catch(() => { el.checked = prev; uiAlert('Não consegui atualizar o status da campanha.'); })
         .finally(() => { const t = el.closest('.toggle-switch'); if (t) t.removeAttribute('data-busy'); });
     }));
     document.querySelectorAll('[data-adset-status]').forEach(el => el.addEventListener('change', () => {
@@ -4478,7 +4585,7 @@
       el.closest('.toggle-switch').setAttribute('data-busy', '1');
       setEntityStatus(el.dataset.accountKey, 'adset', el.dataset.adsetStatus, status)
         .then(() => loadLiveCampanhas())
-        .catch(() => { el.checked = prev; alert('Não consegui atualizar o status do conjunto.'); })
+        .catch(() => { el.checked = prev; uiAlert('Não consegui atualizar o status do conjunto.'); })
         .finally(() => { const t = el.closest('.toggle-switch'); if (t) t.removeAttribute('data-busy'); });
     }));
     document.querySelectorAll('[data-ad-status]').forEach(el => el.addEventListener('change', () => {
@@ -4487,7 +4594,7 @@
       el.closest('.toggle-switch').setAttribute('data-busy', '1');
       setEntityStatus(el.dataset.accountKey, 'ad', el.dataset.adStatus, status)
         .then(() => loadLiveCampanhas())
-        .catch(() => { el.checked = prev; alert('Não consegui atualizar o status do anúncio.'); })
+        .catch(() => { el.checked = prev; uiAlert('Não consegui atualizar o status do anúncio.'); })
         .finally(() => { const t = el.closest('.toggle-switch'); if (t) t.removeAttribute('data-busy'); });
     }));
     const budgetInput = (id) => document.querySelector('[data-adset-budget="' + id + '"]');
@@ -4507,12 +4614,12 @@
       const btn = document.querySelector('[data-budget-confirm="' + id + '"]');
       const val = parseFloat(input.value);
       if (pendingBudgets[id] == null) { closeBudget(id); return; }
-      if (!isFinite(val) || val < 10) { alert('Orçamento mínimo é $10/dia.'); return; }
+      if (!isFinite(val) || val < 10) { uiAlert('Orçamento mínimo é $10/dia.'); return; }
       input.disabled = true;
       btn.disabled = true;
       setAdsetBudget(btn.dataset.accountKey, id, val)
         .then(() => { delete pendingBudgets[id]; openBudgets.delete(id); return loadLiveCampanhas(); }).then(() => renderCampanhas())
-        .catch(() => { alert('Não consegui atualizar o orçamento (mínimo $10/dia).'); input.disabled = false; btn.disabled = false; });
+        .catch(() => { uiAlert('Não consegui atualizar o orçamento (mínimo $10/dia).'); input.disabled = false; btn.disabled = false; });
     };
     document.querySelectorAll('[data-bud-open]').forEach(el => el.addEventListener('click', () => {
       const id = el.dataset.budOpen; openBudgets.add(id);
@@ -4836,7 +4943,7 @@
       const prev = !x.checked; x.closest('.toggle-switch').setAttribute('data-busy', '1');
       setEntityStatus(x.dataset.accountKey, x.dataset.anType, x.dataset.anStatus, x.checked ? 'ON' : 'OFF')
         .then(() => loadLiveCampanhas())
-        .catch(() => { x.checked = prev; alert('Não consegui atualizar o status.'); })
+        .catch(() => { x.checked = prev; uiAlert('Não consegui atualizar o status.'); })
         .finally(() => { const t = x.closest('.toggle-switch'); if (t) t.removeAttribute('data-busy'); });
     }));
   }
@@ -5001,14 +5108,14 @@
       window.addEventListener('pointermove', onMove, { passive: false }); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
     }));
     panel.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { const p = ctPresets.find(x => x.id === b.dataset.preset); if (p) ctApplyPreset(p); }));
-    panel.querySelectorAll('[data-preset-del]').forEach(b => b.addEventListener('click', () => {
+    panel.querySelectorAll('[data-preset-del]').forEach(b => b.addEventListener('click', async () => {
       const p = ctPresets.find(x => x.id === b.dataset.presetDel);
-      if (p && confirm('Apagar a visão "' + p.name + '"?')) ctPresetApi('/' + encodeURIComponent(p.id), 'DELETE').then(j => { ctPresets = j.presets || []; renderCtColsPanel(); }).catch(() => alert('Não consegui apagar agora.'));
+      if (p && await uiConfirm('Apagar a visão "' + p.name + '"?')) ctPresetApi('/' + encodeURIComponent(p.id), 'DELETE').then(j => { ctPresets = j.presets || []; renderCtColsPanel(); }).catch(() => uiAlert('Não consegui apagar agora.'));
     }));
-    document.getElementById('ctPresetSave').addEventListener('click', () => {
-      const name = (prompt('Nome da visão (ex.: Funil, Custos, Criativos):') || '').trim();
+    document.getElementById('ctPresetSave').addEventListener('click', async () => {
+      const name = ((await uiPrompt('Nome da visão (ex.: Funil, Custos, Criativos)')) || '').trim();
       if (!name) return;
-      ctPresetApi('', 'POST', { name, cols: ctCols, order: ctOrderAll, widths: ctWidths }).then(j => { ctPresets = j.presets || []; renderCtColsPanel(); }).catch(() => alert('Não consegui salvar a visão agora. Tente de novo.'));
+      ctPresetApi('', 'POST', { name, cols: ctCols, order: ctOrderAll, widths: ctWidths }).then(j => { ctPresets = j.presets || []; renderCtColsPanel(); }).catch(() => uiAlert('Não consegui salvar a visão agora. Tente de novo.'));
     });
     document.getElementById('ctColsReset').addEventListener('click', () => { ctOrderAll = CT_ALL_KEYS.slice(); ctOn = new Set(CT_DEFAULT_COLS); saveCtCols(); ctWidths = {}; savePref('ctWidths', '{}'); renderCtColsPanel(); renderCampanhas(); });
   }
@@ -5147,7 +5254,7 @@
       el.closest('.toggle-switch').setAttribute('data-busy', '1');
       setEntityStatus(el.dataset.accountKey, el.dataset.tType, el.dataset.tStatus, el.checked ? 'ON' : 'OFF')
         .then(() => loadLiveCampanhas())
-        .catch(() => { el.checked = prev; alert('Não consegui atualizar o status.'); })
+        .catch(() => { el.checked = prev; uiAlert('Não consegui atualizar o status.'); })
         .finally(() => { const t = el.closest('.toggle-switch'); if (t) t.removeAttribute('data-busy'); });
     }));
     // bulk bar (lives in the tab row, right side)
@@ -5213,7 +5320,7 @@
   async function ctBulkApply(){
     const rows = ctSelectedRows(); if (!rows.length) return;
     const bv = parseFloat(document.getElementById('ctBulkBudget').value), withBudget = campTab === 'adsets' && isFinite(bv);
-    if (withBudget && bv < 10) { alert('Orçamento mínimo é $10/dia.'); return; }
+    if (withBudget && bv < 10) { uiAlert('Orçamento mínimo é $10/dia.'); return; }
     const status = ctBulkPending;
     const msg = document.getElementById('ctBulkMsg'); let ok = 0, fail = 0;
     ['ctBulkOn', 'ctBulkOff', 'ctBulkApply', 'ctBulkDel', 'ctBulkClear'].forEach(id => { document.getElementById(id).disabled = true; });
@@ -5510,9 +5617,9 @@
       balApi('', 'POST', { ...r, enabled: c.checked }).then(j => { balRules = j.rules; renderBalRules(); renderAlertBanner(); }).catch(() => { c.checked = !c.checked; });
     }));
     el.querySelectorAll('[data-bal-edit]').forEach(b => b.addEventListener('click', () => openBalRuleSheet(balRules.find(x => x.id === b.dataset.balEdit))));
-    el.querySelectorAll('[data-bal-del]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-bal-del]').forEach(b => b.addEventListener('click', async () => {
       const r = balRules.find(x => x.id === b.dataset.balDel);
-      if (r && confirm('Excluir a regra "' + r.name + '"?')) balApi('/' + encodeURIComponent(r.id), 'DELETE').then(j => { balRules = j.rules; renderBalRules(); renderAlertBanner(); });
+      if (r && await uiConfirm('Excluir a regra "' + r.name + '"?')) balApi('/' + encodeURIComponent(r.id), 'DELETE').then(j => { balRules = j.rules; renderBalRules(); renderAlertBanner(); });
     }));
   }
   const BAL_DAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -5858,8 +5965,8 @@
       const id = b.dataset.mgcTest; mres(id, 'Testando…');
       connApi('/test', 'POST', { tool: 'mgid', id }).then(j => { mres(id, integResultText(j)); loadMgidState(); }).catch(() => mres(id, 'Sem conexão com o servidor.'));
     }));
-    el.querySelectorAll('[data-mgc-del]').forEach(b => b.addEventListener('click', () => {
-      if (confirm('Remover a conta "' + b.dataset.mgcName + '" do MGID deste app? O token dela será apagado aqui.')) connApi('/' + encodeURIComponent(b.dataset.mgcDel), 'DELETE').then(() => loadConnections()).then(() => loadMgidState()).then(renderIntegrations);
+    el.querySelectorAll('[data-mgc-del]').forEach(b => b.addEventListener('click', async () => {
+      if (await uiConfirm('Remover a conta "' + b.dataset.mgcName + '" do MGID deste app? O token dela será apagado aqui.')) connApi('/' + encodeURIComponent(b.dataset.mgcDel), 'DELETE').then(() => loadConnections()).then(() => loadMgidState()).then(renderIntegrations);
     }));
     const madd = el.querySelector('#mgcAdd');
     if (madd) madd.addEventListener('click', () => {
@@ -5878,8 +5985,8 @@
       const id = b.dataset.connTest; cres(id, 'Testando…');
       connApi('/test', 'POST', { tool: 'taboola', id }).then(j => { cres(id, integResultText(j)); loadTaboolaState(); }).catch(() => cres(id, 'Sem conexão com o servidor.'));
     }));
-    el.querySelectorAll('[data-conn-del]').forEach(b => b.addEventListener('click', () => {
-      if (confirm('Remover a conta "' + b.dataset.connName + '" do Taboola deste app? As chaves dela serão apagadas aqui.')) connApi('/' + encodeURIComponent(b.dataset.connDel), 'DELETE').then(() => loadConnections()).then(() => loadTaboolaState()).then(renderIntegrations);
+    el.querySelectorAll('[data-conn-del]').forEach(b => b.addEventListener('click', async () => {
+      if (await uiConfirm('Remover a conta "' + b.dataset.connName + '" do Taboola deste app? As chaves dela serão apagadas aqui.')) connApi('/' + encodeURIComponent(b.dataset.connDel), 'DELETE').then(() => loadConnections()).then(() => loadTaboolaState()).then(renderIntegrations);
     }));
     const add = el.querySelector('#connAdd');
     if (add) add.addEventListener('click', () => {
@@ -5905,9 +6012,9 @@
       const k = b.dataset.integTest; res(k, 'Testando…');
       integApi('/test', 'POST', { key: k }).then(j => res(k, integResultText(j))).catch(() => res(k, 'Sem conexão com o servidor.'));
     }));
-    el.querySelectorAll('[data-integ-del]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-integ-del]').forEach(b => b.addEventListener('click', async () => {
       const k = b.dataset.integDel;
-      if (confirm('Remover a chave guardada neste app? Se houver uma na Cloudflare, ela volta a ser usada.')) integApi('/' + encodeURIComponent(k), 'DELETE').then(loadIntegrations);
+      if (await uiConfirm('Remover a chave guardada neste app? Se houver uma na Cloudflare, ela volta a ser usada.')) integApi('/' + encodeURIComponent(k), 'DELETE').then(loadIntegrations);
     }));
   }
   // ---------- /Integrações ----------
@@ -5949,9 +6056,9 @@
       const r = notifData.recipients.find(x => x.id === c.dataset.id); const types = { ...r.types, [c.dataset.notifType]: c.checked };
       save(c.dataset.id, { types }).catch(() => { c.checked = !c.checked; });
     }));
-    el.querySelectorAll('[data-notif-del]').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('[data-notif-del]').forEach(b => b.addEventListener('click', async () => {
       const r = notifData.recipients.find(x => x.id === b.dataset.notifDel);
-      if (r && confirm('Remover ' + r.name + ' das notificações?')) notifApi('/recipients/' + encodeURIComponent(r.id), 'DELETE').then(loadNotifs);
+      if (r && await uiConfirm('Remover ' + r.name + ' das notificações?')) notifApi('/recipients/' + encodeURIComponent(r.id), 'DELETE').then(loadNotifs);
     }));
     el.querySelectorAll('[data-notif-test]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.notifTest, out = el.querySelector('[data-res="' + id + '"]');
@@ -6075,9 +6182,9 @@
     list.querySelectorAll('[data-rule-pick]').forEach(c => c.addEventListener('change', () => { if (c.checked) rulesSel.add(c.dataset.rulePick); else rulesSel.delete(c.dataset.rulePick); renderRegras(); }));
     list.querySelectorAll('[data-rule-edit]').forEach(b => b.addEventListener('click', () => openRuleSheet(rulesData.find(x => x.id === b.dataset.ruleEdit))));
     list.querySelectorAll('[data-rule-log]').forEach(b => b.addEventListener('click', () => openRulesDrawer(b.dataset.ruleLog)));
-    list.querySelectorAll('[data-rule-del]').forEach(b => b.addEventListener('click', () => {
+    list.querySelectorAll('[data-rule-del]').forEach(b => b.addEventListener('click', async () => {
       const r = rulesData.find(x => x.id === b.dataset.ruleDel);
-      if (r && confirm('Excluir a regra "' + r.name + '"?')) rulesApi('/' + encodeURIComponent(r.id), 'DELETE').then(j => { rulesData = j.rules; renderRegras(); });
+      if (r && await uiConfirm('Excluir a regra "' + r.name + '"?')) rulesApi('/' + encodeURIComponent(r.id), 'DELETE').then(j => { rulesData = j.rules; renderRegras(); });
     }));
     if (!document.getElementById('rulesDrawer').hidden) renderRulesDrawer();
   }
@@ -6332,7 +6439,7 @@
     rejRecompute(); renderRejeicoes();
     return fetch(REJ_IGN_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: JSON.stringify({ ids, ignored }) })
       .then(r => r.json()).then(j => { if (j && j.ids) { rejIgnored = new Set(j.ids); rejRecompute(); renderRejeicoes(); } })
-      .catch(() => { ids.forEach(id => { if (ignored) rejIgnored.delete(id); else rejIgnored.add(id); }); rejRecompute(); renderRejeicoes(); alert('Não consegui salvar agora. Tente de novo.'); });
+      .catch(() => { ids.forEach(id => { if (ignored) rejIgnored.delete(id); else rejIgnored.add(id); }); rejRecompute(); renderRejeicoes(); uiAlert('Não consegui salvar agora. Tente de novo.'); });
   }
   let rejFailed = [];
   let rejLoading = false;
@@ -6474,7 +6581,7 @@
       const a = rejAdOf(b.dataset.rejPause); if (!a) return;
       b.disabled = true; b.textContent = 'Pausando…';
       setEntityStatus(a.accountKey, 'ad', a.id, 'OFF').then(() => loadLiveCampanhas()).then(() => { rejRecompute(); renderRejeicoes(); })
-        .catch(() => { b.disabled = false; b.textContent = 'Pausar'; alert('Não consegui pausar agora. Tente de novo.'); });
+        .catch(() => { b.disabled = false; b.textContent = 'Pausar'; uiAlert('Não consegui pausar agora. Tente de novo.'); });
     }));
     list.querySelectorAll('[data-rej-del]').forEach(b => b.addEventListener('click', () => {
       const a = rejAdOf(b.dataset.rejDel); if (!a) return;
@@ -7194,11 +7301,11 @@
     }).catch(() => { note.textContent = 'Falhou — tenta de novo.'; });
   }
 
-  function deleteGalleryFolder(){
+  async function deleteGalleryFolder(){
     const folder = galleryOpenFolder;
     if (!folder || folder === 'logo') return;
     const note = document.getElementById('galleryUploadNote');
-    if (!confirm('Excluir a pasta "' + folderPathLabel(folder) + '"? Só dá certo se ela estiver vazia.')) return;
+    if (!await uiConfirm('Excluir a pasta "' + folderPathLabel(folder) + '"? Só dá certo se ela estiver vazia.')) return;
     fetch(NICHES_API + '/' + encodeURIComponent(folder), { method: 'DELETE', headers: { 'X-Access-Key': COSTS_API_KEY } })
       .then(r => r.json().then(json => ({ ok: r.ok, json }))).then(({ ok, json }) => {
         if (!ok) {
@@ -7426,7 +7533,7 @@
 
   async function moveFolderTo(path, parent){
     const note = document.getElementById('galleryUploadNote');
-    if (path.indexOf('/') === -1 && !confirm('"' + folderLabel(path) + '" é uma pasta principal (aparece como nicho na Criar Campanha). Movendo ela pra dentro de ' + (parent ? '"' + folderPathLabel(parent) + '"' : 'outra pasta') + ', ela deixa de ser nicho. Continuar?')) return;
+    if (path.indexOf('/') === -1 && !await uiConfirm('"' + folderLabel(path) + '" é uma pasta principal (aparece como nicho na Criar Campanha). Movendo ela pra dentro de ' + (parent ? '"' + folderPathLabel(parent) + '"' : 'outra pasta') + ', ela deixa de ser nicho. Continuar?')) return;
     note.textContent = 'Movendo pasta…';
     try {
       const r = await fetch(NICHES_API + '/move', {
@@ -7600,7 +7707,7 @@
   async function bulkDeleteSelected(){
     const ids = selectedGalleryIds.slice();
     if (!ids.length) return;
-    if (!confirm('Apagar ' + ids.length + ' anúncio(s) selecionado(s)? Isso não pode ser desfeito.')) return;
+    if (!await uiConfirm('Apagar ' + ids.length + ' anúncio(s) selecionado(s)? Isso não pode ser desfeito.')) return;
     const note = document.getElementById('galleryGridNote');
     for (let i = 0; i < ids.length; i++) {
       note.textContent = 'Apagando ' + (i + 1) + '/' + ids.length + '…';
@@ -8136,7 +8243,7 @@
           '• ' + imp.links.length + ' link(s) por conta, ' + (imp.preset ? '1 preset' : 'nenhum preset') + ' e ' + imp.copies.length + ' título(s)/descrição(ões) salvos'];
         if (imp.camps) lines.push('• As ' + imp.camps + ' campanha(s) já criadas continuam com "' + oldCode + '" no nome e passam a aparecer como "Sem nicho no nome" nos filtros');
         if (rules.length) lines.push('• Estas regras usam ' + oldCode + ' e precisam ser ajustadas depois: ' + rules.join(', '));
-        if (!confirm(lines.join('\n') + '\n\nContinuar?')) { note.textContent = ''; return; }
+        if (!await uiConfirm(lines.join('\n') + '\n\nContinuar?')) { note.textContent = ''; return; }
       }
     }
     renameBusy = true; renamePending = { from, to }; upEl('renamePastaConfirm').disabled = true;
@@ -8858,7 +8965,7 @@ function ccPreviewLines(adsets, nameOf){
         .catch(() => { note.textContent = 'Falhou, tenta de novo.'; });
     };
     document.getElementById('linksUtmSave').addEventListener('click', () => save(document.getElementById('linksUtmText').value.trim()));
-    document.getElementById('linksUtmReset').addEventListener('click', () => { if (confirm('Voltar as UTMs do MGID para o padrão?')) save(MGC_UTM_DEFAULT); });
+    document.getElementById('linksUtmReset').addEventListener('click', async () => { if (await uiConfirm('Voltar as UTMs do MGID para o padrão?')) save(MGC_UTM_DEFAULT); });
   })();
   function renderLinksManager(){
     const el = document.getElementById('linksManagerList');
@@ -8924,9 +9031,9 @@ function ccPreviewLines(adsets, nameOf){
       saveAccountLink({ id: newKey, accountKey: acc.accountKey, name: acc.name + (niche === '*' ? '' : ' · ' + niche) }, urlVal)
         .then(() => (oldKey && oldKey !== newKey) ? deleteLinkKey(oldKey) : null).catch(() => {});
     }));
-    el.querySelectorAll('[data-link-del]').forEach(btn => btn.addEventListener('click', () => {
+    el.querySelectorAll('[data-link-del]').forEach(btn => btn.addEventListener('click', async () => {
       const acc = cardAcc(btn), k = btn.dataset.linkDel;
-      if (!acc || !confirm(k === '*' ? 'Apagar o link padrão desta conta?' : 'Apagar o link do nicho ' + k + ' desta conta?')) return;
+      if (!acc || !await uiConfirm(k === '*' ? 'Apagar o link padrão desta conta?' : 'Apagar o link do nicho ' + k + ' desta conta?')) return;
       deleteLinkKey(k === '*' ? acc.id : nicheLinkKey(acc.id, k)).catch(() => {});
     }));
   }
@@ -9796,7 +9903,7 @@ function ccPreviewLines(adsets, nameOf){
   document.getElementById('ccSubmitBtn').addEventListener('click', async () => {
     const btn = document.getElementById('ccSubmitBtn');
     if (ccRuns.some(r => r.status === 'error') &&
-        !confirm('Tem conta com falha pendente. Criar tudo de novo vai DUPLICAR as campanhas que já deram certo.\n\nPra tentar só as que falharam, use o botão "Reenviar".\n\nCriar tudo de novo mesmo assim?')) return;
+        !await uiConfirm('Tem conta com falha pendente. Criar tudo de novo vai DUPLICAR as campanhas que já deram certo.\n\nPra tentar só as que falharam, use o botão "Reenviar".\n\nCriar tudo de novo mesmo assim?')) return;
     document.getElementById('ccLog').innerHTML = '';
     document.getElementById('ccLogDetails').open = false;
     document.getElementById('ccLogSummary').textContent = 'ver detalhes';
@@ -9991,9 +10098,9 @@ function ccPreviewLines(adsets, nameOf){
       archiveScope = btn.dataset.accountRecords; scope = archiveScope; savePref('scope', scope);
       view = 'painel'; savePref('view', view); renderAll();
     }));
-    el.querySelectorAll('[data-remove-account]').forEach(btn => btn.addEventListener('click', () => {
+    el.querySelectorAll('[data-remove-account]').forEach(btn => btn.addEventListener('click', async () => {
       const key = btn.dataset.removeAccount;
-      if (!confirm('Remover essa conta? Isso apaga o token cadastrado — não dá pra desfazer.')) return;
+      if (!await uiConfirm('Remover essa conta? Isso apaga o token cadastrado — não dá pra desfazer.')) return;
       fetch(ACCOUNTS_API + '/' + encodeURIComponent(key), {
         method: 'DELETE', headers: { 'X-Access-Key': COSTS_API_KEY },
       }).then(r => r.json()).then(json => {

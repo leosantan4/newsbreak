@@ -3976,6 +3976,29 @@ async function handleRequest(request, env) {
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 
+    // the account's conversion events ("targets": Purchase, Initiate Checkout...), to pick the tracking of a new campaign
+    if (url.pathname === "/mgid/targets" && request.method === "GET") {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      const cn = url.searchParams.get("connection") || "";
+      if (!/^[A-Za-z0-9_\-]{1,80}$/.test(cn)) return json({ error: "bad_params" }, 400, origin);
+      const conn = (await mgidConns(env)).find((c) => c.id === cn);
+      if (!conn) return json({ error: "connection_not_found" }, 404, origin);
+      try {
+        const data = await getCached(env, `mg_targets:${cn}`, 120, async () => {
+          const items = [];
+          for (let off = 0; off < 500; off += 100) {
+            const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/targets`, { query: { limit: 100, offset: off } });
+            const rows = (j && j.data) || [];
+            for (const t of rows) items.push({ id: t.id, name: t.name, type: t.type, eventName: t.eventName || null });
+            if (rows.length < 100) break;
+          }
+          return { items };
+        });
+        return json(data, 200, origin);
+      } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
+    }
+
     if (url.pathname.startsWith("/mgid/") && request.method === "POST" && ["create-campaign", "create-teasers"].includes(url.pathname.split("/")[2])) {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
@@ -4016,6 +4039,20 @@ async function handleRequest(request, env) {
           };
           // settings copied from a campaign the user already has (conversion tracking, devices, browsers...); what the form sets wins over it
           for (const k of ["conversionTracking", "operatingSystemTargeting", "browserTargeting"]) if (tpl[k] && typeof tpl[k] === "object") camp[k] = tpl[k];
+          // conversion tracking chosen in the form (type + Purchase as the main event + an optional secondary one) wins over the copied one
+          const stageOf = (st) => (st && Number.isInteger(st.targetId) && st.targetId > 0 ? { targetId: st.targetId, deduplicateConversions: st.deduplicateConversions !== false, ...(Number(st.conversionValue) > 0 ? { conversionValue: Number(st.conversionValue) } : {}) } : null);
+          const ctIn = body.conversionTracking;
+          if (ctIn && typeof ctIn === "object") {
+            if (!["gtm", "sensors"].includes(ctIn.type)) return json({ error: "invalid_conversion_tracking" }, 400, origin);
+            const id = (x) => (x == null || x === "" ? null : Number(x));
+            for (const x of [ctIn.buy, ctIn.decision, ctIn.interest]) if (id(x) !== null && !(Number.isInteger(id(x)) && id(x) > 0)) return json({ error: "invalid_conversion_tracking" }, 400, origin);
+            camp.conversionTracking = { type: ctIn.type, buyStage: stageOf({ targetId: id(ctIn.buy) }), decisionStage: stageOf({ targetId: id(ctIn.decision) }), interestStage: stageOf({ targetId: id(ctIn.interest) }) };
+          } else if (camp.conversionTracking) {
+            const c0 = camp.conversionTracking;
+            camp.conversionTracking = { type: c0.type, buyStage: stageOf(c0.buyStage), decisionStage: stageOf(c0.decisionStage), interestStage: stageOf(c0.interestStage) };
+          }
+          // CPA / max-conversions bidding needs a Purchase event; MGID answers BIDDING_STRATEGY_CPA_TRACKING_ERROR without it
+          if (strategy !== "manualBidding" && !(camp.conversionTracking && camp.conversionTracking.buyStage)) return json({ error: "conversion_tracking_required" }, 400, origin);
           if (tpl.geoTargeting && tpl.geoTargeting.regions && JSON.stringify([...(tpl.geoTargeting.countries || [])].sort()) === JSON.stringify([...body.countries].sort())) camp.geoTargeting.regions = tpl.geoTargeting.regions;
           if (showName) camp.showName = showName;
           if (body.languages && body.languages.length) camp.languageTargeting = { mode: "include", value: body.languages };
