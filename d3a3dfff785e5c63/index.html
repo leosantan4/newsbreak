@@ -3072,8 +3072,8 @@
   function mgSiteRows(d){
     const sel = mgSelCamps(d); let rows = [], loading = false, err = '', onlyMode = false, idsLoading = false;
     let idsErr = '', note = '';
-    if (sel.length) sel.forEach(c => { const full = mgGet('sites', { connection: c.connection, campaign: c.id }); let x = full; if (!x.data) { const qx = mgGet('sites', { connection: c.connection, campaign: c.id, fast: 1 }); if (qx.data) { x = qx; if (full.error) idsErr = full.error; else idsLoading = true; } } if (!x.data) { loading = true; if (x.error) err = x.error; return; } if (x.data.note) note = x.data.note; if (x.data.filterType === 'only') onlyMode = true; x.data.sites.forEach(t => rows.push(Object.assign({}, t, { _camp: sel.length > 1 ? c.name : '' }))); });
-    else { const params = {}; if (mgConn) params.connection = mgConn; const x = mgGet('sites', params); if (!x.data) { loading = true; err = x.error || ''; } else rows = x.data.sites.slice(); }
+    if (sel.length) sel.forEach(c => { const full = mgGet('sites', { connection: c.connection, campaign: c.id }); let x = full; if (!x.data) { const qx = mgGet('sites', { connection: c.connection, campaign: c.id, fast: 1 }); if (qx.data) { x = qx; if (full.error) idsErr = full.error; else idsLoading = true; } } if (!x.data) { loading = true; if (x.error) err = x.error; return; } if (x.data.note) note = x.data.note; if (x.data.filterType === 'only') onlyMode = true; x.data.sites.forEach(t => rows.push(Object.assign({}, t, { _camp: sel.length > 1 ? c.name : '', _noRev: d.revenueSource === 'redtrack' }))); });
+    else { const params = {}; if (mgConn) params.connection = mgConn; const x = mgGet('sites', params); if (!x.data) { loading = true; err = x.error || ''; } else rows = x.data.sites.map(t => Object.assign({}, t, { _noRev: d.revenueSource === 'redtrack' })); }
     const q = mgSearch.trim().toLowerCase(); rows = rows.filter(x => !q || x.site.toLowerCase().indexOf(q) !== -1);
     return { sel, rows, loading, err, onlyMode, idsLoading, idsErr, note };
   }
@@ -3182,8 +3182,8 @@
   const mgRatio = (a, b) => b ? a / b : null;
   const MG_MET = [
     ['spent', 'Gasto', x => x.spent, fmtUSD],
-    ['fat', 'Valor de conversão', x => x.revenue || 0, fmtUSD],
-    ['lucro', 'Lucro', x => (x.revenue || 0) - x.spent, fmtUSD],
+    ['fat', 'Valor de conversão', x => x._noRev ? null : (x.revenue || 0), fmtUSD],
+    ['lucro', 'Lucro', x => x._noRev ? null : (x.revenue || 0) - x.spent, fmtUSD],
     ['ic', 'Checkout', x => x.ic || 0, tbInt],
     ['custoIc', 'Custo por IC', x => mgRatio(x.spent, x.ic), fmtUSD],
     ['conv', 'Conversão', x => x.conversions || 0, tbInt],
@@ -3193,7 +3193,7 @@
     ['ctr', 'CTR', x => x.impressions ? x.clicks / x.impressions * 100 : 0, tbPct],
     ['cpm', 'CPM', x => x.impressions ? x.spent / x.impressions * 1000 : 0, fmtUSD],
     ['impr', 'Impr.', x => x.impressions, tbInt],
-    ['roas', 'ROAS', x => mgRatio(x.revenue || 0, x.spent), v => v.toFixed(2) + 'x']
+    ['roas', 'ROAS', x => x._noRev ? null : mgRatio(x.revenue || 0, x.spent), v => v.toFixed(2) + 'x']
   ];
   const MG_COLS = [['status', 'Status'], ['account', 'Conta'], ['budget', 'Orç. diário'], ['bid', 'Lance / CPA']].concat(MG_MET.map(m => [m[0], m[1]]));
   const mgMetVal = (k, x) => { const m = MG_MET.find(z => z[0] === k); return m ? m[2](x) : null; };
@@ -3201,7 +3201,7 @@
   const mgMetOn = () => MG_MET.filter(m => mgColsOff.indexOf(m[0]) === -1);
   const mgMetHead = () => mgMetOn().map(m => '<th>' + m[1] + '</th>').join('');
   const mgMetCells = x => mgMetOn().map(m => mgMetTd(m, x)).join('');
-  function mgSum(list){ const t = tbSum(list); t.ic = list.reduce((a, x) => a + (x.ic || 0), 0); return t; }
+  function mgSum(list){ const t = tbSum(list); t.ic = list.reduce((a, x) => a + (x.ic || 0), 0); t._noRev = list.some(x => x._noRev); return t; }
   let mgColsOff = (() => { try { return JSON.parse(loadPref('mgColsOff', '[]')) || []; } catch (e) { return []; } })();
   function mgPresets(){ const r = drpRanges(); return [{ key: 'today', label: 'Hoje', range: r.today }, { key: 'yesterday', label: 'Ontem', range: r.yesterday }, { key: 'd3', label: 'Últimos 3 dias', range: r.d3 }, { key: 'd7', label: 'Últimos 7 dias', range: r.d7 }, { key: 'd14', label: 'Últimos 14 dias', range: r.d14 }, { key: 'd30', label: 'Últimos 30 dias', range: r.d30 }, { key: 'month', label: 'Este mês', range: r.month }, { key: 'lastMonth', label: 'Mês passado', range: r.lastMonth }]; }
   function mgPerRange(){ if (mgPer.preset) { const p = mgPresets().find(x => x.key === mgPer.preset); if (p) return p.range; } return [mgPer.start, mgPer.end]; }
@@ -3335,7 +3335,7 @@
     if (mgTab === 'campanhas') mgSelCamps(d).slice(0, 5).forEach(c => { const p = { connection: c.connection, campaign: c.id }; mgGet('teasers', p); mgGet('sites', Object.assign({ fast: 1 }, p)); mgGet('sites', p); }); // warm up what the next tabs will ask for
     const failed = d.accounts.filter(a => !a.ok);
     const warn = failed.length ? '<p class="dre-intro" style="color:var(--bad);">Não consegui ler ' + failed.map(a => ccEsc(a.name)).join(', ') + ' agora' + (failed[0].status ? ' (status ' + failed[0].status + ')' : '') + '. As outras contas aparecem normalmente.</p>' : '';
-    const note = '<p class="dre-intro tb-fresh">Dados do MGID no fuso da conta. Conversões e receita aqui são só as que o MGID mede; as vendas do RedTrack entram numa próxima etapa.</p>';
+    const note = '<p class="dre-intro tb-fresh">Dados do MGID no fuso da conta.' + (d.revenueSource === 'redtrack' ? ' O valor de conversão (e lucro e ROAS) de campanhas e anúncios vem do RedTrack; por site, o MGID não informa valor.' : ' O valor de conversão é só o que o MGID mede (o RedTrack não está ligado a esta conta).') + '</p>';
     if (mode === 'dash') {
       const t = tbSum(d.accounts.map(a => a.total));
       const cards = [['Gasto', fmtUSD(t.spent)], ['Cliques', tbInt(t.clicks)], ['CPC médio', fmtUSD(t.cpc)], ['Conversões', tbInt(t.conversions)], ['CPA', t.cpa === null ? '–' : fmtUSD(t.cpa)]];

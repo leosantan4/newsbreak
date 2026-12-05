@@ -503,10 +503,10 @@ function redtrackAccountKey(source) {
   return null;
 }
 
-async function rtFetchReport(env, dateFrom, dateTo) {
+async function rtFetchReport(env, dateFrom, dateTo, group) {
   const qs = new URLSearchParams({
     api_key: env.REDTRACK_API_KEY,
-    group: "source,date",
+    group: group || "source,date",
     date_from: dateFrom,
     date_to: dateTo,
     timezone: "America/Sao_Paulo",
@@ -1774,14 +1774,33 @@ async function mgidCampaigns(conn) {
 function mgidPublic(c) { return { id: c.id, name: c.name, tool: "mgid", clientId: c.clientId || "", tokenTail: String(c.token || "").slice(-4), createdAt: c.createdAt || null }; }
 async function mgidConns(env) { return (await loadConnections(env)).mgid || []; }
 
+
+// sales + revenue per MGID campaign / ad as RedTrack sees them: the tracking link carries sub1={campaign_id} and sub2={teaser_id}.
+// null when RedTrack is not connected or fails (the MGID numbers stay as they are then).
+async function rtMgidSales(env, from, to, group) {
+  try {
+    const ke = await keyedEnv(env);
+    if (!ke.REDTRACK_API_KEY) return null;
+    const map = {};
+    for (const r of await rtFetchReport(ke, from, to, group)) {
+      const k = String(r[group] != null ? r[group] : "").trim();
+      if (!/^\d{3,20}$/.test(k)) continue;
+      const cur = map[k] || (map[k] = { venda: 0, fat: 0 });
+      cur.venda += Number(r.convtype1) || 0; cur.fat += Number(r.revenuetype1) || 0;
+    }
+    return map;
+  } catch { return null; }
+}
 async function computeMgidOverview(env, from, to) {
   const conns = await mgidConns(env);
+  const rt = await rtMgidSales(env, from, to, "sub1");
   const accounts = await Promise.all(conns.map(async (conn) => {
     try {
       const [camps, rep] = await Promise.all([mgidCampaigns(conn), mgidReport(conn, from, to, ["campaignId"])]);
       const byId = {};
       for (const r of rep) byId[String(r.campaignId)] = mgMetrics(r);
       const list = camps.map((c) => ({ ...c, ...(byId[c.id] || mgMetrics({})) }));
+      if (rt) list.forEach((c) => { const x = rt[c.id]; c.revenue = round2(x ? x.fat : 0); c.rtVenda = x ? x.venda : 0; });
       const total = mgMetrics({ spent: list.reduce((x, c) => x + c.spent, 0), clicks: list.reduce((x, c) => x + c.clicks, 0), impressions: list.reduce((x, c) => x + c.impressions, 0), conversionsBuy: list.reduce((x, c) => x + c.conversions, 0), conversionsDecision: list.reduce((x, c) => x + (c.ic || 0), 0), revenue: list.reduce((x, c) => x + c.revenue, 0) });
       return { id: conn.id, name: conn.name, ok: true, campaigns: list, total };
     } catch (err) {
@@ -1789,7 +1808,7 @@ async function computeMgidOverview(env, from, to) {
       return { id: conn.id, name: conn.name, ok: false, status: st ? Number(st) : null, error: m.slice(0, 160), campaigns: [], total: mgMetrics({}) };
     }
   }));
-  return { from, to, generatedAt: new Date().toISOString(), accounts };
+  return { from, to, generatedAt: new Date().toISOString(), revenueSource: rt ? "redtrack" : "mgid", accounts };
 }
 
 function mgTeaser(t, conn) {
@@ -1820,10 +1839,11 @@ async function computeMgidTeasers(env, from, to, connId, campaignId) {
     return list;
   })();
   const repP = mgidReport(conn, from, to, ["teaserId"], { campaigns: [campaignId] }).catch(() => []);
-  const [list, rep] = await Promise.all([listP, repP]);
+  const rtP = rtMgidSales(env, from, to, "sub2");
+  const [list, rep, rt] = await Promise.all([listP, repP, rtP]);
   const byId = {};
   for (const r of rep) byId[String(r.teaserId)] = mgMetrics(r);
-  return { from, to, teasers: list.map((t) => ({ ...mgTeaser(t, conn), ...(byId[String(t.id)] || mgMetrics({})) })) };
+  return { from, to, revenueSource: rt ? "redtrack" : "mgid", teasers: list.map((t) => { const o = { ...mgTeaser(t, conn), ...(byId[String(t.id)] || mgMetrics({})) }; if (rt) { const x = rt[String(t.id)]; o.revenue = round2(x ? x.fat : 0); o.rtVenda = x ? x.venda : 0; } return o; }) };
 }
 // per campaign: the ids behind the source names (the report only says the name) and what the campaign's sources filter currently does
 async function mgidSourceFilter(conn, campaignId) {
