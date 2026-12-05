@@ -1808,6 +1808,7 @@
   .ct-tabbar{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; padding:0 18px 10px;}
   .ct-tabbar .tabs{margin:0;}
   .ct-chip{display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500; padding:3px 6px 3px 10px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
+  .mg-chip-txt{max-width:420px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .ct-chip button{border:none; background:none; color:var(--muted); cursor:pointer; padding:0 4px; font-size:13px;}
   .ctable input[type=checkbox]{accent-color:var(--accent);}
   .ct-budget input.adset-budget-input{width:74px;}
@@ -3314,7 +3315,9 @@
     const niSel = '<select class="camp-search" title="Nicho" data-mg-niche><option value="all">Todos os nichos</option>' + Object.keys(nset).sort().map(n => '<option value="' + ccEsc(n) + '"' + (mgNicheF === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '<option value="none"' + (mgNicheF === 'none' ? ' selected' : '') + '>Sem nicho no nome</option></select>';
     const stSel = '<select class="camp-search" title="Status" data-mg-status>' + [['all', 'Todos os status'], ['active', 'Ativos'], ['inactive', 'Pausados'], ['limit', 'Limite atingido'], ['ended', 'Encerrados']].map(o => '<option value="' + o[0] + '"' + (mgStatusF === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
     const colsBtn = '<div class="ct-cols-wrap"><button type="button" class="select-all-btn" data-mg-colsbtn>Colunas</button><div class="ct-cols-panel" data-mg-colspanel hidden>' + MG_COLS.map(k => '<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px;cursor:pointer;"><input type="checkbox" data-mg-col="' + k[0] + '"' + (mgColsOff.indexOf(k[0]) === -1 ? ' checked' : '') + '> ' + k[1] + '</label>').join('') + '</div></div>';
-    const nSelC = mgSelCamps(d).length, campChip = nSelC && mgTab !== 'campanhas' ? '<span class="ct-chip">' + nSelC + ' campanha' + (nSelC === 1 ? '' : 's') + ' selecionada' + (nSelC === 1 ? '' : 's') + ' <button type="button" data-mg-clear title="Tirar o filtro">✕</button></span>' : '';
+    const selCs = mgSelCamps(d), nSelC = selCs.length, selNames = selCs.map(c => c.name || ('ID ' + c.id));
+    const chipTxt = nSelC === 1 ? selNames[0] : nSelC === 2 ? selNames.join(' · ') : nSelC ? selNames[0] + ' +' + (nSelC - 1) : '';
+    const campChip = nSelC && mgTab !== 'campanhas' ? '<span class="ct-chip" title="' + ccEsc(nSelC + (nSelC === 1 ? ' campanha selecionada: ' : ' campanhas selecionadas: ') + selNames.join(' | ')) + '"><span class="mg-chip-txt">' + ccEsc(chipTxt) + '</span> <button type="button" data-mg-clear title="Tirar o filtro">✕</button></span>' : '';
     return warn + '<div class="ct-toolbar" style="padding:0 0 12px;"><input type="text" class="camp-search ct-search" data-mg-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(mgSearch) + '"><div data-mg-drp-slot></div>' +
       (isC ? '<label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" data-mg-spent' + (mgSpentOnly ? ' checked' : '') + '> Só com gasto</label>' + stSel : '') + accSel + (isC ? niSel + colsBtn : '') + '</div>' +
       '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (mgTab === t[0] ? ' active' : '') + '" data-mg-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + mgCampRows(d).length + '</span>' : '') + '</button>').join('') + '</div>' + campChip + '<div class="ct-bulk" id="mgBulk" hidden></div></div><div id="mgTableBox">' + mgBody(ov) + '</div><div class="cell-muted" id="mgMsg" style="margin-top:8px;font-size:12.5px;"></div>' + note;
