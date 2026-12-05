@@ -2133,6 +2133,144 @@ async function runTaboolaRules(env, opts) {
 }
 
 
+// block / unblock sources of one campaign: "block" = add to the blacklist, or take off the list when the campaign uses a whitelist ("only these")
+async function mgidSetSourceBlocked(env, conn, camp, sids, blocked) {
+  const cl = encodeURIComponent(conn.clientId), data = sids.map((x) => ({ sourceId: x })), base = `/account/${cl}/campaigns/${camp}/sources/filters`;
+  const cur = await mgidSourceFilter(conn, camp);
+  let action;
+  if (blocked) {
+    if (cur.filterType === "only") { await mgidFetch(conn, base + "/batch-delete", { method: "PATCH", body: { data } }); action = "removed_from_whitelist"; }
+    else { await mgidFetch(conn, base, { method: "PATCH", body: { filterType: "except", data } }); action = "added_to_blacklist"; }
+  } else {
+    if (cur.filterType === "off") action = "nothing_to_do";
+    else if (cur.filterType === "only") { await mgidFetch(conn, base, { method: "PATCH", body: { filterType: "only", data } }); action = "added_to_whitelist"; }
+    else { await mgidFetch(conn, base + "/batch-delete", { method: "PATCH", body: { data } }); action = "removed_from_blacklist"; }
+  }
+  await env.COSTS_KV.put("mgid_ver", String(Date.now()));
+  return { filterType: cur.filterType, action };
+}
+
+// ---- MGID rules: conditions per SITE inside a campaign (the sites of MGID play the role of NewsBreak's ad sets). Same engine modes as Taboola ----
+// Mode (KV mgid_engine_mode): "off" | "notify" (default: only logs/warns what it WOULD do) | "on" (acts).
+const MGR_METRICS = ["cost", "clicks", "impressions", "ic", "custoIc", "conversions", "cpa", "cpc", "ctr"];
+async function mgrLoadRules(env) {
+  const raw = await env.COSTS_KV.get("mgid_rules");
+  if (!raw) return [];
+  try { return JSON.parse(raw); } catch { return []; }
+}
+async function mgrMode(env) {
+  const m = await env.COSTS_KV.get("mgid_engine_mode");
+  return m === "on" || m === "off" ? m : "notify";
+}
+function mgrClean(b, existingId) {
+  const name = String((b && b.name) || "").trim().slice(0, 120);
+  if (!name) return { error: "name_required" };
+  const rule = { id: existingId || String(b.id || crypto.randomUUID()).slice(0, 60), type: "site_optimize", name, enabled: b.enabled !== false, notify: b.notify !== false, accounts: [] };
+  if (Array.isArray(b.accounts)) rule.accounts = b.accounts.slice(0, 20).map((x) => String(x).slice(0, 120));
+  const conds = Array.isArray(b.conditions) ? b.conditions : [];
+  if (!conds.length || conds.length > 8) return { error: "conditions_invalid" };
+  rule.conditions = [];
+  for (const c of conds) {
+    if (!c || MGR_METRICS.indexOf(c.metric) === -1 || TBR_OPS.indexOf(c.op) === -1 || !isFinite(Number(c.value))) return { error: "condition_invalid" };
+    rule.conditions.push({ metric: c.metric, op: c.op, value: Number(c.value), join: c.join === "or" ? "or" : "and" });
+  }
+  const act = b.action && b.action.type;
+  if (TBR_ACTIONS.indexOf(act) === -1) return { error: "action_invalid" };
+  rule.action = { type: act };
+  return { rule };
+}
+function mgrMetrics(r) {
+  const x = mgMetrics(r);
+  return { cost: x.spent, clicks: x.clicks, impressions: x.impressions, ic: x.ic, custoIc: x.ic ? round2(x.spent / x.ic) : null, conversions: x.conversions, cpa: x.cpa, cpc: x.cpc, ctr: x.ctr };
+}
+
+// What would every enabled rule do right now? (reads only; `state` filters what was already handled unless ignoreState)
+async function planMgidRules(env, rules, state, ignoreState) {
+  const conns = await mgidConns(env);
+  const today = todayKeySaoPaulo(), from = shiftDayKeySP(today, -29);
+  const plan = []; let evaluated = 0;
+  const active = rules.filter((r) => r.enabled);
+  const done = (k) => !ignoreState && state.done && state.done[k];
+  const simmed = (k) => !ignoreState && state.sim && state.sim[k];
+  for (const conn of conns) {
+    const mine = active.filter((r) => !r.accounts || !r.accounts.length || r.accounts.includes(conn.id));
+    if (!mine.length) continue;
+    let camps; try { camps = await mgidCampaigns(conn); } catch { continue; }
+    for (const c of camps.filter((x) => x.running && !x.blockedByClient)) {
+      let rows; try {
+        rows = await getCached(env, `mgr_life:${conn.id}:${c.id}:${today}`, 240, async () => (await mgidReport(conn, from, today, ["source"], { campaigns: [c.id] })).map((r) => ({ name: String(r.source != null ? r.source : ""), m: mgrMetrics(r) })));
+      } catch { continue; }
+      const hits = [];
+      for (const r of rows) {
+        evaluated++;
+        if (!r.name) continue;
+        for (const rule of mine) {
+          if (!tbrMatches(rule, r.m)) continue;
+          const key = `${rule.id}:${conn.id}:${c.id}:${r.name.toLowerCase()}`;
+          if (done(key)) continue;
+          hits.push({ rule, r, key }); break;
+        }
+      }
+      if (!hits.length) continue;
+      // the codes behind the names and what the campaign filter already blocks (only when something matched)
+      let ids = null, flt = null; try { [ids, flt] = await Promise.all([mgidSourceIds(conn, c.id, from, today), mgidSourceFilter(conn, c.id)]); } catch { /* acts without the code: reported as an error */ }
+      for (const h of hits) {
+        const sid = ids ? ids.get(h.r.name.trim().toLowerCase()) : undefined;
+        const already = sid != null && flt && (flt.filterType === "except" ? flt.ids.has(sid) : flt.filterType === "only" ? !flt.ids.has(sid) : false);
+        if (already) continue;
+        plan.push({ kind: h.rule.action.type === "block_site" ? "block_campaign_site" : "notify", rule: h.rule, conn, account: conn.id, accountName: conn.name, campaignId: String(c.id), campaign: c.name, siteId: sid != null ? sid : null, site: h.r.name, metrics: h.r.m, key: h.key, simulated: !!simmed(h.key) });
+      }
+    }
+  }
+  return { plan, evaluated };
+}
+
+async function runMgidRules(env, opts) {
+  const mode = await mgrMode(env);
+  if (mode === "off") return { ran: false, reason: "off" };
+  let rules = await mgrLoadRules(env);
+  if (opts && opts.onlyRuleId) rules = rules.filter((r) => r.id === opts.onlyRuleId).map((r) => ({ ...r, enabled: true })); // manual run: works even when the rule is paused
+  if (!rules.some((r) => r.enabled)) return { ran: false };
+  if (!(await mgidConns(env)).length) return { ran: false };
+  const stRaw = await env.COSTS_KV.get("mgid_rules_state");
+  const state = stRaw ? JSON.parse(stRaw) : {};
+  state.done = state.done || {}; state.sim = state.sim || {};
+  const { plan, evaluated } = await planMgidRules(env, rules, state, false);
+  if (!plan.length) return { ran: true, evaluated, actions: 0, mode };
+  const logRaw = await env.COSTS_KV.get("mgid_rules_log");
+  const log = logRaw ? JSON.parse(logRaw) : [];
+  const lines = [];
+  const fresh = plan.filter((p) => !(mode === "notify" && p.simulated));
+  const failedKeys = new Set();
+  if (mode === "on") {
+    // one write per campaign
+    const byCamp = new Map();
+    for (const p of fresh.filter((x) => x.kind === "block_campaign_site")) {
+      if (p.siteId == null) { p.error = "não achei o código do site no MGID"; failedKeys.add(p.key); continue; }
+      const k = p.conn.id + ":" + p.campaignId; const l = byCamp.get(k) || []; l.push(p); byCamp.set(k, l);
+    }
+    for (const list of byCamp.values()) {
+      try { await mgidSetSourceBlocked(env, list[0].conn, list[0].campaignId, [...new Set(list.map((p) => p.siteId))], true); }
+      catch (e) { list.forEach((p) => { p.error = String((e && e.message) || e).slice(0, 200); failedKeys.add(p.key); }); }
+    }
+  }
+  for (const p of fresh) {
+    const failed = failedKeys.has(p.key);
+    const entry = { at: Date.now(), ruleId: p.rule.id, ruleName: p.rule.name, kind: p.kind, account: p.accountName, campaign: p.campaign, site: p.site, siteId: p.siteId, metrics: p.metrics,
+      result: failed ? "erro" : (mode === "on" ? "feito" : "simulado"), detail: failed ? p.error : (mode === "on" ? (p.kind === "notify" ? "aviso" : "site bloqueado") : "só aviso: teria " + (p.kind === "notify" ? "avisado" : "bloqueado na campanha")) };
+    log.unshift(entry);
+    if (!failed) { if (mode === "on") state.done[p.key] = Date.now(); else state.sim[p.key] = Date.now(); }
+    if (p.rule.notify !== false || p.kind === "notify" || failed) lines.push((failed ? "FALHOU: " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.campaign + " (" + p.rule.name + ", " + p.metrics.clicks + " cliques, $" + Number(p.metrics.cost).toFixed(2) + ")");
+  }
+  if (fresh.length) {
+    await env.COSTS_KV.put("mgid_rules_state", JSON.stringify(state));
+    await env.COSTS_KV.put("mgid_rules_log", JSON.stringify(log.slice(0, 200)));
+    if (lines.length) await sendPush(env, "MGID" + (mode === "notify" ? " (só aviso)" : "") + ": " + lines.length + (lines.length === 1 ? " site" : " sites"), lines.slice(0, 6).join("\n"), "rules");
+  }
+  return { ran: true, evaluated, actions: fresh.length, mode };
+}
+
+
 // ---- Ranking: daily per-ad snapshots (KV rk:<day>), joined with ad identity (rk_meta) and a campaign->niche map ----
 const RK_RANGES = { "7": 7, "30": 30, "all": 100000 };
 
@@ -2570,7 +2708,7 @@ function logBrt(epoch) {
   return day + " " + hm + " BRT";
 }
 // Routes that only read, preview or test (POST but harmless) or that are view preferences: never logged as actions.
-const LOG_SKIP = [/^\/nb\/ads-detail$/, /^\/nb\/upload-asset$/, /^\/rules\/preview$/, /^\/connections\/test$/, /^\/integrations\/test$/, /^\/push\/test$/, /^\/push-test$/, /^\/col-presets/, /^\/log/, /preview$/];
+const LOG_SKIP = [/^\/nb\/ads-detail$/, /^\/nb\/upload-asset$/, /^\/rules\/preview$/, /^\/mgid\/rules\/preview$/, /^\/connections\/test$/, /^\/integrations\/test$/, /^\/push\/test$/, /^\/push-test$/, /^\/col-presets/, /^\/log/, /preview$/];
 const LOG_AD_FIELDS = { headline: "título", description: "descrição", brandName: "marca", assetUrl: "criativo", imageUrl: "criativo", videoUrl: "criativo", clickThroughUrl: "link", callToAction: "botão", logoUrl: "logo" };
 // Turns a write request into one readable event (or null = not worth logging when it worked).
 function describeAction(method, path, body, camps, rj, ok) {
@@ -2598,6 +2736,7 @@ function describeAction(method, path, body, camps, rj, ok) {
   if (path === "/integrations" || path.startsWith("/integrations/")) return { type: "contas", label: method === "DELETE" ? "Removeu uma integração" : "Salvou chave de integração", item: b.key || decodeURIComponent(path.split("/")[2] || "") };
   if (path.startsWith("/connections")) return { type: "contas", label: method === "DELETE" ? "Removeu conexão" : "Adicionou conexão", item: b.name || "" };
   if (path === "/push/recipients" || path.startsWith("/push/recipients/")) return { type: "notificacoes", label: method === "DELETE" ? "Removeu pessoa das notificações" : "Salvou pessoa nas notificações", item: b.name || "" };
+  if (path.startsWith("/mgid/rules")) return { type: "regras", label: "MGID: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : path.endsWith("/mode") ? "mudou o modo das regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "campaign-bid": "mudou o lance da campanha", "teaser-cpc": "mudou o CPC do anúncio", "create-campaign": "criou a campanha (" + ((b.teasers || []).length) + " anúncio(s))", "create-teasers": "adicionou anúncios à campanha" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || b.name || b.campaignId || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.price != null ? "US$" + b.price : "") }; }
   if (path.startsWith("/taboola/rules")) return { type: "regras", label: "Taboola: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/library")) return { type: "galeria", label: method === "DELETE" ? "Excluiu da galeria" : path.endsWith("/rename") ? "Renomeou na galeria" : path.endsWith("/category") ? "Mudou categoria na galeria" : "Enviou para a galeria", item: b.name || "" };
@@ -2673,6 +2812,7 @@ export default {
         }
       } catch (e) { note += "; rank_erro:" + String((e && e.message) || e).slice(0, 120); }
       try { const tr = await runTaboolaRules(env); if (tr && tr.ran) note += "; tb_regras_eval:" + tr.evaluated + " tb_acoes:" + tr.actions; } catch (e) { note += "; tb_regras_erro:" + String((e && e.message) || e).slice(0, 120); }
+      try { const mr = await runMgidRules(env); if (mr && mr.ran) note += "; mg_regras_eval:" + mr.evaluated + " mg_acoes:" + mr.actions; } catch (e) { note += "; mg_regras_erro:" + String((e && e.message) || e).slice(0, 120); }
       await env.COSTS_KV.put("cron_heartbeat", JSON.stringify({ at: started, ms: Date.now() - started, note }));
     })());
   },
@@ -3945,6 +4085,51 @@ async function handleRequest(request, env) {
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 
+    if (url.pathname.startsWith("/mgid/rules") && ["GET", "POST", "DELETE"].includes(request.method)) {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      const sub = url.pathname.split("/")[3] || "";
+      if (request.method === "GET" && !sub) {
+        const logRaw = await env.COSTS_KV.get("mgid_rules_log");
+        return json({ rules: await mgrLoadRules(env), mode: await mgrMode(env), log: (logRaw ? JSON.parse(logRaw) : []).slice(0, 100) }, 200, origin);
+      }
+      if (request.method === "POST" && sub && url.pathname.split("/")[4] === "run") {
+        try { return json(await runMgidRules(env, { onlyRuleId: decodeURIComponent(sub) }), 200, origin); }
+        catch (e) { return json({ error: "run_failed", detail: String((e && e.message) || e).slice(0, 200) }, 502, origin); }
+      }
+      if (request.method === "POST" && sub === "mode") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+        const m = body && body.mode;
+        if (!["off", "notify", "on"].includes(m)) return json({ error: "mode_invalid" }, 400, origin);
+        await env.COSTS_KV.put("mgid_engine_mode", m);
+        return json({ mode: m }, 200, origin);
+      }
+      if (request.method === "POST" && sub === "preview") {
+        try {
+          const { plan, evaluated } = await planMgidRules(env, await mgrLoadRules(env), {}, true);
+          return json({ evaluated, mode: await mgrMode(env), wouldDo: plan.map((p) => ({ rule: p.rule.name, action: p.kind, account: p.accountName, campaign: p.campaign, site: p.site, metrics: p.metrics })) }, 200, origin);
+        } catch (e) { return json({ error: "preview_failed", detail: String((e && e.message) || e).slice(0, 200) }, 502, origin); }
+      }
+      if (request.method === "POST" && !sub) {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+        const rules = await mgrLoadRules(env);
+        const idx = body && body.id ? rules.findIndex((r) => r.id === body.id) : -1;
+        const cleaned = mgrClean(body || {}, idx >= 0 ? rules[idx].id : null);
+        if (cleaned.error) return json({ error: cleaned.error }, 400, origin);
+        if (idx >= 0) rules[idx] = cleaned.rule; else rules.push(cleaned.rule);
+        if (rules.length > 60) return json({ error: "too_many_rules" }, 400, origin);
+        await env.COSTS_KV.put("mgid_rules", JSON.stringify(rules));
+        return json({ rules }, 200, origin);
+      }
+      if (request.method === "DELETE" && sub) {
+        const rid = decodeURIComponent(sub);
+        const rules = (await mgrLoadRules(env)).filter((r) => r.id !== rid);
+        await env.COSTS_KV.put("mgid_rules", JSON.stringify(rules));
+        return json({ rules }, 200, origin);
+      }
+      return json({ error: "not_found" }, 404, origin);
+    }
+
     if (url.pathname === "/mgid/source-block" && request.method === "POST") {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
@@ -3955,21 +4140,9 @@ async function handleRequest(request, env) {
       const camp = String((body && body.campaign) || ""), blocked = body && body.blocked;
       const sids = Array.isArray(body && body.sourceIds) ? [...new Set(body.sourceIds.map(Number))] : [];
       if (!/^\d{1,20}$/.test(camp) || typeof blocked !== "boolean" || !sids.length || sids.length > 200 || sids.some((x) => !Number.isInteger(x) || x <= 0)) return json({ error: "invalid_fields" }, 400, origin);
-      const cl = encodeURIComponent(conn.clientId), data = sids.map((x) => ({ sourceId: x })), base = `/account/${cl}/campaigns/${camp}/sources/filters`;
       try {
-        // read first: "block" means add to a blacklist, but if the campaign uses a whitelist ("only these") it means taking it off the list
-        const cur = await mgidSourceFilter(conn, camp);
-        let action;
-        if (blocked) {
-          if (cur.filterType === "only") { await mgidFetch(conn, base + "/batch-delete", { method: "PATCH", body: { data } }); action = "removed_from_whitelist"; }
-          else { await mgidFetch(conn, base, { method: "PATCH", body: { filterType: "except", data } }); action = "added_to_blacklist"; }
-        } else {
-          if (cur.filterType === "off") action = "nothing_to_do";
-          else if (cur.filterType === "only") { await mgidFetch(conn, base, { method: "PATCH", body: { filterType: "only", data } }); action = "added_to_whitelist"; }
-          else { await mgidFetch(conn, base + "/batch-delete", { method: "PATCH", body: { data } }); action = "removed_from_blacklist"; }
-        }
-        await env.COSTS_KV.put("mgid_ver", String(Date.now()));
-        return json({ ok: true, filterType: cur.filterType, action }, 200, origin);
+        const r = await mgidSetSourceBlocked(env, conn, camp, sids, blocked);
+        return json({ ok: true, filterType: r.filterType, action: r.action }, 200, origin);
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 

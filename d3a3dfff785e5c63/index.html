@@ -4046,6 +4046,122 @@
   }
   function mgCreateUnmount(el){ el.classList.remove('mgc-host'); el.classList.add('empty-state'); const pp = document.getElementById('criarOtherPanel'); if (pp) pp.classList.remove('mgc-bare'); }
 
+  // ---------- MGID: Regras — duas seções separadas: "Regras condicionais" (por site, como no NB) e "Regras de sites" (bloqueio por nome na conta) ----------
+  let mgrData = null, mgrErr = '', mgrPreview = null, mgrBusy = false;
+  const MGR_METRIC_LABEL = { cost: 'Gasto ($)', clicks: 'Cliques', impressions: 'Impressões', ic: 'Checkouts (IC)', custoIc: 'Custo por IC ($)', conversions: 'Conversões (vendas)', cpa: 'CPA ($)', cpc: 'CPC ($)', ctr: 'CTR (%)' };
+  const MGR_MODES = [['off', 'Desligado', 'Não avalia nada.'], ['notify', 'Só avisar', 'Avalia e avisa no celular o que FARIA, sem mexer em nada no MGID.'], ['on', 'Agir', 'Bloqueia de verdade no MGID.']];
+  const MGR_IC = {
+    play: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    del: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'
+  };
+  function mgrApi(path, method, body){
+    return fetch(MG_API + 'rules' + (path || ''), { method: method || 'GET', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: body ? JSON.stringify(body) : undefined })
+      .then(r => r.json().then(j => { if (!r.ok || j.error) throw new Error(j.error || 'falhou'); return j; }));
+  }
+  function mgrLoad(){ return mgrApi().then(j => { mgrData = j; mgrErr = ''; }).catch(e => { mgrErr = friendlyError(e.message); }).finally(() => { if (view === 'regras') renderSourcePanels(); }); }
+  function mgrErrText(code){ return ({ patterns_invalid: 'Informe pelo menos um prefixo (2 a 60 letras).', name_required: 'Dê um nome à regra.', conditions_invalid: 'Adicione pelo menos uma condição.', condition_invalid: 'Confira os valores das condições.', too_many_rules: 'Limite de regras atingido.' })[code] || friendlyError(code); }
+  function mgrAccounts(){ const ov = mgGet('overview'); return ov.data ? ov.data.accounts.map(a => ({ id: a.id, name: a.name })) : []; }
+  function mgrCondText(c){ return MGR_METRIC_LABEL[c.metric] + ' ' + c.op + ' ' + c.value; }
+  function mgrScopeText(r){ const n = (r.accounts || []).length; return n ? n + (n === 1 ? ' conta' : ' contas') : 'Todas as contas'; }
+  function mgrSheet(inner){
+    const el = document.createElement('div'); el.className = 'assign-sheet'; el.innerHTML = '<div class="assign-sheet-card rej-card" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto;">' + inner + '</div>';
+    el.addEventListener('click', e => { if (e.target === el) el.remove(); });
+    document.body.appendChild(el); return el;
+  }
+  function mgrAccPicker(selected){
+    const accs = mgrAccounts();
+    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify" style="margin:4px 0;"><input type="checkbox" data-mgr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify" style="margin:4px 0 4px 18px;"><input type="checkbox" data-mgr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
+  }
+  function mgrReadAccs(root){
+    if (root.querySelector('[data-mgr-allacc]').checked) return [];
+    return [...root.querySelectorAll('[data-mgr-acc]')].filter(c => c.checked).map(c => c.dataset.mgrAcc);
+  }
+  function mgrWireAccs(root){
+    const all = root.querySelector('[data-mgr-allacc]'), each = [...root.querySelectorAll('[data-mgr-acc]')];
+    all.addEventListener('change', () => { if (all.checked) each.forEach(c => { c.checked = false; }); });
+    each.forEach(c => c.addEventListener('change', () => { if (c.checked) all.checked = false; else if (!each.some(x => x.checked)) all.checked = true; }));
+  }
+  // ----- editor: regra condicional -----
+  function mgrCondRow(c, first){
+    const sel = (attr, opts, cur) => '<select ' + attr + '>' + opts.map(o => '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    return '<div class="rule-cond">' + (first ? '<span class="cell-muted" style="font-size:12.5px;">Se</span>' : sel('data-cond="join"', [['and', 'E'], ['or', 'OU']], c.join)) + sel('data-cond="metric"', Object.keys(MGR_METRIC_LABEL).map(k => [k, MGR_METRIC_LABEL[k]]), c.metric) + sel('data-cond="op"', ['>', '>=', '<', '<=', '='].map(x => [x, x]), c.op) + '<input type="number" step="any" data-cond="value" value="' + ccEsc(c.value) + '"><button type="button" data-cond-del title="Tirar">×</button></div>';
+  }
+  function openMgrCondSheet(rule){
+    const r = rule || { name: '', accounts: [], conditions: [{ metric: 'cost', op: '>=', value: 50, join: 'and' }, { metric: 'conversions', op: '=', value: 0, join: 'and' }], action: { type: 'block_site' }, notify: true, enabled: true };
+    const el = mgrSheet('<div class="assign-sheet-title">' + (rule ? 'Editar regra condicional' : 'Nova regra condicional') + '</div>' +
+      '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: Site gastou $50 sem venda" value="' + ccEsc(r.name) + '"></label></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + mgrAccPicker(r.accounts) + '</div></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Quando (E = as duas ao mesmo tempo · OU = basta uma) — sobre os últimos 30 dias do site dentro da campanha</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Então</div><div class="rule-grid"><label>Ação <select data-f="action"><option value="block_site"' + (r.action.type === 'block_site' ? ' selected' : '') + '>Bloquear o site nessa campanha</option><option value="notify"' + (r.action.type === 'notify' ? ' selected' : '') + '>Só avisar (sem fazer nada)</option></select></label></div>' +
+      '<label class="rule-notify"><input type="checkbox" data-f="notify"' + (r.notify !== false ? ' checked' : '') + '> Receber notificação no celular quando a regra agir</label></div>' +
+      '<div class="rej-summary" data-msg></div><button type="button" class="assign-sheet-close" data-save>Salvar regra</button><button type="button" class="rename-cancel" data-close>Fechar</button>');
+    mgrWireAccs(el);
+    let conds = r.conditions.map(c => ({ ...c }));
+    const box = el.querySelector('[data-conds]');
+    const readConds = () => [...box.querySelectorAll('.rule-cond')].map((row, i) => ({ metric: row.querySelector('[data-cond=metric]').value, op: row.querySelector('[data-cond=op]').value, value: Number(row.querySelector('[data-cond=value]').value), join: i === 0 ? 'and' : row.querySelector('[data-cond=join]').value }));
+    const drawConds = () => { box.innerHTML = conds.map((c, i) => mgrCondRow(c, i === 0)).join(''); box.querySelectorAll('[data-cond-del]').forEach(b => b.addEventListener('click', () => { if (conds.length > 1) { conds = readConds(); conds.splice([...box.children].indexOf(b.closest('.rule-cond')), 1); drawConds(); } })); };
+    drawConds();
+    el.querySelector('[data-addcond]').addEventListener('click', () => { if (conds.length < 8) { conds = readConds(); conds.push({ metric: 'clicks', op: '>=', value: 10, join: 'and' }); drawConds(); } });
+    el.querySelector('[data-close]').addEventListener('click', () => el.remove());
+    el.querySelector('[data-save]').addEventListener('click', () => {
+      const msg = el.querySelector('[data-msg]'); msg.textContent = 'Salvando…';
+      const act = el.querySelector('[data-f=action]').value;
+      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: mgrReadAccs(el), conditions: readConds(), action: { type: act }, notify: act === 'notify' ? true : el.querySelector('[data-f=notify]').checked };
+      mgrApi('', 'POST', body).then(() => mgrLoad()).then(() => el.remove()).catch(e => { msg.textContent = mgrErrText(e.message); });
+    });
+  }
+  function openMgrHistory(ruleId){
+    const rows = (mgrData.log || []).filter(l => l.kind !== 'block_account' && (!ruleId || l.ruleId === ruleId));
+    const el = mgrSheet('<div class="assign-sheet-title">Histórico</div><div data-body>' + (rows.length ? '<div class="table-scroll"><table style="min-width:520px"><thead><tr><th style="text-align:left;">Quando</th><th style="text-align:left;">Regra</th><th style="text-align:left;">Site / campanha</th><th>Cliques</th><th>Gasto</th><th style="text-align:left;">Resultado</th></tr></thead><tbody>' + rows.slice(0, 60).map(l => '<tr><td style="text-align:left;">' + new Date(l.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</td><td style="text-align:left;">' + ccEsc(l.ruleName) + '</td><td style="text-align:left;"><b>' + ccEsc(l.site) + '</b><div class="cell-muted" style="font-size:11.5px;">' + ccEsc(l.account) + (l.campaign ? ' · ' + ccEsc(l.campaign) : '') + '</div></td><td class="num">' + tbInt(l.metrics.clicks) + '</td><td class="num">' + fmtUSD(l.metrics.cost) + '</td><td style="text-align:left;">' + tbChip(l.result, l.result === 'feito' ? 'act' : l.result === 'erro' ? 'warn' : '') + ' <span class="cell-muted">' + ccEsc(l.detail || '') + '</span></td></tr>').join('') + '</tbody></table></div>' : '<div class="empty-state">Nenhuma ação ainda.</div>') + '</div><button type="button" class="rename-cancel" data-close>Fechar</button>');
+    el.querySelector('[data-close]').addEventListener('click', () => el.remove());
+  }
+  // ----- telas -----
+  function mgrCondHtml(){
+    const rules = mgrData.rules.filter(r => r.type === 'site_optimize');
+    const prev = mgrPreview ? '<section class="panel" style="margin:12px 18px 0;"><div class="step-head"><div class="step-head-left"><span class="step-title" style="font-size:14px;">Teste agora (nada é executado)</span></div></div><div class="rules-pad" style="padding:6px 16px 14px;">' + (mgrPreview.wouldDo.filter(w => w.action !== 'block_account').length ? mgrPreview.wouldDo.filter(w => w.action !== 'block_account').map(w => '<div class="rule-line">' + ccEsc(w.site) + ' · ' + ccEsc(w.account) + (w.campaign ? ' · ' + ccEsc(w.campaign) : '') + ' — ' + (w.action === 'block_campaign_site' ? 'bloquear na campanha' : 'avisar') + ' (' + ccEsc(w.rule) + ', ' + w.metrics.clicks + ' cliques, $' + w.metrics.cost + ')</div>').join('') : '<div class="rule-line cell-muted">Agora nenhuma regra condicional faria nada.</div>') + '</div></section>' : '';
+    return '<div class="step-head"><div class="step-head-left"><span class="step-title">Regras condicionais</span></div><div class="rules-head-actions"><button type="button" class="select-all-btn" data-mgr-preview' + (mgrBusy ? ' disabled' : '') + '>' + (mgrBusy ? 'Verificando…' : 'Testar agora') + '</button><button type="button" class="select-all-btn" data-mgr-hist>Histórico</button><button type="button" class="rej-edit-btn" data-mgr-new-cond>Nova regra</button></div><span class="step-desc">Cada regra olha o <b>site</b> dentro da campanha (nunca a campanha), a cada minuto, com os números acumulados dos últimos 30 dias. O MGID pode atrasar alguns minutos nos números.</span></div>' + prev +
+      (rules.length ? rules.map(r => '<div class="rule-row' + (r.enabled ? '' : ' off') + '"><div><div class="rule-name">' + ccEsc(r.name) + '</div><div class="rule-line">' + r.conditions.map((c, i) => (i ? '<span class="rule-join">' + (c.join === 'or' ? 'OU' : 'E') + '</span>' : '') + '<span class="rule-chip">' + ccEsc(mgrCondText(c)) + '</span>').join('') + '<span class="rule-join">→</span><span class="rule-chip ' + (r.action.type === 'notify' ? '' : 'act') + '">' + (r.action.type === 'block_site' ? 'Bloquear o site na campanha' : 'Só avisar') + '</span>' + (r.action.type !== 'notify' && r.notify !== false ? '<span class="rule-chip">avisa no celular</span>' : '') + '</div><div class="rule-line">' + ccEsc(mgrScopeText(r)) + '</div></div><div class="rule-actions"><label class="switch" title="' + (r.enabled ? 'Ligada' : 'Desligada') + '"><input type="checkbox" data-mgr-toggle="' + ccEsc(r.id) + '"' + (r.enabled ? ' checked' : '') + '><span class="switch-track"></span></label><button type="button" data-mgr-rhist="' + ccEsc(r.id) + '">Histórico</button><button type="button" data-mgr-edit="' + ccEsc(r.id) + '">Editar</button><button type="button" class="danger" data-mgr-del="' + ccEsc(r.id) + '">Excluir</button></div></div>').join('') : '<div class="empty-state">Nenhuma regra condicional ainda. Clique em "Nova regra".</div>');
+  }
+  function mgrHtml(){
+    if (!mgrData) return '<div class="empty-state">' + (mgrErr || 'Carregando regras do MGID…') + '</div>';
+    const mode = mgrData.mode;
+    const modes = '<div class="tbr-modes">' + MGR_MODES.map(m => '<button type="button" class="tab small' + (mode === m[0] ? ' active' : '') + '" data-mgr-mode="' + m[0] + '" title="' + ccEsc(m[2]) + '">' + m[1] + '</button>').join('') + '</div>';
+    const note = '<span class="cell-muted" style="font-size:12.5px;">' + ccEsc(MGR_MODES.find(m => m[0] === mode)[2]) + (mode === 'on' ? ' <b>As regras estão agindo no MGID.</b>' : '') + '</span>';
+    return '<div class="tbr-top"><div><div class="integ-subhead" style="border:0;padding:0 0 6px;">Motor das regras do MGID</div>' + modes + '</div><div style="align-self:flex-end;">' + note + '</div></div>' +
+      '<section class="panel tbr-panel">' + mgrCondHtml() + '</section>';
+  }
+  function mgrMount(el){
+    if (!el) return;
+    if (!mgrData && !mgrErr && !mgrBusy) mgrLoad();
+    el.classList.remove('empty-state'); el.classList.add('tb-root');
+    if (el.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+    el.innerHTML = mgrHtml();
+    if (!mgrData) return;
+    const rr = () => { renderSourcePanels(); };
+    const rule = id => mgrData.rules.find(x => x.id === id);
+    el.querySelectorAll('[data-mgr-mode]').forEach(b => b.addEventListener('click', async () => {
+      const m = b.dataset.mgrMode; if (m === mgrData.mode) return;
+      if (m === 'on' && !await uiConfirm('Ligar o modo AGIR? As regras vão bloquear sites de verdade no MGID, sozinhas, a cada minuto.')) return;
+      mgrApi('/mode', 'POST', { mode: m }).then(() => { mgrData.mode = m; rr(); }).catch(e => uiAlert(mgrErrText(e.message)));
+    }));
+    el.querySelectorAll('[data-mgr-toggle]').forEach(c => c.addEventListener('change', () => { const r = rule(c.dataset.mgrToggle); mgrApi('', 'POST', Object.assign({}, r, { enabled: c.checked })).then(() => mgrLoad()).catch(e => { c.checked = !c.checked; uiAlert(mgrErrText(e.message)); }); }));
+    el.querySelectorAll('[data-mgr-del]').forEach(b => b.addEventListener('click', async () => { const r = rule(b.dataset.mgrDel); if (r && await uiConfirm('Excluir a regra "' + r.name + '"?' + ' Os sites que ela já bloqueou continuam bloqueados no MGID.')) mgrApi('/' + encodeURIComponent(r.id), 'DELETE').then(() => mgrLoad()).catch(e => uiAlert(mgrErrText(e.message))); }));
+    el.querySelectorAll('[data-mgr-edit]').forEach(b => b.addEventListener('click', () => { const r = rule(b.dataset.mgrEdit); if (r) openMgrCondSheet(r); }));
+    const nc = el.querySelector('[data-mgr-new-cond]'); if (nc) nc.addEventListener('click', () => openMgrCondSheet(null));
+    el.querySelectorAll('[data-mgr-run]').forEach(b => b.addEventListener('click', async () => {
+      const r = rule(b.dataset.mgrRun);
+      if (mgrData.mode === 'off') { uiAlert('O motor das regras do MGID está desligado. Escolha "Só avisar" ou "Agir" no topo.'); return; }
+      if (mgrData.mode === 'on' && !await uiConfirm('Executar "' + r.name + '" agora? O modo é AGIR: ela vai bloquear de verdade no MGID.')) return;
+      b.disabled = true;
+      mgrApi('/' + encodeURIComponent(r.id) + '/run', 'POST', {}).then(j => { uiAlert(j.actions ? (j.mode === 'on' ? j.actions + ' site(s) bloqueado(s).' : j.actions + ' site(s) seriam bloqueados (modo Só avisar, nada foi alterado).') : 'Avaliou ' + (j.evaluated || 0) + ' site(s): nenhum para bloquear agora.'); return mgrLoad(); }).catch(e => uiAlert(mgrErrText(e.message))).finally(() => { b.disabled = false; });
+    }));
+    const pv = el.querySelector('[data-mgr-preview]'); if (pv) pv.addEventListener('click', () => { mgrBusy = true; mgrPreview = null; rr(); mgrApi('/preview', 'POST', {}).then(j => { mgrPreview = j; }).catch(e => { uiAlert(mgrErrText(e.message)); }).finally(() => { mgrBusy = false; rr(); }); });
+    const hi = el.querySelector('[data-mgr-hist]'); if (hi) hi.addEventListener('click', () => openMgrHistory(null));
+    el.querySelectorAll('[data-mgr-rhist]').forEach(b => b.addEventListener('click', () => openMgrHistory(b.dataset.mgrRhist)));
+  }
+
   // ---------- /MGID ----------
 
   // ---------- Taboola: Regras — duas seções separadas: "Regras condicionais" (por site, como no NB) e "Regras de sites" (bloqueio por nome na conta) ----------
@@ -4213,6 +4329,7 @@
       const body = panel.querySelector('[data-src-body]');
       if (mgReady() && id === 'painelView') { if (view === 'painel') mgMount(body, 'dash'); return; }
       if (tbReady() && id === 'painelView') { if (view === 'painel') tbMount(body, 'dash'); return; }
+      if (mgReady() && id === 'regrasView') { if (view === 'regras') mgrMount(body); return; }
       if (tbReady() && id === 'regrasView') { if (view === 'regras') tbrMount(body); return; }
       tbUnmount(body); body.textContent = sourcePanelText(campSource, WHAT[id]);
     });
