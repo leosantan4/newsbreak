@@ -1806,15 +1806,21 @@ async function computeMgidTeasers(env, from, to, connId, campaignId) {
   const conn = (await mgidConns(env)).find((c) => c.id === connId);
   if (!conn) return { teasers: [], error: "connection_not_found" };
   const fields = ["title", "advertText", "url", "imageLink", "priceOfClick", "status", "campaignId", "whetherToBlockByClient", "blockedBy"];
-  const list = [];
-  for (let offset = 0; offset < 3000; offset += 100) {
-    const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/teasers`, { query: { limit: 100, offset, filters: { campaignIds: [campaignId], fields } } });
-    const data = (j && j.data) || [];
-    list.push(...data);
-    const total = Number(j && j.meta && j.meta.total);
-    if (data.length < 100 || (isFinite(total) && list.length >= total)) break;
-  }
-  const rep = await mgidReport(conn, from, to, ["teaserId"], { campaigns: [campaignId] }).catch(() => []);
+  const page = async (offset) => { const j = await mgidFetch(conn, `/account/${encodeURIComponent(conn.clientId)}/teasers`, { query: { limit: 100, offset, filters: { campaignIds: [campaignId], fields } } }); return j || {}; };
+  // the report and the list do not depend on each other, and the list pages after the first can go together
+  const listP = (async () => {
+    const first = await page(0), list = [...((first && first.data) || [])];
+    const total = Number(first.meta && first.meta.total);
+    if (list.length >= 100 && isFinite(total) && total > list.length) {
+      const offs = []; for (let o = 100; o < Math.min(total, 3000); o += 100) offs.push(o);
+      for (let i = 0; i < offs.length; i += 6) (await Promise.all(offs.slice(i, i + 6).map(page))).forEach((j) => list.push(...((j && j.data) || [])));
+    } else if (list.length >= 100) {
+      for (let o = 100; o < 3000; o += 100) { const j = await page(o), d = (j && j.data) || []; list.push(...d); if (d.length < 100) break; }
+    }
+    return list;
+  })();
+  const repP = mgidReport(conn, from, to, ["teaserId"], { campaigns: [campaignId] }).catch(() => []);
+  const [list, rep] = await Promise.all([listP, repP]);
   const byId = {};
   for (const r of rep) byId[String(r.teaserId)] = mgMetrics(r);
   return { from, to, teasers: list.map((t) => ({ ...mgTeaser(t, conn), ...(byId[String(t.id)] || mgMetrics({})) })) };
@@ -1849,13 +1855,14 @@ async function computeMgidSites(env, from, to, connId, campaignId) {
   const sites = []; let filterType = null, note = null;
   await Promise.all(conns.map(async (conn) => {
     try {
-      const rep = await mgidReport(conn, from, to, ["source"], campaignId ? { campaigns: [campaignId] } : {});
+      const repP = mgidReport(conn, from, to, ["source"], campaignId ? { campaigns: [campaignId] } : {});
       let ids = null, flt = null;
       if (campaignId) {
-        // best effort: without the ids the list still shows, the switches are just off
+        // best effort: without the ids the list still shows, the switches are just off (runs together with the report)
         try { [ids, flt] = await Promise.all([mgidSourceIds(conn, campaignId, from, to), mgidSourceFilter(conn, campaignId)]); filterType = flt.filterType; }
         catch (e) { note = String((e && e.message) || e).slice(0, 160); }
       }
+      const rep = await repP;
       for (const r of rep) {
         const name = String(r.source != null && r.source !== "" ? r.source : "—"), sid = ids ? ids.get(name.trim().toLowerCase()) : undefined;
         const row = { connection: conn.id, accountName: conn.name, site: name, ...mgMetrics(r) };

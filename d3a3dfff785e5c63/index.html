@@ -3299,6 +3299,7 @@
     const ov = mgGet('overview');
     if (!ov.data) return tbPeriodTabs() + '<div class="empty-state">' + (ov.error ? ov.error : 'Carregando dados do MGID…') + '</div>';
     const d = ov.data, all = [].concat.apply([], d.accounts.map(a => a.campaigns));
+    if (mgTab === 'campanhas') mgSelCamps(d).slice(0, 5).forEach(c => { const p = { connection: c.connection, campaign: c.id }; mgGet('teasers', p); mgGet('sites', p); }); // warm up what the next tabs will ask for
     const failed = d.accounts.filter(a => !a.ok);
     const warn = failed.length ? '<p class="dre-intro" style="color:var(--bad);">Não consegui ler ' + failed.map(a => ccEsc(a.name)).join(', ') + ' agora' + (failed[0].status ? ' (status ' + failed[0].status + ')' : '') + '. As outras contas aparecem normalmente.</p>' : '';
     const note = '<p class="dre-intro tb-fresh">Dados do MGID no fuso da conta. Conversões e receita aqui são só as que o MGID mede; as vendas do RedTrack entram numa próxima etapa.</p>';
