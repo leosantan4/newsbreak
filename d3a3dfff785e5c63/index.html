@@ -416,6 +416,9 @@
   .mgc-th img{width:100%; height:90px; object-fit:cover; display:block;}
   .mgc-th span{display:block; font-size:11px; padding:4px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .mgc-th.on{border-color:var(--accent, #2e7d32); box-shadow:0 0 0 2px rgba(46,125,50,.25);}
+  .mgc-hlbox textarea{width:100%; border:1px solid var(--line); border-radius:var(--radius-sm); padding:9px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink); resize:vertical; margin-top:6px; box-sizing:border-box;}
+  .mgc-hlbtns{display:flex; gap:8px; flex-wrap:wrap;} .mgc-adlist{display:flex; flex-direction:column; gap:8px;}
+  .mgc-ads{padding-top:12px;} .mgc-ad{background:var(--bg);} .mgc-ad .cell-muted{font-size:11.5px; margin-bottom:2px;}
   .mgc-hl{display:flex; gap:8px; align-items:flex-start;} .mgc-hl textarea{flex:1; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; font-size:13px; background:var(--input-bg); color:var(--ink);}
   .mgc-send{padding:4px 18px 18px;}
   .mgc-result{margin:12px 18px 0; padding:10px 12px; border-radius:10px; border:1px solid var(--line);} .mgc-result.bad{border-color:var(--bad);}
@@ -3326,10 +3329,15 @@
         '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
         '<div class="form-field span2"><label>Nome de exibição (showName)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div></div>') +
       step(7, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
-      step(8, 'Anúncios', 'cada imagem vira um anúncio com a headline ao lado', '<div class="form-grid"><div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
-        '<div class="mgc-ads"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><b>Anúncios (' + mgc.ads.length + ')</b><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button></div>' + picker +
-        (cp.length ? '<div class="mgc-saved"><button type="button" class="pill small" data-mgc-act="usecopy">Usar as ' + cp.length + ' headlines salvas do nicho ' + ccEsc(mgc.niche) + '</button></div>' : '') +
-        (mgc.ads.length ? '<div class="mgc-hl"><button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada headline">Todas as combinações</button><textarea data-mgc="hl" rows="3" placeholder="Headlines em lote (uma por linha) — são distribuídas nos anúncios em ordem; com 1 linha só, vale para todos" style="resize:vertical;">' + ccEsc(mgc.hl) + '</textarea><button type="button" class="pill small" data-mgc-act="distribute">Distribuir nos anúncios</button></div>' : '') + ads + '</div>');
+      step(8, 'Anúncio', 'cada imagem vira um anúncio, com o título ao lado', '<div class="form-grid"><div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
+        '<div class="step-head" style="margin-top:8px;"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
+        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
+        '<div class="mgc-ads">' + picker +
+        ((cp.length || mgc.ads.length) ? '<div class="form-field mgc-hlbox"><div class="cc-hl-top"><label>Títulos</label><div class="mgc-hlbtns">' +
+          (cp.length ? '<button type="button" class="pill small" data-mgc-act="usecopy">Usar as ' + cp.length + ' salvas do nicho ' + ccEsc(mgc.niche) + '</button>' : '') +
+          (mgc.ads.length ? '<button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada título">Todas as combinações</button><button type="button" class="pill small" data-mgc-act="distribute" title="Um título por anúncio, em ordem">Distribuir nos anúncios</button>' : '') +
+          '</div></div>' + (mgc.ads.length ? '<textarea data-mgc="hl" rows="2" placeholder="Um título por linha — distribuídos nos anúncios em ordem (com 1 linha só, vale para todos)">' + ccEsc(mgc.hl) + '</textarea>' : '') + '</div>' : '') +
+        (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
     const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div></div></aside>';
     return '<div class="mgc-root criar-layout"><div class="criar-main">' + main + '</div>' + aside + '</div>';
   }
