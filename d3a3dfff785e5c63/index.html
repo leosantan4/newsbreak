@@ -3051,9 +3051,28 @@
   let mgTab = loadPref('mgTab', 'campanhas'), mgConn = '', mgCamp = null, mgSearch = '';
   if (mgTab === 'anuncios') mgTab = 'campanhas'; // the ads tab needs a campaign picked first
   const mgCache = {};
+  // Campanhas filters/period, modeled on the NewsBreak tab: one calendar (‹ › step a day), "Só com gasto", status, account, niche, column picker
+  let mgPer = { preset: 'today', start: null, end: null }, mgStatusF = 'active', mgSpentOnly = false, mgNicheF = 'all';
+  const MG_COLS = [['status', 'Status'], ['account', 'Conta'], ['budget', 'Orç. diário'], ['bid', 'Lance / CPA'], ['spent', 'Gasto'], ['clicks', 'Cliques'], ['cpc', 'CPC'], ['impr', 'Impr.'], ['ctr', 'CTR'], ['conv', 'Conv.'], ['cpa', 'CPA']];
+  let mgColsOff = (() => { try { return JSON.parse(loadPref('mgColsOff', '[]')) || []; } catch (e) { return []; } })();
+  function mgPresets(){ const r = drpRanges(); return [{ key: 'today', label: 'Hoje', range: r.today }, { key: 'yesterday', label: 'Ontem', range: r.yesterday }, { key: 'd3', label: 'Últimos 3 dias', range: r.d3 }, { key: 'd7', label: 'Últimos 7 dias', range: r.d7 }, { key: 'd14', label: 'Últimos 14 dias', range: r.d14 }, { key: 'd30', label: 'Últimos 30 dias', range: r.d30 }, { key: 'month', label: 'Este mês', range: r.month }, { key: 'lastMonth', label: 'Mês passado', range: r.lastMonth }]; }
+  function mgPerRange(){ if (mgPer.preset) { const p = mgPresets().find(x => x.key === mgPer.preset); if (p) return p.range; } return [mgPer.start, mgPer.end]; }
+  function mgRangeNow(){ return view === 'campanhas' && campSource === 'mgid' ? mgPerRange() : tbRange(); }
+  function mgDrpValue(){ const r = mgPerRange(); return { preset: mgPer.preset, start: r[0], end: r[1] }; }
+  // any day other than today: show everything that spent that day (whatever its status now); today: the active ones
+  function mgApplyPeriodDefaults(){ const r = mgPerRange(), t = todayKey(); if (r[0] === t && r[1] === t) { mgStatusF = 'active'; mgSpentOnly = false; } else { mgStatusF = 'all'; mgSpentOnly = true; } }
+  function mgDrpPick(preset, st, en){ mgPer = { preset: preset || null, start: st, end: en }; mgApplyPeriodDefaults(); mgRefresh(); }
+  const mgDrpHost = document.createElement('div');
+  function mgStKey(c){ if (c.blockedByClient) return 'inactive'; if (c.running) return 'active'; if (c.limited) return 'limit'; if (c.statusName === 'ended') return 'ended'; return 'inactive'; }
+  function mgNicheOfName(name){ const m = String(name || '').match(/^\s*\[([^\]]+)\]/); return m ? m[1].trim().toUpperCase() : ''; }
+  function mgAllCamps(d){ const out = []; d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.statusName !== 'deleted') out.push(c); })); return out; }
+  function mgHeadText(d){
+    const all = mgAllCamps(d), act = all.filter(c => !c.blockedByClient && c.running).length, off = all.filter(c => !c.blockedByClient && !c.running && c.statusName !== 'ended').length;
+    return 'Campanhas — ' + act + ' ativa' + (act === 1 ? '' : 's') + ' de ' + all.length + (off ? ' · ' + off + ' ligada' + (off === 1 ? '' : 's') + ' sem entregar' : '');
+  }
   function mgReady(){ return campSource === 'mgid' && mgidState.configured && mgidState.ok; }
   function mgGet(kind, params){
-    const r = tbRange(), q = new URLSearchParams(Object.assign({ from: r[0], to: r[1] }, params || {}));
+    const r = mgRangeNow(), q = new URLSearchParams(Object.assign({ from: r[0], to: r[1] }, params || {}));
     const key = kind + '?' + q.toString();
     const c = mgCache[key] = mgCache[key] || {};
     if (!c.loading && !(c.at && Date.now() - c.at < 20000)) {
@@ -3093,14 +3112,29 @@
   }
   function mgTableCampanhas(d){
     const q = mgSearch.trim().toLowerCase(), rows = [];
-    d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.statusName === 'deleted') return; if (mgConn && c.connection !== mgConn) return; if (q && (c.name + ' ' + c.accountName).toLowerCase().indexOf(q) === -1) return; rows.push(c); }));
+    mgAllCamps(d).forEach(c => {
+      if (mgConn && c.connection !== mgConn) return;
+      if (q && (c.name + ' ' + c.accountName + ' ' + c.id).toLowerCase().indexOf(q) === -1) return;
+      if (mgStatusF !== 'all' && mgStKey(c) !== mgStatusF) return;
+      if (mgSpentOnly && !(c.spent > 0)) return;
+      if (mgNicheF !== 'all' && (mgNicheF === 'none' ? mgNicheOfName(c.name) !== '' : mgNicheOfName(c.name) !== mgNicheF)) return;
+      rows.push(c);
+    });
     rows.sort((x, y) => y.spent - x.spent);
-    if (!rows.length) return '<div class="empty-state">' + (d.accounts.some(a => a.campaigns.length) ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas no MGID. Quando a primeira subir, ela aparece aqui.') + '</div>';
-    return '<div class="table-scroll"><table class="ctable" style="min-width:1120px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th><th style="text-align:left;">Conta</th><th style="text-align:left;">Status</th><th>Orç. diário</th><th>Lance / CPA</th>' + TB_HEAD + '<th></th></tr></thead><tbody>' + rows.map(c => {
+    if (!rows.length) return '<div class="empty-state">' + (mgAllCamps(d).length ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas no MGID. Quando a primeira subir, ela aparece aqui.') + '</div>';
+    const on = k => mgColsOff.indexOf(k) === -1, num = (cls, v) => '<td class="num' + (cls ? ' ' + cls : '') + '">' + v + '</td>';
+    const head = [['status', '<th style="text-align:left;">Status</th>'], ['account', '<th style="text-align:left;">Conta</th>'], ['budget', '<th>Orç. diário</th>'], ['bid', '<th>Lance / CPA</th>'], ['spent', '<th>Gasto</th>'], ['clicks', '<th>Cliques</th>'], ['cpc', '<th>CPC</th>'], ['impr', '<th>Impr.</th>'], ['ctr', '<th>CTR</th>'], ['conv', '<th>Conv.</th>'], ['cpa', '<th>CPA</th>']].filter(h => on(h[0])).map(h => h[1]).join('');
+    return '<div class="table-scroll"><table class="ctable" style="min-width:' + (420 + MG_COLS.filter(c => on(c[0])).length * 92) + 'px"><thead><tr><th>Liga</th><th style="text-align:left;">Campanha</th>' + head + '<th></th></tr></thead><tbody>' + rows.map(c => {
       const st = mgStatus(c);
-      return '<tr class="' + (c.blockedByClient ? 'is-off' : '') + '"><td>' + mgSwitch('campaign', c.connection, c.id, !c.blockedByClient) + '</td><td style="text-align:left;"><b>' + ccEsc(c.name) + '</b><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td><td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + '</td>' +
-        '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' && c.reason !== 'unfulfilled' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td><td class="num">' + (c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))) + '</td><td class="num">' + (c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid)) + (c.bidStrategy === 'targetCpa' ? '<div class="ctable-sub">CPA alvo</div>' : c.bidStrategy === 'maxConversions' ? '<div class="ctable-sub">máx. conv.</div>' : '')) + '</td>' + tbMetricCells(c) +
-        '<td style="white-space:nowrap;">' + mgGoButtons(c) + '</td></tr>';
+      const cell = {
+        status: '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' && c.reason !== 'unfulfilled' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td>',
+        account: '<td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + '</td>',
+        budget: num('', c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))),
+        bid: num('', c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid)) + (c.bidStrategy === 'targetCpa' ? '<div class="ctable-sub">CPA alvo</div>' : c.bidStrategy === 'maxConversions' ? '<div class="ctable-sub">máx. conv.</div>' : '')),
+        spent: num('', fmtUSD(c.spent)), clicks: num('', tbInt(c.clicks)), cpc: num('cell-muted', fmtUSD(c.cpc)), impr: num('cell-muted', tbInt(c.impressions)), ctr: num('cell-muted', tbPct(c.ctr)), conv: num('', tbInt(c.conversions)), cpa: num('', c.cpa === null ? '–' : fmtUSD(c.cpa))
+      };
+      return '<tr class="' + (c.blockedByClient ? 'is-off' : '') + '"><td>' + mgSwitch('campaign', c.connection, c.id, !c.blockedByClient) + '</td><td style="text-align:left;"><b>' + ccEsc(c.name) + '</b><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td>' +
+        MG_COLS.filter(k => on(k[0])).map(k => cell[k[0]]).join('') + '<td style="white-space:nowrap;">' + mgGoButtons(c) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
   function mgTableSites(){
@@ -3136,10 +3170,16 @@
         '<div class="table-scroll"><table class="ctable" style="min-width:820px"><thead><tr><th style="text-align:left;">Conta</th><th style="text-align:left;">Campanhas</th>' + TB_HEAD + '</tr></thead><tbody>' + d.accounts.map(a => '<tr><td style="text-align:left;"><b>' + ccEsc(a.name) + '</b></td><td class="cell-muted" style="text-align:left;">' + a.campaigns.filter(c => c.statusName !== 'deleted').length + '</td>' + tbMetricCells(a.total) + '</tr>').join('') + '</tbody></table></div>' +
         (all.length ? '' : '<div class="empty-state">Ainda não há campanhas no MGID. Quando a primeira subir, os números aparecem aqui.</div>') + note;
     }
-    const tabs = [['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']];
-    const accSel = '<select data-mg-acct><option value="">Todas as contas</option>' + d.accounts.map(a => '<option value="' + ccEsc(a.id) + '"' + (mgConn === a.id ? ' selected' : '') + '>' + ccEsc(a.name) + '</option>').join('') + '</select>';
+    const tabs = [['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']], isC = mgTab === 'campanhas';
+    const accSel = '<select class="camp-search" title="Conta" data-mg-acct><option value="">Todas as contas</option>' + d.accounts.map(a => '<option value="' + ccEsc(a.id) + '"' + (mgConn === a.id ? ' selected' : '') + '>' + ccEsc(a.name) + '</option>').join('') + '</select>';
+    const nset = {}; mgAllCamps(d).forEach(c => { const n = mgNicheOfName(c.name); if (n) nset[n] = 1; }); if (mgNicheF !== 'all' && mgNicheF !== 'none') nset[mgNicheF] = 1;
+    const niSel = '<select class="camp-search" title="Nicho" data-mg-niche><option value="all">Todos os nichos</option>' + Object.keys(nset).sort().map(n => '<option value="' + ccEsc(n) + '"' + (mgNicheF === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '<option value="none"' + (mgNicheF === 'none' ? ' selected' : '') + '>Sem nicho no nome</option></select>';
+    const stSel = '<select class="camp-search" title="Status" data-mg-status>' + [['all', 'Todos os status'], ['active', 'Ativos'], ['inactive', 'Pausados'], ['limit', 'Limite atingido'], ['ended', 'Encerrados']].map(o => '<option value="' + o[0] + '"' + (mgStatusF === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    const colsBtn = '<div class="ct-cols-wrap"><button type="button" class="select-all-btn" data-mg-colsbtn>Colunas</button><div class="ct-cols-panel" data-mg-colspanel hidden>' + MG_COLS.map(k => '<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px;cursor:pointer;"><input type="checkbox" data-mg-col="' + k[0] + '"' + (mgColsOff.indexOf(k[0]) === -1 ? ' checked' : '') + '> ' + k[1] + '</label>').join('') + '</div></div>';
     const campChip = mgCamp ? '<span class="rule-chip act">Campanha: ' + ccEsc(mgCamp.name) + ' <button type="button" class="tb-x" data-mg-clear title="Tirar filtro">✕</button></span>' : '';
-    return tbPeriodTabs() + warn + '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (mgTab === t[0] ? ' active' : '') + '" data-mg-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + accSel + '<input type="text" data-mg-search placeholder="Buscar…" value="' + ccEsc(mgSearch) + '">' + campChip + '</div><div id="mgTableBox">' + mgBody(ov) + '</div>' + note + '<div class="cell-muted" id="mgMsg" style="font-size:12.5px;"></div>';
+    return warn + '<div class="ct-toolbar" style="padding:0 0 12px;"><input type="text" class="camp-search ct-search" data-mg-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(mgSearch) + '"><div data-mg-drp-slot></div>' +
+      (isC ? '<label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" data-mg-spent' + (mgSpentOnly ? ' checked' : '') + '> Só com gasto</label>' + stSel : '') + accSel + (isC ? niSel + colsBtn : '') + '</div>' +
+      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (mgTab === t[0] ? ' active' : '') + '" data-mg-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + campChip + '</div><div id="mgTableBox">' + mgBody(ov) + '</div><div class="cell-muted" id="mgMsg" style="margin-top:8px;font-size:12.5px;"></div>' + note;
   }
   function mgBind(root){
     const msg = (t, bad) => { const m = document.getElementById('mgMsg'); if (m) { m.textContent = t || ''; m.style.color = bad ? 'var(--bad)' : ''; } };
@@ -3174,10 +3214,21 @@
     el.querySelectorAll('[data-mg-tab]').forEach(b => b.addEventListener('click', () => { mgTab = b.dataset.mgTab; mgSearch = ''; savePref('mgTab', mgTab); renderSourcePanels(); }));
     const clr = el.querySelector('[data-mg-clear]'); if (clr) clr.addEventListener('click', () => { mgCamp = null; renderSourcePanels(); });
     const sel = el.querySelector('[data-mg-acct]'); if (sel) sel.addEventListener('change', () => { mgConn = sel.value; renderSourcePanels(); });
+    const slot = el.querySelector('[data-mg-drp-slot]'); if (slot) { slot.appendChild(mgDrpHost); drp(mgDrpHost, { presets: mgPresets(), value: mgDrpValue, pick: mgDrpPick }); }
+    const sp = el.querySelector('[data-mg-spent]'); if (sp) sp.addEventListener('change', () => { mgSpentOnly = sp.checked; renderSourcePanels(); });
+    const stS = el.querySelector('[data-mg-status]'); if (stS) stS.addEventListener('change', () => { mgStatusF = stS.value; renderSourcePanels(); });
+    const niS = el.querySelector('[data-mg-niche]'); if (niS) niS.addEventListener('change', () => { mgNicheF = niS.value; renderSourcePanels(); });
+    const cb = el.querySelector('[data-mg-colsbtn]'), cp = el.querySelector('[data-mg-colspanel]');
+    if (cb && cp) {
+      cb.addEventListener('click', (e) => { e.stopPropagation(); cp.hidden = !cp.hidden; if (!cp.hidden) { const r = cb.getBoundingClientRect(), w = Math.min(300, window.innerWidth * 0.9); cp.style.top = Math.round(r.bottom + 6) + 'px'; cp.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px'; } });
+      cp.addEventListener('change', (e) => { const k = e.target.dataset.mgCol; if (!k) return; mgColsOff = mgColsOff.filter(x => x !== k); if (!e.target.checked) mgColsOff.push(k); savePref('mgColsOff', JSON.stringify(mgColsOff)); const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) { box.innerHTML = mgBody(ov); mgBind(box); } });
+    }
+    if (mode === 'camp') { const hd = document.getElementById('campOtherHead'), ov0 = mgGet('overview'); if (hd) hd.textContent = ov0.data ? mgHeadText(ov0.data) : 'Campanhas — MGID'; }
     const inp = el.querySelector('[data-mg-search]');
     if (inp) inp.addEventListener('input', () => { mgSearch = inp.value; const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) { box.innerHTML = mgBody(ov); mgBind(box); } });
     mgBind(el);
   }
+  document.addEventListener('click', (e) => { document.querySelectorAll('[data-mg-colspanel]').forEach(p => { if (!p.hidden && !e.target.closest('.ct-cols-wrap')) p.hidden = true; }); });
   setInterval(() => { if (mgReady() && (view === 'painel' || view === 'campanhas') && !document.hidden && !(document.activeElement && document.activeElement.matches('.tb-root input, .tb-root select'))) mgRefresh(); }, 30000);
 
   // ---------- MGID: Criar campanha (1 campanha + N anúncios; link separado dos UTMs) ----------
