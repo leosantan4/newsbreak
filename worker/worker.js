@@ -1850,14 +1850,14 @@ async function mgidSourceIds(conn, campaignId, from, to) {
   }
   return map;
 }
-async function computeMgidSites(env, from, to, connId, campaignId) {
+async function computeMgidSites(env, from, to, connId, campaignId, fast) {
   const conns = (await mgidConns(env)).filter((c) => !connId || c.id === connId);
   const sites = []; let filterType = null, note = null;
   await Promise.all(conns.map(async (conn) => {
     try {
       const repP = mgidReport(conn, from, to, ["source"], campaignId ? { campaigns: [campaignId] } : {});
       let ids = null, flt = null;
-      if (campaignId) {
+      if (campaignId && !fast) {
         // best effort: without the ids the list still shows, the switches are just off (runs together with the report)
         try { [ids, flt] = await Promise.all([mgidSourceIds(conn, campaignId, from, to), mgidSourceFilter(conn, campaignId)]); filterType = flt.filterType; }
         catch (e) { note = String((e && e.message) || e).slice(0, 160); }
@@ -1866,13 +1866,13 @@ async function computeMgidSites(env, from, to, connId, campaignId) {
       for (const r of rep) {
         const name = String(r.source != null && r.source !== "" ? r.source : "—"), sid = ids ? ids.get(name.trim().toLowerCase()) : undefined;
         const row = { connection: conn.id, accountName: conn.name, site: name, ...mgMetrics(r) };
-        if (campaignId) { row.campaign = String(campaignId); row.sourceId = sid != null ? sid : null; row.blocked = sid != null && flt ? (flt.filterType === "except" ? flt.ids.has(sid) : flt.filterType === "only" ? !flt.ids.has(sid) : false) : false; }
+        if (campaignId) { row.campaign = String(campaignId); row.sourceId = fast ? undefined : sid != null ? sid : null; row.blocked = sid != null && flt ? (flt.filterType === "except" ? flt.ids.has(sid) : flt.filterType === "only" ? !flt.ids.has(sid) : false) : false; }
         sites.push(row);
       }
     } catch (e) { /* one client failing does not hide the others */ }
   }));
   sites.sort((x, y) => y.spent - x.spent);
-  return { from, to, campaign: campaignId || null, filterType, note, sites };
+  return { from, to, campaign: campaignId || null, filterType, note, sites, partial: !!fast };
 }
 // every write of a campaign needs its current name/auto-launch/bidding back (the API requires them), so the campaign is read first
 
@@ -3938,8 +3938,9 @@ async function handleRequest(request, env) {
       if (!(await mgidConns(env)).length) return json({ error: "mgid_not_configured" }, 200, origin);
       const ttl = to >= todayKeySaoPaulo() ? 20 : 300, ver = (await env.COSTS_KV.get("mgid_ver")) || "0";
       const sh = mgDayShift(), f2 = sh ? mgShiftDate(from, sh) : from, t2 = sh ? mgShiftDate(to, sh) : to;
+      const fast = kind === "sites" && url.searchParams.get("fast") === "1";
       try {
-        const data = await getCached(env, `mg_${kind}:${ver}:${f2}:${t2}:${cn}:${camp}`, ttl, () => kind === "overview" ? computeMgidOverview(env, f2, t2) : kind === "sites" ? computeMgidSites(env, f2, t2, cn, camp) : computeMgidTeasers(env, f2, t2, cn, camp));
+        const data = await getCached(env, `mg_${kind}${fast ? "F" : ""}:${ver}:${f2}:${t2}:${cn}:${camp}`, ttl, () => kind === "overview" ? computeMgidOverview(env, f2, t2) : kind === "sites" ? computeMgidSites(env, f2, t2, cn, camp, fast) : computeMgidTeasers(env, f2, t2, cn, camp));
         return json(data, 200, origin);
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
