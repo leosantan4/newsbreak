@@ -462,6 +462,7 @@
   #criarOtherPanel.mgc-bare .panel-head{display:none;}
   .mgc-root .form-grid{padding:16px 18px;}
   .cc-sum-status{margin:10px 0 14px; font-size:12.5px; color:var(--muted);} .cc-sum-status.bad{color:var(--bad);}
+  .panel:has(.mgc-ms-dd){overflow:visible; position:relative; z-index:6;}
   .mgc-ms{position:relative;}
   .mgc-ms-trigger{display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:42px; border:1px solid var(--line); border-radius:10px; padding:6px 12px; background:var(--input-bg); color:var(--ink); cursor:pointer;}
   .mgc-ms-trigger:hover{border-color:color-mix(in srgb, var(--accent) 45%, var(--line));}
@@ -3117,6 +3118,19 @@
   };
   try { mgc.countries = JSON.parse(loadPref('mgcCountries', '[]')) || []; mgc.languages = JSON.parse(loadPref('mgcLanguages', '[]')) || []; } catch (e) {}
   function mgcConnOk(){ return (mgidState.connections || []).filter(c => c.ok); }
+  // United States + English are the default until the user saves a different choice (the saved choice always wins)
+  function mgcApplyDefaults(kind, items){
+    try {
+      if (kind === 'countries' && !mgc.countries.length && localStorage.getItem('nb_mgcCountries') === null) {
+        const us = items.find(x => String(x.iso || '').toUpperCase() === 'US') || items.find(x => /^united states( of america)?$/i.test(x.name));
+        if (us) mgc.countries = [{ id: us.id, name: us.name, iso: us.iso || 'US' }];
+      }
+      if (kind === 'languages' && !mgc.languages.length && localStorage.getItem('nb_mgcLanguages') === null) {
+        const en = items.find(x => /^english$/i.test(x.name)) || items.find(x => /^english/i.test(x.name));
+        if (en) mgc.languages = [{ id: en.id, name: en.name, iso: en.iso || '' }];
+      }
+    } catch (e) {}
+  }
   function mgcDict(kind){
     if (!mgc.conn) return [];
     const k = kind + ':' + mgc.conn;
@@ -3124,7 +3138,7 @@
     if (!mgc.dictLoading[k]) {
       mgc.dictLoading[k] = true;
       fetch(MG_API + 'dict?kind=' + kind + '&connection=' + encodeURIComponent(mgc.conn), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
-        .then(r => r.json()).then(j => { mgc.dict[k] = j.items || []; })
+        .then(r => r.json()).then(j => { mgc.dict[k] = j.items || []; mgcApplyDefaults(kind, mgc.dict[k]); })
         .catch(() => { mgc.dict[k] = []; })
         .finally(() => { mgc.dictLoading[k] = false; if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); });
     }
