@@ -417,7 +417,8 @@
   .mgc-th span{display:block; font-size:11px; padding:4px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .mgc-th.on{border-color:var(--accent, #2e7d32); box-shadow:0 0 0 2px rgba(46,125,50,.25);}
   .mgc-hlrow{display:flex; gap:8px; align-items:center; margin-top:8px;} .mgc-hlrow input{flex:1;} .mgc-hlrow{position:relative;} .mgc-hlin{position:relative; flex:1; display:flex;} .mgc-hlin input{width:100%; padding-right:38px;} .mgc-hlarrow{position:absolute; right:4px; top:50%; transform:translateY(-50%); border:0; background:transparent; color:var(--muted,#888); font-size:15px; cursor:pointer; padding:6px 9px; border-radius:6px;} .mgc-hlarrow:hover{background:var(--hover,rgba(128,128,128,.15)); color:var(--ink);}
-  .mgc-hldd{position:absolute; left:0; right:0; top:100%; z-index:30; margin-top:4px; max-height:260px; overflow:auto; background:var(--card,var(--bg)); border:1px solid var(--line); border-radius:var(--radius-sm,10px); box-shadow:0 10px 30px rgba(0,0,0,.25);} .mgc-hldd .it{padding:9px 12px; font-size:13px; cursor:pointer; border-bottom:1px solid var(--line);} .mgc-hldd .it:last-child{border-bottom:0;} .mgc-hldd .it:hover{background:var(--hover,rgba(128,128,128,.15));} .mgc-hldd .it.used{opacity:.45;} .mgc-hldd .gh{padding:6px 12px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted,#888);} .mgc-hldd .none{padding:12px; font-size:13px; color:var(--muted,#888);} .mgc-hladd{display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap;}
+  .mgc-hldd{position:absolute; left:0; right:0; top:100%; z-index:30; margin-top:4px; max-height:260px; overflow:auto; background:var(--card,var(--bg)); border:1px solid var(--line); border-radius:var(--radius-sm,10px); box-shadow:0 10px 30px rgba(0,0,0,.25);} .mgc-hldd .it{padding:9px 12px; font-size:13px; cursor:pointer; border-bottom:1px solid var(--line);} .mgc-hldd .it:last-child{border-bottom:0;} .mgc-hldd .it:hover{background:var(--hover,rgba(128,128,128,.15));} .mgc-hldd .it.used{opacity:.45;} .mgc-hldd .gh{padding:6px 12px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted,#888);} .mgc-hldd .gh{display:flex; justify-content:space-between; align-items:center;} .mgc-hldd .gh .lnk{border:0; background:none; color:var(--ink); font:inherit; font-size:12px; text-decoration:underline; cursor:pointer; text-transform:none; letter-spacing:0;} .mgc-hldd label.it{display:flex; gap:10px; align-items:center;} .mgc-hldd label.it em{margin-left:auto; font-size:11px; font-style:normal; color:var(--muted,#888);} .mgc-hldd .ft{position:sticky; bottom:0; padding:8px; background:var(--card,var(--bg)); border-top:1px solid var(--line);} .mgc-hldd .ft .cc-submit-btn{width:100%; margin:0;}
+  .mgc-hldd .none{padding:12px; font-size:13px; color:var(--muted,#888);} .mgc-hladd{display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap;}
   .mgc-hlbox textarea{width:100%; border:1px solid var(--line); border-radius:var(--radius-sm); padding:9px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink); resize:vertical; margin-top:6px; box-sizing:border-box;}
   .mgc-hlbtns{display:flex; gap:8px; flex-wrap:wrap;} .mgc-adlist{display:flex; flex-direction:column; gap:8px;}
   .mgc-ads{padding-top:12px;} .mgc-ad{background:var(--bg);} .mgc-ad .cell-muted{font-size:11.5px; margin-bottom:2px;}
@@ -3689,22 +3690,32 @@
       const l = mgc.hl.split('\n'), at = +el.dataset.mgcHli; const cur = (l[at] || '').trim(); l.splice(at, 1, ...(cur ? [cur] : []), ...parts);
       mgc.hl = l.filter((x, k) => x.trim() || k === 0).join('\n'); mgc.hlNote = parts.length + ' títulos colados.'; mgcPaint();
     }));
-    // little arrow: saved titles right under the field (no window)
+    // little arrow: this niche's saved titles right under the field, with multi-select (no window)
     const ddClose = () => { document.querySelectorAll('.mgc-hldd').forEach(d => d.remove()); };
     root.querySelectorAll('[data-mgc-hlarrow]').forEach(b => b.addEventListener('click', (e) => {
       e.stopPropagation(); const had = b.parentNode.querySelector('.mgc-hldd'); ddClose(); if (had) return;
       const at = +b.dataset.mgcHlarrow, used = new Set(mgc.hl.split('\n').map(x => x.trim().toLowerCase()).filter(Boolean));
-      const mine = mgcNicheCopy(), mineIds = new Set(mine.map(c => c.id)), others = copyPresets.filter(c => c.headline && !mineIds.has(c.id));
-      const it = (c) => '<div class="it' + (used.has(c.headline.trim().toLowerCase()) ? ' used' : '') + '" data-pick="' + ccEsc(c.id) + '">' + ccEsc(c.headline) + '</div>';
+      const mine = mgcNicheCopy(), picked = new Set();
       const dd = document.createElement('div'); dd.className = 'mgc-hldd';
-      dd.innerHTML = (mine.length ? '<div class="gh">Do nicho ' + ccEsc(mgc.niche) + '</div>' + mine.map(it).join('') : '') + (others.length ? '<div class="gh">Outros nichos</div>' + others.map(it).join('') : '') + (!mine.length && !others.length ? '<div class="none">Nenhum título salvo ainda. Escreva um e clique em “Salvar estes títulos”.</div>' : '');
-      b.parentNode.appendChild(dd);
+      const paint = () => {
+        const free = mine.filter(c => !used.has(c.headline.trim().toLowerCase()));
+        dd.innerHTML = !mine.length ? '<div class="none">Nenhum título salvo no nicho ' + ccEsc(mgc.niche || '') + ' ainda. Escreva e clique em “Salvar estes títulos”.</div>' :
+          '<div class="gh"><span>Títulos do nicho ' + ccEsc(mgc.niche) + '</span>' + (free.length ? '<button type="button" class="lnk" data-dd-all>' + (picked.size === free.length ? 'Desmarcar todos' : 'Marcar todos') + '</button>' : '') + '</div>' +
+          mine.map(c => { const u = used.has(c.headline.trim().toLowerCase()); return '<label class="it' + (u ? ' used' : '') + '"><input type="checkbox" data-pick="' + ccEsc(c.id) + '"' + (u ? ' checked disabled' : (picked.has(String(c.id)) ? ' checked' : '')) + '><span>' + ccEsc(c.headline) + '</span>' + (u ? '<em>já está</em>' : '') + '</label>'; }).join('') +
+          (free.length ? '<div class="ft"><button type="button" class="cc-submit-btn" data-dd-go' + (picked.size ? '' : ' disabled') + '>' + (picked.size ? 'Usar ' + picked.size + ' título' + (picked.size > 1 ? 's' : '') : 'Marque os títulos') + '</button></div>' : '');
+      };
+      paint(); b.parentNode.appendChild(dd);
       dd.addEventListener('click', (ev) => {
-        const row = ev.target.closest('[data-pick]'); if (!row) return; ev.stopPropagation();
-        const c = copyPresets.find(x => String(x.id) === row.dataset.pick); if (!c) return;
-        const inp = root.querySelector('[data-mgc-hli="' + at + '"]'); inp.value = c.headline; inp.dispatchEvent(new Event('input', { bubbles: true }));
-        const d = c.description; if (d && (!mgc.desc || mgc.desc === 'Try This Now!')) { mgc.desc = d; const dI = root.querySelector('[data-mgc="desc"]'); if (dI) dI.value = d; }
-        ddClose(); inp.focus();
+        ev.stopPropagation();
+        if (ev.target.closest('[data-dd-all]')) { const free = mine.filter(c => !used.has(c.headline.trim().toLowerCase())); if (picked.size === free.length) picked.clear(); else free.forEach(c => picked.add(String(c.id))); paint(); return; }
+        const ck = ev.target.closest('input[data-pick]'); if (ck) { if (ck.checked) picked.add(ck.dataset.pick); else picked.delete(ck.dataset.pick); paint(); return; }
+        if (ev.target.closest('[data-dd-go]') && picked.size) {
+          const chosen = mine.filter(c => picked.has(String(c.id))), l = mgc.hl.split('\n');
+          const heads = chosen.map(c => c.headline.trim()); if ((l[at] || '').trim()) l.splice(at + 1, 0, ...heads); else l.splice(at, 1, ...heads);
+          mgc.hl = l.join('\n');
+          const d = (chosen.find(c => c.description) || {}).description; if (d && (!mgc.desc || mgc.desc === 'Try This Now!')) mgc.desc = d;
+          mgc.hlNote = heads.length + ' título(s) adicionado(s).'; mgcPaint();
+        }
       });
     }));
     if (!window.__mgcDdBound) { window.__mgcDdBound = true; document.addEventListener('click', (e) => { if (!e.target.closest('.mgc-hlin')) document.querySelectorAll('.mgc-hldd').forEach(d => d.remove()); }); }
