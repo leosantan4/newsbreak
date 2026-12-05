@@ -1823,6 +1823,8 @@
   .bud-form .budget-confirm, .bud-form .budget-cancel{width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; font-size:13px; line-height:1; flex:none;}
   .bud-form .budget-confirm:disabled{opacity:.35; cursor:default;}
   .adset-budget-input.pending{border-color:var(--accent);}
+  .mg-bud-input{width:62px !important; -moz-appearance:textfield; appearance:textfield;}
+  .mg-bud-input::-webkit-outer-spin-button, .mg-bud-input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0;}
   .ct-del-confirm{background:var(--bad); color:#fff;}
   .ct-del-confirm:disabled{opacity:.45;}
   .notif-add-label{display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:500; margin:10px 0; color:var(--muted);}
@@ -3216,7 +3218,7 @@
     return [({ paused: 'Pausada', ended: 'Encerrada', deleted: 'Apagada', active: 'Ativa' })[c.statusName] || c.statusName || '–', 'warn'];
   }
   function mgSwitch(kind, conn, id, on){ return '<label class="toggle-switch small"><input type="checkbox" data-mg-toggle="' + kind + '" data-conn="' + ccEsc(conn) + '" data-id="' + ccEsc(id) + '"' + (on ? ' checked' : '') + '><span class="toggle-track"></span></label>'; }
-  function mgEditCell(kind, conn, id, text){ return '<span class="mg-edit"><button type="button" class="bud-view" data-mg-edit="' + kind + '" data-conn="' + ccEsc(conn) + '" data-id="' + ccEsc(id) + '" title="Editar">' + text + BUD_PEN + '</button></span>'; }
+  function mgEditCell(kind, conn, id, text, val){ return '<span class="mg-edit"><button type="button" class="bud-view" data-mg-edit="' + kind + '" data-conn="' + ccEsc(conn) + '" data-id="' + ccEsc(id) + '" data-val="' + (val == null ? '' : ccEsc(val)) + '" title="Editar">' + text + BUD_PEN + '</button></span>'; }
   function mgGoButtons(c){
     const a = ' data-conn="' + ccEsc(c.connection) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '"';
     return '<button type="button" class="pill small" data-mg-go="sites"' + a + '>Sites</button> <button type="button" class="pill small" data-mg-go="anuncios"' + a + '>Anúncios</button>';
@@ -3250,8 +3252,8 @@
       const cell = {
         status: '<td style="text-align:left;" title="' + ccEsc(c.reason || '') + '">' + tbChip(st[0], st[1]) + (c.reason && c.reason !== 'unlimited' && c.reason !== 'unfulfilled' ? '<div class="rule-line cell-muted">' + ccEsc(mgReasonPt(c.reason)) + '</div>' : '') + '</td>',
         account: '<td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + '</td>',
-        budget: num('', c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget))),
-        bid: num('', c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid)) + (c.bidStrategy === 'targetCpa' ? '<div class="ctable-sub">CPA alvo</div>' : c.bidStrategy === 'maxConversions' ? '<div class="ctable-sub">máx. conv.</div>' : '')),
+        budget: num('', c.limitType === 'clicks' ? '<span class="cell-muted" title="Limite por cliques">cliques</span>' : mgEditCell('budget', c.connection, c.id, c.dailyBudget == null ? '–' : fmtUSD(c.dailyBudget), c.dailyBudget)),
+        bid: num('', c.bid == null ? '<span class="cell-muted" title="' + ccEsc(c.bidStrategy || '') + '">–</span>' : mgEditCell('bid', c.connection, c.id, MG_CPC(c.bid), c.bid) + (c.bidStrategy === 'targetCpa' ? '<div class="ctable-sub">CPA alvo</div>' : c.bidStrategy === 'maxConversions' ? '<div class="ctable-sub">máx. conv.</div>' : '')),
         spent: num('', fmtUSD(c.spent)), clicks: num('', tbInt(c.clicks)), cpc: num('cell-muted', fmtUSD(c.cpc)), impr: num('cell-muted', tbInt(c.impressions)), ctr: num('cell-muted', tbPct(c.ctr)), conv: num('', tbInt(c.conversions)), cpa: num('', c.cpa === null ? '–' : fmtUSD(c.cpa))
       };
       const a = ' data-conn="' + ccEsc(c.connection) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '"';
@@ -3344,8 +3346,8 @@
     root.querySelectorAll('[data-mg-edit]').forEach(b => b.addEventListener('click', () => {
       const kind = b.dataset.mgEdit, cell = b.closest('.mg-edit');
       const isB = kind === 'budget';
-      cell.innerHTML = '$<input type="number" class="adset-budget-input" min="' + (isB ? '1' : '0.001') + '" step="' + (isB ? '1' : '0.001') + '" placeholder="' + (isB ? 'USD/dia' : 'USD/clique') + '" style="width:92px;"> <button type="button" class="budget-confirm" title="Confirmar">✓</button> <button type="button" class="budget-cancel" title="Cancelar">✕</button>';
-      const inp = cell.querySelector('input'); inp.focus();
+      cell.innerHTML = '<span class="bud"><span class="bud-form">$<input type="number" class="adset-budget-input mg-bud-input" min="' + (isB ? '1' : '0.001') + '" step="' + (isB ? '1' : '0.001') + '" value="' + (b.dataset.val || '') + '" title="' + (isB ? 'USD por dia' : 'USD por clique') + '"><button type="button" class="budget-confirm" title="Confirmar">✓</button><button type="button" class="budget-cancel" title="Cancelar">✕</button></span></span>';
+      const inp = cell.querySelector('input'); inp.focus(); inp.select();
       const done = () => { const v = parseFloat(inp.value); if (!isFinite(v) || v <= 0) { msg('Digite um valor válido.', true); return; } inp.disabled = true; inp.blur();
         const base = { connection: b.dataset.conn, id: b.dataset.id };
         mgPost(isB ? 'campaign-budget' : kind === 'bid' ? 'campaign-bid' : 'teaser-cpc', isB ? Object.assign(base, { dailyLimit: v }) : Object.assign(base, { price: v }))
