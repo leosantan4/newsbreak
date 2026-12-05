@@ -461,6 +461,15 @@
   .ui-dlg-pick .rm{border:none; background:none; color:var(--muted); cursor:pointer; font-size:14px; padding:0 2px; flex:none;} .ui-dlg-pick .rm:hover{color:var(--bad);}
   .ui-dlg-empty{padding:22px; text-align:center; color:var(--muted); font-size:13.5px;} .ui-dlg-foot{display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:12.5px; color:var(--muted);}
   .ui-dlg-foot button.lnk{border:none; background:none; color:#1a73e8; cursor:pointer; font:inherit; padding:0;}
+  .mgc-th{position:relative;} .mgc-th.added{border-color:color-mix(in srgb, var(--accent) 55%, var(--line));}
+  .mgc-thc{position:absolute; top:6px; right:6px; background:var(--accent); color:var(--accent-ink); font-size:11px; font-weight:700; padding:1px 7px; border-radius:999px;}
+  .mgc-ag{border:1px solid var(--line); border-radius:12px; padding:10px; background:var(--bg); display:flex; flex-direction:column; gap:8px;}
+  .mgc-agh{display:flex; gap:10px; align-items:center;} .mgc-agh img{width:44px; height:44px; object-fit:cover; border-radius:8px; flex:none;} .mgc-agn{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; font-size:13px;}
+  .mgc-agrow{display:flex; gap:8px; align-items:center; padding-left:54px;} .mgc-agrow input{flex:1; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; font-size:13px; background:var(--input-bg); color:var(--ink);}
+  .mgc-sthumbs{display:grid; grid-template-columns:repeat(auto-fill,minmax(54px,1fr)); gap:8px; margin-bottom:10px;}
+  .mgc-sthumb{position:relative; aspect-ratio:1; border-radius:8px; overflow:hidden; border:1px solid var(--line);} .mgc-sthumb img{width:100%; height:100%; object-fit:cover; display:block;}
+  .mgc-sthumb b{position:absolute; left:3px; bottom:3px; background:rgba(0,0,0,.65); color:#fff; font-size:10.5px; padding:0 5px; border-radius:6px;}
+  .mgc-sthumb button{position:absolute; top:2px; right:2px; border:none; background:rgba(0,0,0,.6); color:#fff; width:18px; height:18px; border-radius:50%; font-size:10px; cursor:pointer; line-height:1; padding:0; opacity:0;} .mgc-sthumb:hover button{opacity:1;}
   .mgc-dplink{align-self:flex-start; background:none; border:none; color:#1a73e8; cursor:pointer; font-size:13px; padding:0;}
   .mgc-tz svg, .mgc-dfi svg{width:15px; height:15px; flex:none;}
   .step-head:has(.mgc-chev){position:relative;} .step-head .step-desc:has(.mgc-chev){position:absolute; right:20px; top:14px; flex:none; width:auto; order:0;}
@@ -3350,7 +3359,7 @@
       if (!/^image\//.test(i.contentType || '')) return false;
       if (mgc.pickFolder === '__niche') return inFolder(itemCategory(i), mgcNicheFolder());
       return !mgc.pickFolder || inFolder(itemCategory(i), mgc.pickFolder);
-    });
+    }).filter(i => !mgc.pickQ || String(i.name || '').toLowerCase().indexOf(mgc.pickQ.trim().toLowerCase()) !== -1);
   }
   // the MGID source folder, and the niche folder inside it
   function mgcNicheFolder(){ return mgc.niche ? 'MGID/' + mgc.niche.toUpperCase() : 'MGID'; }
@@ -3399,16 +3408,20 @@
       '<div class="form-field"><label>Initiate Checkout — secundário</label><select data-mgc-trk="decision">' + tgOpts(mgc.trk.decision, 'Nenhum') + '</select></div>' +
       '<div class="form-field span2"><span class="cell-muted" style="font-size:12.5px;">A estratégia ' + ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' precisa do evento de Compra. Os eventos vêm da sua conta MGID; ao copiar uma campanha já existente, o rastreamento dela vem junto.</span></div></div>';
     const hlLines = mgc.hl.split('\n'); if (!hlLines.length) hlLines.push('');
-    const ads = mgc.ads.map((a, i) => {
-      const it = libraryItems.find(x => x.id === a.imageId);
-      return '<div class="mgc-ad"><img src="' + ccEsc(LIBRARY_API + '/' + a.imageId + '/file') + '" alt="" loading="lazy"><div style="flex:1;min-width:0;"><div class="cell-muted" style="font-size:12px;">' + ccEsc(it ? it.name : a.imageId) + '</div><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(a.title) + '" placeholder="Headline deste anúncio" maxlength="200"></div><button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Remover">✕</button></div>';
-    }).join('');
+    const groups = [], gIdx = {};
+    mgc.ads.forEach((a, i) => { if (gIdx[a.imageId] === undefined) { gIdx[a.imageId] = groups.length; groups.push({ id: a.imageId, idx: [] }); } groups[gIdx[a.imageId]].idx.push(i); });
+    const imgName = (id) => { const it = libraryItems.find(x => x.id === id); return it ? it.name : id; };
+    const imgSrc = (id) => ccEsc(LIBRARY_API + '/' + id + '/file');
+    const ads = groups.map(g => '<div class="mgc-ag"><div class="mgc-agh"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy"><div class="mgc-agn"><b>' + ccEsc(imgName(g.id)) + '</b><span class="cell-muted">' + g.idx.length + ' anúncio(s)</span></div>' +
+      '<button type="button" class="pill small" data-mgc-dup="' + ccEsc(g.id) + '" title="Mais um anúncio com esta imagem (outro título)">+ variação</button><button type="button" class="budget-cancel" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem e todos os anúncios dela">✕</button></div>' +
+      g.idx.map(i => '<div class="mgc-agrow"><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(mgc.ads[i].title) + '" placeholder="Título deste anúncio" maxlength="200"><button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Tirar este anúncio">✕</button></div>').join('') + '</div>').join('');
+    const selCard = '<div class="cc-card"><h3>Anúncios selecionados</h3>' + (groups.length ? '<div class="mgc-sthumbs">' + groups.map(g => '<div class="mgc-sthumb" title="' + ccEsc(imgName(g.id)) + '"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy">' + (g.idx.length > 1 ? '<b>×' + g.idx.length + '</b>' : '') + '<button type="button" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem">✕</button></div>').join('') + '</div><div class="cell-muted" style="font-size:12.5px;">' + mgc.ads.length + ' anúncio(s) · ' + groups.length + ' imagem(ns)</div>' : '<div class="cell-muted" style="font-size:12.5px;">Nenhum anúncio ainda — abra a galeria ou digite o número do anúncio.</div>') + '</div>';
     let picker = '';
     if (mgc.pick) {
       const folders = Array.from(new Set(libraryItems.filter(i => /^image\//.test(i.contentType || '')).map(i => i.category))).sort();
       const imgs = mgcImages();
-      picker = '<div class="mgc-pick"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Galeria</b><select data-mgc="pickFolder">' + (mgc.niche ? '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta ' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '</option>' : '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta MGID</option>') + '<option value=""' + (mgc.pickFolder === '' ? ' selected' : '') + '>Todas as pastas</option>' + folders.map(f => '<option value="' + ccEsc(f) + '"' + (mgc.pickFolder === f ? ' selected' : '') + '>' + ccEsc(f) + '</option>').join('') + '</select><span class="cell-muted">' + mgc.pickSel.length + ' marcada(s)</span><button type="button" class="rej-edit-btn" data-mgc-act="pickadd"' + (mgc.pickSel.length ? '' : ' disabled') + '>Adicionar</button><button type="button" class="budget-cancel" data-mgc-act="pickclose">Fechar</button></div>' +
-        (imgs.length ? '<div class="mgc-grid">' + imgs.map(i => '<button type="button" class="mgc-th' + (mgc.pickSel.indexOf(i.id) !== -1 ? ' on' : '') + '" data-mgc-pick="' + ccEsc(i.id) + '" title="' + ccEsc(i.name) + '"><img src="' + ccEsc(LIBRARY_API + '/' + i.id + '/file') + '" alt="" loading="lazy"><span>' + ccEsc(i.name) + '</span></button>').join('') + '</div>' : '<div class="empty-state">Nenhuma imagem nessa pasta' + (mgc.pickFolder === '__niche' ? ' (' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '). Suba as imagens dessa pasta na Galeria de ads, ou escolha outra pasta acima.' : '.') + '</div>') + '</div>';
+      picker = '<div class="mgc-pick"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Galeria</b><select data-mgc="pickFolder">' + (mgc.niche ? '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta ' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '</option>' : '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta MGID</option>') + '<option value=""' + (mgc.pickFolder === '' ? ' selected' : '') + '>Todas as pastas</option>' + folders.map(f => '<option value="' + ccEsc(f) + '"' + (mgc.pickFolder === f ? ' selected' : '') + '>' + ccEsc(f) + '</option>').join('') + '</select><span class="cell-muted">' + mgc.pickSel.length + ' marcada(s)</span><button type="button" class="pill small" data-mgc-act="pickall" title="Marcar todas as que aparecem">Marcar todas (' + imgs.length + ')</button><button type="button" class="rej-edit-btn" data-mgc-act="pickadd"' + (mgc.pickSel.length ? '' : ' disabled') + '>Adicionar</button><button type="button" class="budget-cancel" data-mgc-act="pickclose">Fechar</button></div>' +
+        (imgs.length ? '<div class="mgc-grid">' + imgs.map(i => '<button type="button" class="mgc-th' + (mgc.pickSel.indexOf(i.id) !== -1 ? ' on' : '') + (mgc.ads.some(a => a.imageId === i.id) ? ' added' : '') + '" data-mgc-pick="' + ccEsc(i.id) + '" title="' + ccEsc(i.name) + (mgc.ads.some(a => a.imageId === i.id) ? ' — já está nos anúncios' : '') + '">' + (mgc.ads.some(a => a.imageId === i.id) ? '<b class="mgc-thc">✓ ×' + mgc.ads.filter(a => a.imageId === i.id).length + '</b>' : '') + '<img src="' + ccEsc(LIBRARY_API + '/' + i.id + '/file') + '" alt="" loading="lazy"><span>' + ccEsc(i.name) + '</span></button>').join('') + '</div>' : '<div class="empty-state">Nenhuma imagem nessa pasta' + (mgc.pickFolder === '__niche' ? ' (' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '). Suba as imagens dessa pasta na Galeria de ads, ou escolha outra pasta acima.' : '.') + '</div>') + '</div>';
     }
     let result = '';
     if (mgc.result) {
@@ -3452,9 +3465,9 @@
           '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'com mais de um, os títulos são distribuídos nos anúncios (ou combinados com cada imagem)' : 'um título só vale para todos os anúncios') + '</span></div></div>' +
           '<div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
         '<div class="step-head" style="margin-top:8px;"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
-        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
+        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
         '<div class="mgc-ads">' + picker + (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
-    const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div></div></aside>';
+    const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div id="mgcProg">' + mgcProgHtml() + '</div><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div>' + selCard + '</div></aside>';
     return '<div class="mgc-root criar-layout"><div class="criar-main">' + main + '</div>' + aside + '</div>';
   }
   function mgcSumPaint(){
@@ -3561,30 +3574,67 @@
       ['Orçamento', 'US$ ' + mgc.budget + '/dia'], [MGC_STRAT[mgc.strategy][0], 'US$ ' + mgc.price], ['Rastreamento', trkTxt],
       ['Plataformas', mgcPlatLabel()], ['Otimização de fontes', mgc.srcOpt ? 'Ativada' : 'Desativada'], ['Início', mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : []),
       note: 'A campanha é criada <b>ativa</b> e começa a gastar assim que o MGID aprovar.' }))) return;
-    mgc.sending = true; mgc.result = null; mgcPaint(); mgcSay('Enviando… isso pode levar alguns segundos.');
-    mgPost('create-campaign', { connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, platforms: mgcPlatList().map(p => p[0]), sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl(), teasers: mgcTeasers(mgc.ads) })
-      .then(j => {
-        mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
-        mgc.result = { campaignId: j.campaignId, created: j.created, failed: j.failed || [], url: mgcLinkUrl() }; mgc.msg = '';
-        if (!mgc.result.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
-        mgRefresh();
-      })
-      .catch(e => { mgc.msg = e.message; mgc.msgBad = true; })
-      .finally(() => { mgc.sending = false; mgcPaint(); });
+    const list = mgc.ads.slice(), all = mgcTeasers(list), CH = 6, url = mgcLinkUrl();
+    const prog = mgc.prog = { total: list.length, done: 0, ok: 0, failed: [], log: [], status: 'Criando a campanha…', err: false, open: false };
+    const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
+    const take = (off, n, j) => { const f = j.failed || []; f.forEach(x => prog.failed.push({ i: off + x.i, error: x.error })); prog.ok += (j.created || 0); prog.done += n; prog.status = 'Enviando os anúncios… ' + prog.done + '/' + prog.total; L((j.created || 0) + ' anúncio(s) enviado(s)' + (f.length ? ', ' + f.length + ' falharam: ' + f.map(x => x.error).join('; ') : '') + '.', f.length ? 'err' : 'ok'); };
+    mgc.sending = true; mgc.result = null; mgc.msg = ''; mgcPaint(); mgcProgPaint();
+    L('Criando a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')…');
+    let campaignId = null;
+    try {
+      const j = await mgPost('create-campaign', Object.assign({ connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, platforms: mgcPlatList().map(p => p[0]), sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl() }, { teasers: all.slice(0, CH) }));
+      campaignId = j.campaignId; L('Campanha criada (id ' + campaignId + ').', 'ok');
+      mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
+      take(0, Math.min(CH, all.length), j);
+      for (let off = CH; off < all.length; off += CH) {
+        const part = all.slice(off, off + CH);
+        try { take(off, part.length, await mgPost('create-teasers', { connection: mgc.conn, campaignId, url, callToActionId: 1, teasers: part })); }
+        catch (e) { part.forEach((_, k) => prog.failed.push({ i: off + k, error: e.message })); prog.done += part.length; prog.status = 'Enviando os anúncios… ' + prog.done + '/' + prog.total; L('Lote ' + (off + 1) + '–' + (off + part.length) + ' não subiu: ' + e.message, 'err'); }
+      }
+      mgc.result = { campaignId, created: prog.ok, failed: prog.failed, url };
+      prog.err = prog.failed.length > 0;
+      prog.status = prog.failed.length ? 'Campanha criada, mas ' + prog.failed.length + ' anúncio(s) não subiram' : 'Pronto: campanha criada com ' + prog.ok + ' anúncio(s)';
+      prog.open = prog.failed.length > 0; mgcProgPaint();
+      if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
+      mgRefresh();
+    } catch (e) {
+      prog.err = true; prog.status = campaignId ? 'Parou no meio: ' + e.message : 'Não criou a campanha'; prog.open = true; L(e.message, 'err');
+      if (!campaignId) { mgc.msg = e.message; mgc.msgBad = true; }
+    }
+    mgc.sending = false; mgcPaint();
   }
-  function mgcRetry(){
+  async function mgcRetry(){
     const r = mgc.result; if (!r || !r.failed.length) return;
-    const idx = r.failed.map(f => f.i), list = idx.map(i => mgc.ads[i]).filter(Boolean);
-    mgc.sending = true; mgcPaint(); mgcSay('Reenviando os anúncios que falharam…');
-    mgPost('create-teasers', { connection: mgc.conn, campaignId: r.campaignId, url: r.url, callToActionId: 1, teasers: mgcTeasers(list) })
-      .then(j => {
-        const still = (j.failed || []).map(f => ({ i: idx[f.i], error: f.error }));
-        const got = j.created || 0; mgc.result = { campaignId: r.campaignId, created: r.created + got, failed: still, url: r.url }; mgc.msg = '';
-        if (!still.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
-        mgRefresh();
-      })
-      .catch(e => { mgc.msg = e.message; mgc.msgBad = true; })
-      .finally(() => { mgc.sending = false; mgcPaint(); });
+    const idx = r.failed.map(f => f.i), list = idx.map(i => mgc.ads[i]).filter(Boolean), all = mgcTeasers(list), CH = 6;
+    const prog = mgc.prog = { total: list.length, done: 0, ok: 0, failed: [], log: [], status: 'Reenviando os que falharam…', err: false, open: false };
+    const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
+    mgc.sending = true; mgcPaint(); mgcProgPaint(); L('Reenviando ' + list.length + ' anúncio(s) para a campanha ' + r.campaignId + '…');
+    for (let off = 0; off < all.length; off += CH) {
+      const part = all.slice(off, off + CH);
+      try {
+        const j = await mgPost('create-teasers', { connection: mgc.conn, campaignId: r.campaignId, url: r.url, callToActionId: 1, teasers: part });
+        (j.failed || []).forEach(x => prog.failed.push({ i: idx[off + x.i], error: x.error })); prog.ok += (j.created || 0);
+        L((j.created || 0) + ' anúncio(s) enviado(s)' + ((j.failed || []).length ? ', ' + j.failed.length + ' falharam' : '') + '.', (j.failed || []).length ? 'err' : 'ok');
+      } catch (e) { part.forEach((_, k) => prog.failed.push({ i: idx[off + k], error: e.message })); L('Lote não subiu: ' + e.message, 'err'); }
+      prog.done += part.length; prog.status = 'Reenviando… ' + prog.done + '/' + prog.total;
+    }
+    mgc.result = { campaignId: r.campaignId, created: r.created + prog.ok, failed: prog.failed, url: r.url };
+    prog.err = prog.failed.length > 0; prog.status = prog.failed.length ? prog.failed.length + ' anúncio(s) ainda não subiram' : 'Pronto: todos os anúncios subiram'; prog.open = prog.err; mgcProgPaint();
+    if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
+    mgRefresh(); mgc.sending = false; mgcPaint();
+  }
+  function mgcProgHtml(){
+    const p = mgc.prog; if (!p) return '';
+    const pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+    return '<div class="cc-progress-wrap"><div class="cc-progress-track"><div class="cc-progress-fill" style="width:' + pct + '%' + (p.err ? ';background:var(--bad)' : (p.done >= p.total && p.total ? ';background:var(--good)' : '')) + '"></div></div>' +
+      '<div class="cc-progress-label">' + (p.total ? 'Anúncios ' + p.done + '/' + p.total + ' · ' + pct + '%' : '') + '</div><div class="cc-progress-status' + (p.err ? ' err' : '') + '">' + ccEsc(p.status) + '</div>' +
+      '<details class="cc-log-details"' + (p.open ? ' open' : '') + '><summary>ver detalhes</summary><div class="create-log">' + p.log.join('') + '</div></details></div>';
+  }
+  function mgcProgPaint(){
+    const el = document.getElementById('mgcProg'); if (!el) return;
+    const d = el.querySelector('details'); if (d && mgc.prog) mgc.prog.open = d.open;
+    el.innerHTML = mgcProgHtml();
+    const lg = el.querySelector('.create-log'); if (lg) lg.scrollTop = lg.scrollHeight;
   }
   function mgcGridPaintCell(el, on){ el.classList.toggle('on', on); }
   function mgcGridSync(){
@@ -3623,10 +3673,15 @@
     root.querySelectorAll('[data-mgc-srcopt]').forEach(el => el.addEventListener('change', () => { mgc.srcOpt = el.checked; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-trk]').forEach(el => el.addEventListener('change', () => { mgc.trk[el.dataset.mgcTrk] = el.value; mgcSumPaint(); }));
     root.querySelectorAll('[data-mgc-hli]').forEach(el => {
-      el.addEventListener('input', () => { const l = mgc.hl.split('\n'); l[+el.dataset.mgcHli] = el.value; mgc.hl = l.join('\n'); });
+      el.dataset.prev = el.value;
+      el.addEventListener('input', () => {
+        const l = mgc.hl.split('\n'), old = (el.dataset.prev || '').trim(); l[+el.dataset.mgcHli] = el.value; mgc.hl = l.join('\n');
+        if (old) { let ch = false; mgc.ads.forEach(a => { if (a.title.trim() === old) { a.title = el.value; ch = true; } }); if (ch) root.querySelectorAll('[data-mgc-title]').forEach(inp => { inp.value = mgc.ads[+inp.dataset.mgcTitle].title; }); }
+        el.dataset.prev = el.value; mgcSumPaint();
+      });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = root.querySelector('[data-mgc-act="hladd"]'); if (b) b.click(); } });
     });
-    root.querySelectorAll('[data-mgc-hlrm]').forEach(b => b.addEventListener('click', () => { const l = mgc.hl.split('\n'); l.splice(+b.dataset.mgcHlrm, 1); mgc.hl = l.join('\n'); mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-hlrm]').forEach(b => b.addEventListener('click', () => { const l = mgc.hl.split('\n'); const gone = (l[+b.dataset.mgcHlrm] || '').trim(), n0 = mgc.ads.length; if (gone) mgc.ads = mgc.ads.filter(a => a.title.trim() !== gone); l.splice(+b.dataset.mgcHlrm, 1); mgc.hl = l.join('\n'); mgc.hlNote = gone && n0 !== mgc.ads.length ? 'Tirei o título e os ' + (n0 - mgc.ads.length) + ' anúncio(s) dele.' : ''; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-ms]').forEach(tr => tr.addEventListener('click', (e) => {
       const kind = tr.dataset.mgcMs, del = e.target.closest('[data-mgc-del]');
       if (del) { const arr = kind === 'countries' ? mgc.countries : mgc.languages, i = arr.findIndex(x => String(x.id) === del.dataset.id); if (i !== -1) arr.splice(i, 1); tr.innerHTML = mgcMsTrigger(kind); const l = root.querySelector('[data-mgc-mslist]'); if (l) l.innerHTML = mgcMsRows(kind); return; }
@@ -3663,13 +3718,27 @@
     }));
     root.querySelectorAll('[data-mgc-dp]').forEach(b => b.addEventListener('click', () => { mgc.dpOpen = !mgc.dpOpen; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-crono]').forEach(b => b.addEventListener('click', () => { mgc.cronoOpen = !mgc.cronoOpen; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-rmimg]').forEach(b => b.addEventListener('click', () => { mgc.ads = mgc.ads.filter(a => a.imageId !== b.dataset.mgcRmimg); mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-dup]').forEach(b => b.addEventListener('click', () => { const at = mgc.ads.map(a => a.imageId).lastIndexOf(b.dataset.mgcDup); mgc.ads.splice(at + 1, 0, { imageId: b.dataset.mgcDup, title: '' }); mgcPaint(); }));
+    const qi = root.querySelector('[data-mgc-q]');
+    if (qi) {
+      const refocus = () => { const n = document.querySelector('[data-mgc-q]'); if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) {} } };
+      qi.addEventListener('input', () => { mgc.pickQ = qi.value; if (!mgc.pick) { mgc.pick = true; mgc.pickSel = []; } mgcPaint(); refocus(); });
+      qi.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return; e.preventDefault();
+        const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean), found = mgcImages();
+        if (found.length === 1) { mgc.ads.push({ imageId: found[0].id, title: line.length ? line[mgc.ads.length % line.length] : '' }); mgc.pickQ = ''; mgcPaint(); refocus(); }
+        else if (mgc.pickSel.length) { mgc.pickSel.forEach(id => mgc.ads.push({ imageId: id, title: line.length ? line[mgc.ads.length % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgc.pickQ = ''; mgcPaint(); }
+      });
+    }
     root.querySelectorAll('[data-mgc-rm]').forEach(b => b.addEventListener('click', () => { mgc.ads.splice(+b.dataset.mgcRm, 1); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-pick]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.mgcPick, i = mgc.pickSel.indexOf(id); if (i === -1) mgc.pickSel.push(id); else mgc.pickSel.splice(i, 1); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-act]').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.mgcAct;
       if (a === 'pickopen') { mgc.pick = true; mgc.pickSel = []; mgcPaint(); (typeof ensureLibrary === 'function' ? ensureLibrary() : Promise.resolve()).then(mgcPaint); }
-      else if (a === 'pickclose') { mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
-      else if (a === 'pickadd') { const line = (mgc.hl.split('\n').map(s => s.trim()).filter(Boolean)); mgc.pickSel.forEach((id, n) => mgc.ads.push({ imageId: id, title: line.length ? line[(mgc.ads.length) % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgcPaint(); }
+      else if (a === 'pickclose') { mgc.pick = false; mgc.pickSel = []; mgc.pickQ = ''; mgcPaint(); }
+      else if (a === 'pickall') { mgc.pickSel = mgcImages().map(i => i.id); mgcPaint(); }
+      else if (a === 'pickadd') { const line = (mgc.hl.split('\n').map(s => s.trim()).filter(Boolean)); mgc.pickSel.forEach((id, n) => mgc.ads.push({ imageId: id, title: line.length ? line[(mgc.ads.length) % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgc.pickQ = ''; mgcPaint(); }
       else if (a === 'hlsaved') mgcSavedPicker();
       else if (a === 'hlsave') mgcSaveTitles();
       else if (a === 'hladd') { const l = mgc.hl.split('\n'); l.push(''); mgc.hl = l.join('\n'); mgcPaint(); setTimeout(() => { const ins = document.querySelectorAll('[data-mgc-hli]'); if (ins.length) ins[ins.length - 1].focus(); }, 0); }
@@ -3680,7 +3749,7 @@
       else if (a === 'gotolinks') { view = 'links'; savePref('view', view); renderAll(); }
       else if (a === 'send') mgcSend();
       else if (a === 'retry') mgcRetry();
-      else if (a === 'clearresult') { mgc.result = null; mgcPaint(); }
+      else if (a === 'clearresult') { mgc.result = null; mgc.prog = null; mgcPaint(); }
       else if (a === 'goto') { campSource = 'mgid'; savePref('source', 'mgid'); savePref('campSource', 'mgid'); view = 'campanhas'; savePref('view', view); renderAll(); }
     }));
   }
