@@ -3064,18 +3064,20 @@
       const keys = ths.map(mgThKey), w = ths.map((th, i) => Math.max(50, Math.round(mgWidths[keys[i]] || mgDefW(th.textContent.replace(/[↑↓]/g, '').trim()))));
       let cg = table.querySelector('colgroup'); if (cg) cg.remove();
       cg = document.createElement('colgroup'); cg.innerHTML = w.map(x => '<col style="width:' + x + 'px">').join(''); table.insertBefore(cg, table.firstChild);
-      const total = () => [...cg.children].reduce((a, c) => a + parseFloat(c.style.width), 0);
-      table.style.width = total() + 'px'; table.style.minWidth = '0';
+      const total = () => [...cg.children].reduce((a, c) => a + (parseFloat(c.style.width) || 0), 0);
+      cg.insertAdjacentHTML('beforeend', '<col>'); // no width: takes whatever is left, so the table always fills the page
+      table.querySelectorAll('thead tr').forEach(tr => tr.insertAdjacentHTML('beforeend', '<th class="spacer"></th>')); table.querySelectorAll('tbody tr, tfoot tr').forEach(tr => { if (tr.children.length > 1) tr.insertAdjacentHTML('beforeend', '<td class="spacer"></td>'); });
+      table.style.width = '100%'; table.style.minWidth = total() + 'px';
       ths.forEach((th, i) => {
         if (i === ths.length - 1 && th.textContent.trim() === '') return; // the actions column keeps its width
         th.style.position = 'relative';
         const h = document.createElement('span'); h.className = 'col-rs'; th.appendChild(h);
         h.addEventListener('click', (e) => e.stopPropagation());
-        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete mgWidths[keys[i]]; savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); cg.children[i].style.width = mgDefW(th.textContent.replace(/[↑↓]/g, '').trim()) + 'px'; table.style.width = total() + 'px'; });
+        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete mgWidths[keys[i]]; savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); cg.children[i].style.width = mgDefW(th.textContent.replace(/[↑↓]/g, '').trim()) + 'px'; table.style.minWidth = total() + 'px'; });
         h.addEventListener('mousedown', (e) => {
           e.preventDefault(); e.stopPropagation(); const startX = e.clientX, startW = parseFloat(cg.children[i].style.width);
           h.classList.add('on'); document.body.classList.add('col-resizing');
-          const mv = (ev) => { const nw = Math.max(50, Math.round(startW + ev.clientX - startX)); mgWidths[keys[i]] = nw; cg.children[i].style.width = nw + 'px'; table.style.width = total() + 'px'; };
+          const mv = (ev) => { const nw = Math.max(50, Math.round(startW + ev.clientX - startX)); mgWidths[keys[i]] = nw; cg.children[i].style.width = nw + 'px'; table.style.minWidth = total() + 'px'; };
           const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); h.classList.remove('on'); document.body.classList.remove('col-resizing'); savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); };
           document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
         });
