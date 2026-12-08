@@ -3814,6 +3814,27 @@
   }
   function mgcLinkUrl(){ const l = linkFor('MGID:' + mgc.conn, mgc.niche); return l && l.url ? l.url.trim() : ''; }
   function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: mgc.desc.trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
+  // MGID sometimes starts refusing (403/429) after a run of uploads: wait and send only the refused ones again, up to 3 times
+  const MGC_REFUSED = /\b(403|429)\b/;
+  async function mgcAgain(prog, L, teaserAt, campaignId, url){
+    for (let round = 1; round <= 3; round++) {
+      const again = prog.failed.filter(x => MGC_REFUSED.test(x.error)); if (!again.length) return;
+      L('O MGID recusou ' + again.length + ' anúncio(s). Esperando 1 minuto para tentar de novo (' + round + '/3)…');
+      for (let s = MGC_WAIT; s > 0; s -= 5) { prog.status = 'O MGID recusou ' + again.length + '. Nova tentativa em ' + s + 's (não feche a página)'; mgcProgPaint(); await new Promise(r => setTimeout(r, 5000)); }
+      prog.failed = prog.failed.filter(x => !MGC_REFUSED.test(x.error));
+      let got = 0;
+      for (let off = 0; off < again.length; off += 6) {
+        const part = again.slice(off, off + 6);
+        try {
+          const j = await mgPost('create-teasers', { connection: mgc.conn, campaignId, url, callToActionId: 1, teasers: part.map(x => teaserAt(x.i)) });
+          (j.failed || []).forEach(x => prog.failed.push({ i: part[x.i].i, error: x.error })); got += (j.created || 0);
+        } catch (e) { part.forEach(x => prog.failed.push({ i: x.i, error: e.message })); }
+      }
+      prog.ok += got; L(got + ' de ' + again.length + ' subiram na nova tentativa.', got === again.length ? 'ok' : 'err');
+      if (!got && round >= 2) return;
+    }
+  }
+  const MGC_WAIT = 60;
   async function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
@@ -3840,6 +3861,7 @@
         try { take(off, part.length, await mgPost('create-teasers', { connection: mgc.conn, campaignId, url, callToActionId: 1, teasers: part })); }
         catch (e) { part.forEach((_, k) => prog.failed.push({ i: off + k, error: e.message })); prog.done += part.length; prog.status = 'Enviando os anúncios… ' + prog.done + '/' + prog.total; L('Lote ' + (off + 1) + '–' + (off + part.length) + ' não subiu: ' + e.message, 'err'); }
       }
+      await mgcAgain(prog, L, i => all[i], campaignId, url);
       mgc.result = { campaignId, created: prog.ok, failed: prog.failed, url };
       prog.err = prog.failed.length > 0;
       prog.status = prog.failed.length ? 'Campanha criada, mas ' + prog.failed.length + ' anúncio(s) não subiram' : 'Pronto: campanha criada com ' + prog.ok + ' anúncio(s)';
@@ -3867,6 +3889,7 @@
       } catch (e) { part.forEach((_, k) => prog.failed.push({ i: idx[off + k], error: e.message })); L('Lote não subiu: ' + e.message, 'err'); }
       prog.done += part.length; prog.status = 'Reenviando… ' + prog.done + '/' + prog.total;
     }
+    await mgcAgain(prog, L, i => all[idx.indexOf(i)], r.campaignId, r.url);
     mgc.result = { campaignId: r.campaignId, created: r.created + prog.ok, failed: prog.failed, url: r.url };
     prog.err = prog.failed.length > 0; prog.status = prog.failed.length ? prog.failed.length + ' anúncio(s) ainda não subiram' : 'Pronto: todos os anúncios subiram'; prog.open = prog.err; mgcProgPaint();
     if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }

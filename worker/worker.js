@@ -1906,7 +1906,9 @@ async function mgidCreateTeasers(conn, campaignId, url, teasers, cta) {
   const cl = encodeURIComponent(conn.clientId), media = {}, created = [], failed = [];
   for (let i = 0; i < teasers.length; i++) {
     const t = teasers[i];
+    let stage = "imagem";
     try {
+      if (i) await new Promise((r) => setTimeout(r, 700)); // do not fire them back to back
       let mid = media[t.imageUrl];
       if (!mid) {
         const m = await mgidFetch(conn, `/account/${cl}/media`, { method: "POST", body: { url: t.imageUrl } });
@@ -1914,12 +1916,13 @@ async function mgidCreateTeasers(conn, campaignId, url, teasers, cta) {
         if (!mid) throw new Error("mgid media -> sem id na resposta");
         media[t.imageUrl] = mid;
       }
+      stage = "anúncio";
       const body = { campaignId: Number(campaignId), url, title: t.title, mediaId: Number(mid) };
       if (t.description) body.description = t.description;
       if (cta) body.callToActionId = cta;
       const r = await mgidFetch(conn, `/account/${cl}/teasers`, { method: "POST", body });
       created.push({ i, id: mgIdOf(r) });
-    } catch (e) { failed.push({ i, error: String((e && e.message) || e).replace(/^mgid \S+ -> /, "").slice(0, 200) }); }
+    } catch (e) { failed.push({ i, error: stage + ": " + String((e && e.message) || e).replace(/^mgid \S+ -> /, "").slice(0, 200) }); }
   }
   return { created, failed };
 }
