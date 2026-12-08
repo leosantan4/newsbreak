@@ -1020,7 +1020,9 @@
   .account-card.links-row{cursor:default;}
   .criar-layout{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px;}
   .criar-main{min-width:0;}
-  .cc-sticky-wrap{position:static; max-height:none; overflow:visible;} /* the right column flows with the page: no inner scroll */
+  /* the right column follows the page scroll with no inner scroll: short = sticks at the top; taller than the screen = scrolls with the page and sticks once its bottom is visible (top set by JS) */
+  .cc-sticky-wrap{position:sticky; top:20px; align-self:start;}
+  aside:has(> .cc-sticky-wrap){align-self:stretch;}
   .cc-summary, .cc-card{background:var(--surface-raised); border:1px solid var(--line); border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:20px; margin-bottom:16px;}
   .cc-summary h3, .cc-card h3{font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); margin:0 0 12px; font-weight:600;}
   .cc-summary-row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:12.5px;}
@@ -11329,6 +11331,17 @@ function ccPreviewLines(adsets, nameOf){
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ccCal) { ccCal = null; ccRenderCrono(); } });
   })();
 
+  // keeps every .cc-sticky-wrap following the page: top = 20px, or negative when it is taller than the window, so its end is reachable
+  (() => {
+    const fit = () => document.querySelectorAll('.cc-sticky-wrap').forEach(el => {
+      if (getComputedStyle(el).position !== 'sticky') return;
+      el.style.top = Math.min(20, window.innerHeight - el.offsetHeight - 20) + 'px';
+    });
+    const ro = new ResizeObserver(fit);
+    const watch = () => document.querySelectorAll('.cc-sticky-wrap').forEach(el => { if (!el.dataset.stickyWatched) { el.dataset.stickyWatched = '1'; ro.observe(el); } });
+    new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', fit); watch(); fit();
+  })();
   // Headlines: "Um para todos" (the single field) or "Um por conjunto" (one line per ad set, same creative).
   let ccSetHeadlines = [], ccSetHeadlinesRendered = 0, ccHlMode = loadPref('ccHlMode', 'one'), ccHlFocus = null;
   const ccHlEach = () => ccHlMode === 'each' && ccS() > 1;
