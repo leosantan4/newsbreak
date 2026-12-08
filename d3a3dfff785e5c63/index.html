@@ -3431,7 +3431,7 @@
   const MGC_UTM_DEFAULT = 'ref_id=${CLICK_ID}&src={geo}&referrer={referrer}&cpc={click_price}&c={click_id}&sub1={campaign_id}&sub2={teaser_id}&sub3={widget_id}&sub4={category_id}&sub5={geo}&sub6={source}&sub7={source_id}&sub8={user_id}&sub9={geo_region}&sub10={referrer}&sub11={ifa}&sub12={gdpr}&sub13={gdpr_consent}&sub14={client_id}&sub15={title}&cost={click_price}';
   const MGC_STRAT = { targetCpa: ['CPA alvo', 'CPA alvo (USD por venda)'], manualBidding: ['Lance manual', 'Lance por clique (USD)'], maxConversions: ['Máx. conversões', 'Valor de referência (USD)'] };
   const mgc = {
-    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: loadPref('mgcShowName', ''), sched: 'approved', startDate: '', endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
+    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: '', autoShow: '', sched: 'approved', startDate: '', endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   mgc.srcOpt = true;
@@ -3612,8 +3612,26 @@
   }
   // the MGID source folder, and the niche folder inside it
   function mgcNicheFolder(){ return mgc.niche ? 'MGID/' + mgc.niche.toUpperCase() : 'MGID'; }
+  // MGID refuses a campaign without a display name. Each niche keeps its own: the last one sent from this browser,
+  // or else the one used by the newest campaign of the niche on the account ("[TN] ..."), so nothing has to be typed.
+  function mgcShowNames(){ try { return JSON.parse(loadPref('mgcShowNames', '{}')) || {}; } catch (e) { return {}; } }
+  function mgcNicheShowName(){
+    const n = String(mgc.niche || '').toUpperCase();
+    if (!n) return loadPref('mgcShowName', '');
+    const saved = mgcShowNames()[n];
+    if (saved) return saved;
+    const ovd = mgGet('overview').data;
+    if (!ovd) return '';
+    const last = [].concat.apply([], ovd.accounts.map(a => a.campaigns))
+      .filter(c => c.connection === mgc.conn && c.showName && String(c.name).toUpperCase().indexOf('[' + n + ']') !== -1)
+      .sort((x, y) => String(y.id).localeCompare(String(x.id), 'en', { numeric: true }))[0];
+    return last ? last.showName : '';
+  }
+  // never overwrites what was typed or copied from another campaign
+  function mgcFillShowName(){ if (!mgc.showName || mgc.showName === mgc.autoShow) mgc.showName = mgc.autoShow = mgcNicheShowName(); }
   function mgcSetNiche(n){
     savePref('mgcNiche', n); mgc.niche = n; mgc.pickFolder = '__niche';
+    mgc.showName = mgc.autoShow = '';
     if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; }
   }
   const MGC_MS = { countries: ['Países (onde a campanha roda)', 'Escolher países', 'países'], languages: ['Idiomas (opcional — vazio = todos)', 'Escolher idiomas', 'idiomas'] };
@@ -3640,6 +3658,7 @@
     if (!conns.length) return '<div class="empty-state">Nenhuma conta do MGID está respondendo agora. Confira em Integrações.</div>';
     if (!mgc.conn || !conns.some(c => c.id === mgc.conn)) mgc.conn = conns[0].id;
     if (!mgc.name) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; }
+    mgcFillShowName();
     const countries = mgcDict('countries'), langs = mgcDict('languages');
     const chips = (list, key) => list.map(x => '<span class="rule-chip">' + ccEsc(x.name) + ' <button type="button" class="tb-x" data-mgc-del="' + key + '" data-id="' + x.id + '" title="Tirar">✕</button></span>').join(' ');
     if (!niches.length && !mgc.nicheReq) { mgc.nicheReq = true; loadNiches().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
@@ -3701,7 +3720,7 @@
         '<div class="form-field span2"><label>Copiar a configuração de uma campanha existente (opcional)</label><select data-mgc="tpl"' + (mgc.tplBusy ? ' disabled' : '') + '><option value="">Começar do zero</option>' + tplOpts + '</select><span class="cell-muted" style="font-size:12px;">' + (mgc.tplId ? 'Copia estratégia, CPA/lance, orçamento, país, rastreio, sistema operacional e parâmetros. O que você mudar aqui vale no lugar.' : 'Recomendado: escolha a sua campanha manual como modelo.') + '</span></div>' +
         '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
         '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
-        '<div class="form-field span2"><label>Nome de exibição (showName)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div>' +
+        '<div class="form-field span2"><label>Nome de exibição (obrigatório)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div>' +
         '<div class="form-field span2"><label>Otimização de fontes</label><div style="display:flex;gap:12px;align-items:center;"><label class="toggle-switch"><input type="checkbox" data-mgc-srcopt' + (mgc.srcOpt ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="cell-muted" style="font-size:12.5px;">' + (mgc.srcOpt ? 'Ativada (padrão do MGID).' : 'Desativada.') + ' <b>Não dá para mudar depois que a campanha é criada.</b></span></div></div></div>') +
       step(7, 'Rastreamento', 'o evento de conversão que o MGID otimiza e conta', trkBody) +
       step(8, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
@@ -3745,6 +3764,7 @@
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
+    if (!mgc.showName.trim()) return 'Preencha o Nome de exibição (passo 6): o MGID não aceita sem ele.';
     if (mgc.strategy !== 'manualBidding' && !mgc.trk.buy && !(mgc.template && mgc.template.conversionTracking && mgc.template.conversionTracking.buyStage)) return 'Rastreamento: escolha o evento de Compra (a estratégia ' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0] + ' precisa dele).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
     if (mgc.sched === 'time' && mgc.startDate && mgc.startDate < todayKeyBR()) return 'A data de início já passou. Escolha hoje ou outro dia.';
@@ -3854,7 +3874,7 @@
     try {
       const j = await mgPost('create-campaign', Object.assign({ connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, platforms: mgcPlatList().map(p => p[0]), sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl() }, { teasers: all.slice(0, CH) }));
       campaignId = j.campaignId; L('Campanha criada (id ' + campaignId + ').', 'ok');
-      mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
+      mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); if (mgc.niche) savePref('mgcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
       take(0, Math.min(CH, all.length), j);
       for (let off = CH; off < all.length; off += CH) {
         const part = all.slice(off, off + CH);

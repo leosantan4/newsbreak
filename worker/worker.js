@@ -1752,7 +1752,7 @@ function mgCampaign(c, conn) {
   const st = c.status || {}, lim = c.limits || {}, bid = c.bidding || {};
   const reason = st.reason || null;
   return {
-    id: String(c.id), connection: conn.id, accountName: conn.name, name: c.name || c.showName || String(c.id),
+    id: String(c.id), connection: conn.id, accountName: conn.name, name: c.name || c.showName || String(c.id), showName: c.showName || "",
     statusName: st.name || null, reason, running: st.name === "active", limited: MG_LIMIT_REASONS.indexOf(reason) !== -1,
     blockedByClient: reason === "clientManuallyPaused" || (st.name === "paused" && !reason),
     type: c.type || null, createdAt: c.createdAt || null, startDate: (c.schedule && c.schedule.startDate) || null, endDate: (c.schedule && c.schedule.endDate) || null,
