@@ -7801,6 +7801,10 @@
     if (!h && !d && !b && !rejPickIds.length && lm === 'keep') err = 'Preencha algum campo, troque o link ou escolha um criativo.';
     if (lm === 'custom' && !/^https?:\/\/\S+\.\S+/i.test(lc)) err = 'Digite o novo link completo (começando com https://).';
     if (lm === 'saved') { const miss = ads.filter(a => !rejSavedLink(a)); if (miss.length) err = 'Sem link salvo na conta ' + [...new Set(miss.map(a => a.adAccountName))].join(', ') + ' — cadastre na aba Links.'; }
+    if (!err) {
+      const bad = ads.map(a => ({ a, url: lm === 'saved' ? rejSavedLink(a).url : lm === 'custom' ? lc : a.clickThroughUrl })).filter(x => x.url).map(x => ({ a: x.a, why: nbLinkProblem(x.url) })).filter(x => x.why);
+      if (bad.length) err = (lm === 'keep' ? 'O link atual deste anúncio está com erro (' + bad[0].why + '). Escolha "usar o link salvo da conta" para consertar.' : 'LINK COM ERRO' + (lm === 'saved' ? ' na conta ' + [...new Set(bad.map(x => x.a.adAccountName))].join(', ') : '') + ': ' + bad[0].why + '.');
+    }
     return { ads, h, d, b, lm, lc, err };
   }
 
@@ -9793,6 +9797,26 @@
   // ---- Links por sub-conta ----
   // A link per ad account (the default) and, optionally, one per niche (saved under "<adAccountId>#<NICHE>"):
   // an account that runs several niches uses the niche's link when it has one, else the account's default.
+  // NewsBreak link lock: a cut or incomplete parameter sends traffic with no conversion coming back (it happened on 2026-12-08),
+  // so nothing is saved, created or edited with one. The same rule runs in the Worker.
+  function nbLinkProblem(url){
+    const u = String(url || '').trim();
+    if (!/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+/i.test(u)) return 'o link precisa começar com https:// e ter o domínio';
+    if (/\s/.test(u)) return 'o link tem espaço ou quebra de linha no meio';
+    const pairs = u.split('#')[0].split('?').slice(1).join('?').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]; });
+    for (const [k, v] of pairs) if (v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') !== -1) return 'o parâmetro "' + k + '" está cortado: "' + v + '"';
+    const need = [['ref_id', '__CALLBACK_PARAM__'], ['sub1', '__CAMPAIGN_ID__'], ['sub3', '__FLIGHT_ID__'], ['sub5', '__CREATIVE_ID__']];
+    for (const [k, v] of need) {
+      const got = pairs.filter(p => p[0] === k);
+      if (!got.length) return 'falta "' + k + '=' + v + '"';
+      if (got.some(p => p[1] !== v)) return '"' + k + '" está errado: o certo é "' + k + '=' + v + '"';
+    }
+    for (const [k, v] of pairs) {
+      if (k === 'cmpid' && !/^[0-9a-f]{24}$/i.test(v)) return 'o "cmpid" está incompleto';
+      if (k === 'hpid' && !/^[0-9a-f]{32}$/i.test(v)) return 'o "hpid" está incompleto';
+    }
+    return '';
+  }
   const nicheLinkKey = (accId, niche) => accId + '#' + String(niche || '').toUpperCase();
   function linkFor(accId, niche){
     const n = niche && ccLinks[nicheLinkKey(accId, niche)];
@@ -9814,7 +9838,7 @@
     return fetch(LINKS_API, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY },
       body: JSON.stringify({ adAccountId: acc.id, accountKey: acc.accountKey, accountName: acc.name, url: urlVal }),
-    }).then(r => r.json()).then(json => { ccLinks = json.links || {}; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
+    }).then(r => r.json()).then(json => { if (!json || !json.links) throw new Error((json && (json.detail || json.error)) || 'o servidor não respondeu'); ccLinks = json.links; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
   }
 
   // ---- Sub-contas (multi-seleção pra espelhar campanha), cada card já traz o link ----
@@ -10310,7 +10334,8 @@ function ccPreviewLines(adsets, nameOf){
         '<div class="acc-link-status acc-entry"><span class="acc-niche-tag' + (x.key === '*' ? ' all' : '') + '">' + (x.key === '*' ? 'Todos' : ccEsc(x.key)) + '</span>' +
         '<span class="acc-link-url" title="' + ccEsc(x.link.url) + '">' + ccEsc(shortLinkForDisplay(x.link.url)) + '</span>' +
         '<span class="acc-niche-actions"><button type="button" class="acc-link-edit" data-link-edit="' + ccEsc(x.key) + '">editar</button>' +
-        '<button type="button" class="acc-link-edit" data-link-del="' + ccEsc(x.key) + '" title="Apagar este link">✕</button></span></div>').join('');
+        '<button type="button" class="acc-link-edit" data-link-del="' + ccEsc(x.key) + '" title="Apagar este link">✕</button></span></div>' +
+        (!a.mgid && nbLinkProblem(x.link.url) ? '<div class="acc-link-err">⚠ Link com erro: ' + ccEsc(nbLinkProblem(x.link.url)) + '</div>' : '')).join('');
       const addRow = editing === '+' ? form('+') : '<button type="button" class="acc-link-edit acc-niche-add" data-link-add>' + (entries.length ? '+ link de outro nicho' : '+ adicionar') + '</button>';
       return '<div class="account-card links-row" data-account-card="' + a.id + '">' +
         '<div class="acc-id"><input type="checkbox" data-link-sel title="Marcar esta conta"' + (linksBulkSel.has(a.id) ? ' checked' : '') + '><div class="acc-name">' + subAccountLabel(a) + '</div></div>' +
@@ -10338,13 +10363,16 @@ function ccPreviewLines(adsets, nameOf){
       const acc = cardAcc(btn), form = btn.closest('.acc-link-form');
       const niche = form.querySelector('[data-link-niche]').value, urlVal = form.querySelector('[data-link-input]').value.trim();
       if (!acc) return;
-      if (!linkUrlOk(urlVal)) { linksEditErr = 'Digite o link completo, começando com https://'; renderLinksManager(); const i = el.querySelector('[data-link-input]'); if (i) { i.value = urlVal; i.focus(); } return; }
+      const refuse = (msg) => { linksEditErr = msg; renderLinksManager(); const i = el.querySelector('[data-link-input]'); if (i) { i.value = urlVal; i.focus(); } };
+      if (!linkUrlOk(urlVal)) { refuse('Digite o link completo, começando com https://'); return; }
+      const bad = acc.mgid ? '' : nbLinkProblem(urlVal);
+      if (bad) { refuse('NÃO SALVEI: ' + bad + '. Copie o link inteiro de novo.'); return; }
       const oldKey = linksEdit && linksEdit.key !== '+' ? (linksEdit.key === '*' ? acc.id : nicheLinkKey(acc.id, linksEdit.key)) : null;
       const newKey = niche === '*' ? acc.id : nicheLinkKey(acc.id, niche);
       linksEdit = null; linksEditErr = '';
       // saved under its new key first; the old one (when the niche changed) is removed only after that worked
       saveAccountLink({ id: newKey, accountKey: acc.accountKey, name: acc.name + (niche === '*' ? '' : ' · ' + niche) }, urlVal)
-        .then(() => (oldKey && oldKey !== newKey) ? deleteLinkKey(oldKey) : null).catch(() => {});
+        .then(() => (oldKey && oldKey !== newKey) ? deleteLinkKey(oldKey) : null).catch(e => { uiAlert('Não salvei o link: ' + e.message); });
     }));
     el.querySelectorAll('[data-link-del]').forEach(btn => btn.addEventListener('click', async () => {
       const acc = cardAcc(btn), k = btn.dataset.linkDel;
@@ -10364,14 +10392,16 @@ function ccPreviewLines(adsets, nameOf){
     document.getElementById('linksBulkCount').textContent = accs.length + (accs.length === 1 ? ' conta marcada' : ' contas marcadas');
     const replaced = accs.filter(a => { const l = ccLinks[linksBulkKey(a, niche)]; return l && l.url; }).length;
     const note = document.getElementById('linksBulkNote');
-    if (!linksBulkBusy) note.textContent = !accs.length ? '' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link ' + (niche === '*' ? 'padrão (todos os nichos)' : 'do nicho ' + niche) + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
-    document.getElementById('linksBulkApply').disabled = linksBulkBusy || !accs.length || !linkUrlOk(url);
+    const bad = campSource === 'newsbreak' && url ? nbLinkProblem(url) : '';
+    note.classList.toggle('acc-link-err', !!bad);
+    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + bad : !accs.length ? '' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link ' + (niche === '*' ? 'padrão (todos os nichos)' : 'do nicho ' + niche) + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
+    document.getElementById('linksBulkApply').disabled = linksBulkBusy || !accs.length || !linkUrlOk(url) || !!bad;
   }
   let linksBulkBusy = false;
   async function linksBulkApply(){
     const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
     const urlEl = document.getElementById('linksBulkUrl'), url = urlEl.value.trim(), note = document.getElementById('linksBulkNote');
-    if (linksBulkBusy || !accs.length || !linkUrlOk(url)) return;
+    if (linksBulkBusy || !accs.length || !linkUrlOk(url) || (campSource === 'newsbreak' && nbLinkProblem(url))) return;
     linksBulkBusy = true; linksBulkRefresh();
     let ok = 0, fail = [];
     // one after the other: the server saves the whole list on every call, so parallel saves could overwrite each other
@@ -10862,6 +10892,7 @@ function ccPreviewLines(adsets, nameOf){
     if (!document.getElementById('ccDescription').value.trim()) missing.push('descrição');
     const withoutLink = accounts.filter(a => !linkFor(a.id, selectedNiche));
     if (withoutLink.length) missing.push('cadastre o link dessa conta' + (selectedNiche ? ' (ou do nicho ' + selectedNiche + ')' : '') + ' na aba "Links das contas"');
+    ccBadLinks(accounts).forEach(x => missing.push('LINK COM ERRO em ' + ccEsc(subAccountLabel(x.a)) + ': ' + ccEsc(x.why) + ' (corrija em "Links das contas")'));
     if (multi) {
       const unnamed = selectedSubAccountIds.filter(id => { const camp = accountCampaigns[id]; return !camp || !camp.name.trim(); });
       if (unnamed.length) missing.push(unnamed.length + ' conta(s) sem nome de campanha');
@@ -10883,6 +10914,11 @@ function ccPreviewLines(adsets, nameOf){
   }
 
   let ccErrorCount = 0;
+
+  // accounts whose saved link (for the chosen niche) would go out broken
+  function ccBadLinks(accounts){
+    return accounts.map(a => { const l = linkFor(a.id, selectedNiche); return { a, why: l && l.url ? nbLinkProblem(l.url) : '' }; }).filter(x => x.why);
+  }
 
   function ccLog(msg, cls, rawDetail){
     document.getElementById('ccProgressWrap').hidden = false;
@@ -11052,6 +11088,13 @@ function ccPreviewLines(adsets, nameOf){
     if (!link || !link.url) {
       run.status = 'error';
       run.error = 'sem link cadastrado — cadastra na aba Links';
+      ccLog(prefix + run.error, 'err');
+      renderCcRuns();
+      return;
+    }
+    if (nbLinkProblem(link.url)) {
+      run.status = 'error';
+      run.error = 'link com erro (nada foi criado): ' + nbLinkProblem(link.url);
       ccLog(prefix + run.error, 'err');
       renderCcRuns();
       return;
@@ -11257,6 +11300,13 @@ function ccPreviewLines(adsets, nameOf){
     if (!selectedNiche) problems.push('escolha o nicho');
     const baseNameFor = (acc) => { const v = multi ? ((accountCampaigns[acc.id] || {}).name || '').trim() : document.getElementById('ccName').value.trim(); return v ? withNichePrefix(v) : ''; };
     accountList.forEach(acc => { if (!baseNameFor(acc)) problems.push(subAccountLabel(acc) + ': falta nome'); });
+    try { const lj = await fetch(LINKS_API, { cache: 'no-store' }).then(r => r.json()); if (lj && lj.links) ccLinks = lj.links; } catch (e) { /* the copy we have */ }
+    const badLinks = ccBadLinks(accountList);
+    if (badLinks.length) {
+      const msg = badLinks.map(x => subAccountLabel(x.a) + ': ' + x.why).join('\n');
+      ccLog('Link com erro, não criei NADA — ' + msg.replace(/\n/g, '; '), 'err'); btn.disabled = false; renderCcSummary();
+      uiAlert('Não criei nada. Link com erro:\n' + msg + '\n\nCorrija em "Links das contas".'); return;
+    }
     if (problems.length) { ccLog('Corrige antes de criar: ' + problems.join('; '), 'err'); btn.disabled = false; return; }
     ccLog('Agendamento enviado: início ' + (ccSched === 'approved' ? 'assim que aprovar' : ccWhen(startDayKey, ccStartStr(), 'sobe').text) + (ccHasEnd() ? ' · fim ' + ccWhen(endDayKey, ccEndStr(), 'termina').text : ' · sem término') + '.');
 

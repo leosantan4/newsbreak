@@ -976,6 +976,26 @@ async function pushNovaExpiry(env) {
   return { sent: r.ok ? lines.length : 0 };
 }
 
+// NewsBreak link lock (same rule as the front): never save or publish a link with a cut or missing tracking parameter.
+function nbLinkProblem(url){
+  const u = String(url || '').trim();
+  if (!/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+/i.test(u)) return 'o link precisa começar com https:// e ter o domínio';
+  if (/\s/.test(u)) return 'o link tem espaço ou quebra de linha no meio';
+  const pairs = u.split('#')[0].split('?').slice(1).join('?').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]; });
+  for (const [k, v] of pairs) if (v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') !== -1) return 'o parâmetro "' + k + '" está cortado: "' + v + '"';
+  const need = [['ref_id', '__CALLBACK_PARAM__'], ['sub1', '__CAMPAIGN_ID__'], ['sub3', '__FLIGHT_ID__'], ['sub5', '__CREATIVE_ID__']];
+  for (const [k, v] of need) {
+    const got = pairs.filter(p => p[0] === k);
+    if (!got.length) return 'falta "' + k + '=' + v + '"';
+    if (got.some(p => p[1] !== v)) return '"' + k + '" está errado: o certo é "' + k + '=' + v + '"';
+  }
+  for (const [k, v] of pairs) {
+    if (k === 'cmpid' && !/^[0-9a-f]{24}$/i.test(v)) return 'o "cmpid" está incompleto';
+    if (k === 'hpid' && !/^[0-9a-f]{32}$/i.test(v)) return 'o "hpid" está incompleto';
+  }
+  return '';
+}
+
 async function nbCreateAd(token, fields) {
   return nbApi(token, "ad/create", { method: "POST", body: JSON.stringify(fields) });
 }
@@ -3315,6 +3335,9 @@ async function handleRequest(request, env) {
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
       const { adAccountId, accountKey, accountName, url: linkUrl } = body || {};
       if (!adAccountId || !linkUrl) return json({ error: "invalid_fields" }, 400, origin);
+      // numeric keys are NewsBreak ad accounts (MGID links are "MGID:..." and have another shape)
+      const linkBad = /^\d+(#.*)?$/.test(String(adAccountId)) ? nbLinkProblem(linkUrl) : "";
+      if (linkBad) return json({ error: "invalid_nb_link", detail: "Link recusado: " + linkBad }, 400, origin);
       const links = await loadLinks(env);
       links[adAccountId] = { accountKey, accountName, url: linkUrl, updatedAt: new Date().toISOString() };
       await saveLinks(env, links);
@@ -3683,6 +3706,8 @@ async function handleRequest(request, env) {
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
       const { accountKey, id, fields } = body;
       if (!id || !fields || typeof fields !== "object") return json({ error: "invalid_body" }, 400, origin);
+      const newLink = fields.creative && fields.creative.clickThroughUrl;
+      if (newLink && nbLinkProblem(newLink)) return json({ error: "invalid_nb_link", detail: "Anúncio não alterado, link com erro: " + nbLinkProblem(newLink) }, 400, origin);
       try {
         const token = await tokenForAccountKey(env, accountKey);
         let out;
@@ -3762,6 +3787,8 @@ async function handleRequest(request, env) {
       try {
         const token = await tokenForAccountKey(env, body.accountKey);
         const { accountKey, productUrl, assetMediaId, adAccountId, ...fields } = body;
+        const linkBad = nbLinkProblem((fields.creative || {}).clickThroughUrl);
+        if (linkBad) return json({ error: "invalid_nb_link", detail: "Anúncio não criado, link com erro: " + linkBad }, 400, origin);
         try {
           const ad = await nbCreateAd(token, fields);
           return json({ ad }, 201, origin);
