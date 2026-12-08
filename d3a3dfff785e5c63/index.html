@@ -1363,33 +1363,53 @@
   </div>
 
   <div class="assign-sheet" id="rejSheet" hidden>
-    <div class="assign-sheet-card rej-card" role="dialog" aria-modal="true">
-      <div class="assign-sheet-title" id="rejSheetTitle">Editar anúncios</div>
-      <div class="rej-editing" id="rejEditing"></div>
-      <div class="rej-form">
-        <label>Título <input type="text" id="rejHeadline" placeholder="(manter o atual)"></label>
-        <label>Descrição <input type="text" id="rejDescription" placeholder="(manter a atual)"></label>
-        <label>Link do anúncio
-          <select id="rejLinkMode">
+    <div class="assign-sheet-card rej-card" role="dialog" aria-modal="true" aria-labelledby="rejSheetTitle">
+      <div class="rej-hd">
+        <div class="rej-hd-main">
+          <div class="rej-hd-title" id="rejSheetTitle">Editar anúncios</div>
+          <div class="rej-editing" id="rejEditing"></div>
+        </div>
+        <button type="button" class="rej-x-close" id="rejCloseX" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div class="rej-bd">
+        <section class="rej-sec">
+          <div class="rej-sec-h">Texto <span>deixe vazio pra manter</span></div>
+          <div class="rej-form">
+            <label><span>Título</span><input type="text" id="rejHeadline" placeholder="manter o atual" autocomplete="off"></label>
+            <label><span>Descrição</span><input type="text" id="rejDescription" placeholder="manter a atual" autocomplete="off"></label>
+          </div>
+        </section>
+        <section class="rej-sec">
+          <div class="rej-sec-h">Link</div>
+          <select id="rejLinkMode" hidden>
             <option value="keep">Manter o link atual</option>
             <option value="saved">Usar o link salvo da conta/nicho (aba Links)</option>
             <option value="custom">Digitar outro link</option>
           </select>
-        </label>
-        <label id="rejLinkWrap" hidden>Novo link <input type="text" id="rejLink" placeholder="https://…"></label>
+          <div class="rej-seg" id="rejLinkSeg" role="radiogroup" aria-label="Link do anúncio">
+            <button type="button" data-lm="keep" role="radio">Manter</button>
+            <button type="button" data-lm="saved" role="radio">Link salvo da conta</button>
+            <button type="button" data-lm="custom" role="radio">Outro link</button>
+          </div>
+          <label class="rej-form rej-link-in" id="rejLinkWrap" hidden><input type="text" id="rejLink" placeholder="https://…" autocomplete="off"></label>
+          <div class="rej-hint" id="rejLinkInfo"></div>
+        </section>
+        <section class="rej-sec rej-pick">
+          <div class="rej-sec-h">Criativo <span>opcional — escolha na galeria pra trocar</span></div>
+          <div class="rej-chosen" id="rejChosen" hidden></div>
+          <div class="rej-search"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" id="rejPickSearch" placeholder="Buscar pelo nome/número do anúncio…" list="mediaNamesList" autocomplete="off"></div>
+          <div class="rej-pick-grid" id="rejPickGrid"></div>
+          <div class="rej-hint" id="rejPickNote"></div>
+        </section>
+        <div class="rej-log" id="rejLog"></div>
       </div>
-      <div class="cell-muted" id="rejLinkInfo" style="font-size:12px; margin:-4px 0 10px;"></div>
-      <div class="rej-pick">
-        <div class="rej-pick-head">Trocar o criativo <span class="cell-muted">(opcional — escolha da galeria)</span></div>
-        <div class="rej-chosen" id="rejChosen" hidden></div>
-        <input type="text" id="rejPickSearch" placeholder="Digite o nome/número do anúncio…" list="mediaNamesList">
-        <div class="rej-pick-grid" id="rejPickGrid"></div>
-        <div class="cell-muted" id="rejPickNote" style="font-size:12px;"></div>
+      <div class="rej-ft">
+        <div class="rej-summary" id="rejSummary"></div>
+        <div class="rej-ft-btns">
+          <button type="button" class="rej-btn-ghost" id="rejCancel">Cancelar</button>
+          <button type="button" class="rej-btn-primary" id="rejApply">Aplicar</button>
+        </div>
       </div>
-      <div class="rej-summary" id="rejSummary"></div>
-      <div class="rej-log" id="rejLog"></div>
-      <button type="button" class="assign-sheet-close" id="rejApply">Aplicar nos selecionados</button>
-      <button type="button" class="rename-cancel" id="rejCancel">Fechar</button>
     </div>
   </div>
 
@@ -1560,6 +1580,66 @@
   .assign-opt.on .assign-check{background:var(--accent); border-color:var(--accent);}
   .assign-sheet-close{width:100%; border:none; background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; font-size:14px; padding:13px; border-radius:12px; cursor:pointer;}
   @media (min-width:721px){ .assign-sheet{align-items:center;} .assign-sheet-card{border-radius:16px;} }
+  /* ---- janela Editar anúncio(s) ---- */
+  .rej-card [hidden]{display:none !important;}
+  .assign-sheet-card.rej-card{max-width:680px; width:100%; max-height:min(92vh, 860px); padding:0; display:flex; flex-direction:column; overflow:hidden;}
+  .rej-hd{display:flex; align-items:flex-start; gap:12px; padding:18px 20px 14px; border-bottom:1px solid var(--line);}
+  .rej-hd-main{flex:1; min-width:0;}
+  .rej-hd-title{font-size:16px; font-weight:600; letter-spacing:-.01em; margin-bottom:10px;}
+  .rej-x-close{flex:none; width:32px; height:32px; border:none; border-radius:8px; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; margin:-4px -6px 0 0;}
+  .rej-x-close:hover{background:var(--neutral-bg); color:var(--ink);}
+  .rej-x-close svg{width:18px; height:18px; flex:none;}
+  .rej-card .rej-editing{display:flex; gap:6px; flex-wrap:nowrap; overflow-x:auto; margin:0; padding-bottom:2px; scrollbar-width:thin;}
+  .rej-card .rej-editing-item{flex:none; display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:10px; padding:4px 10px 4px 4px; font-size:12.5px; font-weight:500; background:var(--bg); max-width:240px;}
+  .rej-card .rej-editing-item > span{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .rej-card .rej-editing-item img, .rej-card .rej-editing-item video{width:28px; height:40px; border-radius:6px; object-fit:cover; background:var(--line); flex:none;}
+  .rej-card .rej-editing-item small{display:block; font-weight:400; color:var(--muted); font-size:11px;}
+  .rej-bd{flex:1; overflow-y:auto; overscroll-behavior:contain; padding:6px 20px 8px;}
+  .rej-sec{padding:14px 0; border-bottom:1px solid var(--line);}
+  .rej-sec:last-of-type{border-bottom:none;}
+  .rej-sec-h{font-size:13px; font-weight:600; margin-bottom:10px; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;}
+  .rej-sec-h span{font-size:12px; font-weight:400; color:var(--muted);}
+  .rej-card .rej-form{display:grid; gap:10px; margin:0;}
+  .rej-card .rej-form label{display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--muted);}
+  .rej-card .rej-form input, .rej-card .rej-search input{width:100%; box-sizing:border-box; font:inherit; font-size:14px; color:var(--ink); padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--input-bg); text-transform:none; letter-spacing:0; transition:border-color .15s, box-shadow .15s;}
+  .rej-card .rej-form input:focus, .rej-card .rej-search input:focus{outline:none; border-color:color-mix(in srgb, var(--ink) 45%, var(--line)); box-shadow:0 0 0 3px color-mix(in srgb, var(--ink) 8%, transparent);}
+  .rej-card .rej-form input::placeholder, .rej-card .rej-search input::placeholder{color:color-mix(in srgb, var(--muted) 80%, transparent);}
+  .rej-seg{display:flex; gap:2px; padding:3px; background:var(--neutral-bg); border-radius:10px; width:fit-content; max-width:100%; flex-wrap:wrap;}
+  .rej-seg button{border:none; background:none; color:var(--muted); font:inherit; font-size:12.5px; font-weight:500; padding:6px 12px; border-radius:7px; cursor:pointer; white-space:nowrap;}
+  .rej-seg button:hover{color:var(--ink);}
+  .rej-seg button.on{background:var(--surface-raised); color:var(--ink); box-shadow:var(--shadow), 0 0 0 1px var(--line);}
+  .rej-link-in{margin-top:10px !important;}
+  .rej-hint{font-size:12px; color:var(--muted); margin-top:8px; line-height:1.45; overflow-wrap:anywhere;}
+  .rej-hint:empty{display:none;}
+  .rej-search{position:relative; margin-bottom:10px;}
+  .rej-search svg{position:absolute; left:11px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--muted); pointer-events:none;}
+  .rej-card .rej-search input{padding-left:34px;}
+  .rej-card .rej-pick-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:10px; margin:0; max-height:300px; overflow-y:auto; padding:2px;}
+  .rej-card .rej-pick-item{position:relative; border:none; border-radius:10px; overflow:hidden; cursor:pointer; aspect-ratio:9/14; background:var(--neutral-bg); box-shadow:0 0 0 1px var(--line); transition:box-shadow .15s, transform .15s;}
+  .rej-card .rej-pick-item:hover{box-shadow:0 0 0 2px color-mix(in srgb, var(--ink) 35%, var(--line));}
+  .rej-card .rej-pick-item.on{box-shadow:0 0 0 2px var(--accent), 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent);}
+  .rej-card .rej-pick-item span{position:absolute; left:0; right:0; bottom:0; padding:18px 7px 6px; background:linear-gradient(transparent, rgba(0,0,0,.78)); color:#fff; font-size:11px; font-weight:500; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .rej-card .rej-pick-item b{top:6px; right:6px; width:20px; height:20px; font-size:11px;}
+  .rej-card .rej-chosen{border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background:color-mix(in srgb, var(--accent) 7%, var(--surface-raised)); border-radius:12px; padding:10px 12px; margin:0 0 12px;}
+  .rej-card .rej-log{font-size:12px; max-height:140px; overflow-y:auto; margin:4px 0 8px;}
+  .rej-card .rej-log:empty{display:none;}
+  .rej-ft{display:flex; align-items:center; gap:14px; padding:14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line); background:var(--surface-raised);}
+  .rej-card .rej-summary{flex:1; min-width:0; margin:0; font-size:12.5px; color:var(--muted); line-height:1.4;}
+  .rej-card .rej-summary.bad{color:var(--bad);}
+  .rej-ft-btns{display:flex; gap:8px; flex:none;}
+  .rej-btn-ghost, .rej-btn-primary{font:inherit; font-size:13.5px; font-weight:600; padding:10px 18px; border-radius:10px; cursor:pointer;}
+  .rej-btn-ghost{border:1px solid var(--line); background:var(--surface-raised); color:var(--ink);}
+  .rej-btn-ghost:hover{background:var(--neutral-bg);}
+  .rej-btn-primary{border:1px solid transparent; background:var(--ink); color:var(--surface-raised);}
+  .rej-btn-primary:hover{opacity:.9;}
+  .rej-btn-primary:disabled{opacity:.35; cursor:not-allowed;}
+  @media (max-width:720px){
+    .assign-sheet-card.rej-card{max-height:94vh;}
+    .rej-hd, .rej-bd, .rej-ft{padding-left:16px; padding-right:16px;}
+    .rej-ft{flex-direction:column; align-items:stretch; gap:10px;}
+    .rej-ft-btns > *{flex:1;}
+    .rej-card .rej-pick-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));}
+  }
 
   .camp-body:empty{display:none;}
 
@@ -7898,9 +7978,9 @@
       const isVideo = (it.contentType || '').indexOf('video') === 0;
       const url = LIBRARY_API + '/' + it.id + '/file';
       const n = rejPickIds.indexOf(it.id), cnt = rejPickIds.filter(x => x === it.id).length;
-      return '<div class="rej-pick-item' + (n !== -1 ? ' on' : '') + '" data-pick="' + it.id + '">' +
+      return '<div class="rej-pick-item' + (n !== -1 ? ' on' : '') + '" data-pick="' + it.id + '" title="' + ccEsc(it.name + ' · ' + itemCategory(it)) + '">' +
         (isVideo ? '<video src="' + url + '" muted preload="metadata"></video>' : '<img src="' + url + '" loading="lazy">') +
-        (n !== -1 ? '<b>' + (cnt > 1 ? '×' + cnt : n + 1) + '</b>' : '') + '<span>' + ccEsc(it.name) + ' · ' + ccEsc(itemCategory(it)) + '</span></div>';
+        (n !== -1 ? '<b>' + (cnt > 1 ? '×' + cnt : n + 1) + '</b>' : '') + '<span>' + ccEsc(it.name) + '</span></div>';
     }).join('') || '<div class="cell-muted" style="grid-column:1/-1;">Nada encontrado na galeria.</div>';
     // one creative per ad at most: with 1 ad selected the new click replaces the creative; with N ads, up to N creatives
     // (1 = same for all; clicking the same image again uses it for one more ad). Picked ones are listed above with an ✕ to remove them.
@@ -7936,7 +8016,7 @@
     chosen.querySelectorAll('[data-ginc]').forEach(b => b.addEventListener('click', () => { if (rejPickIds.length >= maxPick) return; const i = rejPickIds.lastIndexOf(b.dataset.ginc); rejPickIds.splice(i + 1, 0, b.dataset.ginc); redo(); }));
     document.getElementById('rejPickNote').textContent = (rejPickFull ? 'Máximo de ' + maxPick + ' criativos (um por anúncio). Tire um (✕) pra escolher outro. ' : '') + (rejPickIds.length
       ? rejPickIds.length + ' escolhido' + (rejPickIds.length === 1 ? '' : 's') + ': ' + rejPickIds.map(id => (libraryItems.find(i => i.id === id) || {}).name).join(', ') + (maxPick > 1 && rejPickIds.length === 1 ? ' (vale pros ' + maxPick + ' anúncios)' : '')
-      : (maxPick > 1 ? 'Escolha 1 criativo (vale pros ' + maxPick + ') ou até ' + maxPick + ' (um pra cada, na ordem da lista). Sem escolher, só os textos mudam.' : 'Sem troca de criativo: só os textos acima serão alterados.'));
+      : (maxPick > 1 ? 'Escolha 1 criativo (vale pros ' + maxPick + ') ou até ' + maxPick + ' (um pra cada, na ordem da lista). Sem escolher, só os textos mudam.' : ''));
   }
 
   // the account's saved link for this ad: the niche's own link (niche = first word of the campaign name) when the account has one
@@ -7971,7 +8051,12 @@
     if (lm === 'saved' && !err) parts.push('link → ' + [...new Set(ads.map(a => ccLinkHost((rejSavedLink(a) || {}).url)))].join(', ')); if (lm === 'custom' && !err) parts.push('link → ' + ccLinkHost(lc));
     if (h) parts.push('título → "' + h + '"'); if (d) parts.push('descrição → "' + d + '"'); if (b) parts.push('marca → "' + b + '"');
     if (rejPickIds.length) parts.push(rejPickIds.length === 1 ? 'criativo → ' + ((libraryItems.find(i => i.id === rejPickIds[0]) || {}).name) : 'criativos trocados na ordem');
-    document.getElementById('rejSummary').textContent = err || ('Vai alterar ' + ads.length + ' anúncio' + (ads.length === 1 ? '' : 's') + ': ' + parts.join(' · ') + '.');
+    const idle = err === 'Preencha algum campo, troque o link ou escolha um criativo.';
+    const sumEl = document.getElementById('rejSummary');
+    sumEl.textContent = idle ? 'Mude o título, a descrição, o link ou o criativo.' : (err || ('Vai alterar ' + ads.length + ' anúncio' + (ads.length === 1 ? '' : 's') + ': ' + parts.join(' · ') + '.'));
+    sumEl.classList.toggle('bad', !!err && !idle);
+    document.getElementById('rejApply').textContent = rejBusy ? 'Aplicando…' : (ads.length > 1 ? 'Aplicar nos ' + ads.length : 'Aplicar');
+    document.querySelectorAll('#rejLinkSeg [data-lm]').forEach(x => { const on = x.dataset.lm === lm; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
     document.getElementById('rejApply').disabled = rejBusy || !!err || !ads.length;
     document.getElementById('rejLinkWrap').hidden = lm !== 'custom';
     document.getElementById('rejLinkInfo').textContent = !ads.some(a => a.clickThroughUrl) ? '' : 'Link de hoje: ' + [...new Set(ads.filter(a => a.clickThroughUrl).map(a => ccLinkHost(a.clickThroughUrl)))].join(', ') + (lm === 'keep' ? ' — o link de um anúncio já criado não muda sozinho quando você troca o link da conta.' : '');
@@ -7987,13 +8072,16 @@
     if (!rejSelectedAds().length) return;
     ['rejHeadline', 'rejDescription', 'rejPickSearch', 'rejLink'].forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('rejLinkMode').value = 'keep';
+    const one = rejSelectedAds().length === 1 ? rejSelectedAds()[0] : null;
+    document.getElementById('rejHeadline').placeholder = one && one.headline ? 'Atual: ' + one.headline : 'manter o atual';
+    document.getElementById('rejDescription').placeholder = one && one.description ? 'Atual: ' + one.description : 'manter a atual';
     fetch(LINKS_API, { cache: 'no-store' }).then(r => r.json()).then(j => { if (j && j.links) { ccLinks = j.links; renderRejSummary(); } }).catch(() => {});
     rejPickIds = []; rejPickFull = false;
     document.getElementById('rejLog').innerHTML = '';
     document.getElementById('rejSheetTitle').textContent = 'Editar ' + rejSelectedAds().length + ' anúncio' + (rejSelectedAds().length === 1 ? '' : 's') + (rejEditOverride ? '' : ' recusado' + (rejSelectedAds().length === 1 ? '' : 's'));
     document.getElementById('rejEditing').innerHTML = rejSelectedAds().map(a => {
       const media = a.creativeType === 'VIDEO' ? '<video src="' + ccEsc(a.assetUrl) + '" muted preload="metadata"></video>' : '<img src="' + ccEsc(a.assetUrl) + '">';
-      return '<div class="rej-editing-item">' + media + '<span>' + ccEsc(a.name) + '<small>' + ccEsc(a.adAccountName) + '</small></span></div>';
+      return '<div class="rej-editing-item" title="' + ccEsc((a.campaignName || '') + ' · ' + (a.adAccountName || '')) + '">' + media + '<span>' + ccEsc(a.name) + '<small>' + ccEsc(a.adAccountName) + '</small></span></div>';
     }).join('');
     document.getElementById('rejSheet').hidden = false;
     ensureLibrary().then(() => { renderRejPick(); renderRejSummary(); });
@@ -8001,6 +8089,13 @@
   document.getElementById('rejEditBtn').addEventListener('click', () => openRejSheet(false));
   const rejCloseSheet = () => { document.getElementById('rejSheet').hidden = true; rejEditOverride = null; };
   document.getElementById('rejCancel').addEventListener('click', () => { if (!rejBusy) rejCloseSheet(); });
+  document.getElementById('rejCloseX').addEventListener('click', () => { if (!rejBusy) rejCloseSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('rejSheet').hidden && !rejBusy) rejCloseSheet(); });
+  document.querySelectorAll('#rejLinkSeg [data-lm]').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('rejLinkMode').value = b.dataset.lm;
+    renderRejSummary();
+    if (b.dataset.lm === 'custom') document.getElementById('rejLink').focus();
+  }));
   document.getElementById('rejSheet').addEventListener('click', (e) => { if (e.target.id === 'rejSheet' && !rejBusy) rejCloseSheet(); });
   ['rejHeadline', 'rejDescription', 'rejLink', 'rejLinkMode'].forEach(id => document.getElementById(id).addEventListener('input', renderRejSummary));
   document.getElementById('rejPickSearch').addEventListener('input', renderRejPick);
