@@ -3081,7 +3081,7 @@ function logBrt(epoch) {
   return day + " " + hm + " BRT";
 }
 // Routes that only read, preview or test (POST but harmless) or that are view preferences: never logged as actions.
-const LOG_SKIP = [/^\/nb\/ads-detail$/, /^\/nb\/upload-asset$/, /^\/rules\/preview$/, /^\/mgid\/rules\/preview$/, /^\/connections\/test$/, /^\/integrations\/test$/, /^\/push\/test$/, /^\/push-test$/, /^\/col-presets/, /^\/log/, /preview$/];
+const LOG_SKIP = [/^\/cc-history/, /^\/nb\/ads-detail$/, /^\/nb\/upload-asset$/, /^\/rules\/preview$/, /^\/mgid\/rules\/preview$/, /^\/connections\/test$/, /^\/integrations\/test$/, /^\/push\/test$/, /^\/push-test$/, /^\/col-presets/, /^\/log/, /preview$/];
 const LOG_AD_FIELDS = { headline: "título", description: "descrição", brandName: "marca", assetUrl: "criativo", imageUrl: "criativo", videoUrl: "criativo", clickThroughUrl: "link", callToAction: "botão", logoUrl: "logo" };
 // Turns a write request into one readable event (or null = not worth logging when it worked).
 function describeAction(method, path, body, camps, rj, ok) {
@@ -4093,6 +4093,34 @@ async function handleRequest(request, env) {
       if (!msg) return json({ error: "invalid_body" }, 400, origin);
       await logErrorOnce(env, "client:" + msg.slice(0, 80), { src: "tela", type: "erro", label: "Erro na tela", item: logClip(body.view, 40), err: msg });
       return json({ ok: true }, 200, origin);
+    }
+
+    // history of campaigns launched from "Criar campanha": one item per campaign/account, newest first, last 600
+    if (url.pathname === "/cc-history") {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      const load = async () => { try { const v = JSON.parse((await env.COSTS_KV.get("cc_history")) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+      if (request.method === "GET") return json({ items: await load() }, 200, origin);
+      if (request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+        const it = body && body.item;
+        if (!it || typeof it.id !== "string" || !it.id || it.id.length > 40) return json({ error: "invalid_body" }, 400, origin);
+        const str = (v, n) => String(v == null ? "" : v).slice(0, n);
+        const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+        const clean = {
+          id: str(it.id, 40), at: num(it.at) || Date.now(), end: num(it.end) || Date.now(), platform: str(it.platform || "NB", 10),
+          acc: str(it.acc, 120), accId: str(it.accId, 60), name: str(it.name, 256), niche: str(it.niche, 20),
+          campaignId: str(it.campaignId, 60), adsets: num(it.adsets), ads: num(it.ads), adsOk: num(it.adsOk),
+          status: it.status === "ok" ? "ok" : "error", error: str(it.error, 400),
+          creatives: Array.isArray(it.creatives) ? it.creatives.slice(0, 20).map((c) => str(c, 120)) : [],
+        };
+        const items = (await load()).filter((x) => x && x.id !== clean.id);
+        items.push(clean);
+        items.sort((a, b) => (b.at || 0) - (a.at || 0));
+        await env.COSTS_KV.put("cc_history", JSON.stringify(items.slice(0, 600)));
+        return json({ ok: true, item: clean }, 200, origin);
+      }
+      return json({ error: "method_not_allowed" }, 405, origin);
     }
 
     // rejected ads the user no longer cares about: they stay listed (dimmed) but never notify

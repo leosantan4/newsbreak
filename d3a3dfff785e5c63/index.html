@@ -1040,6 +1040,55 @@
   .cc-retry-all{display:block; width:100%; margin:10px 0 0; padding:9px; font-size:13px; background:var(--bad-bg);}
   .cc-run-retry:disabled, .cc-retry-all:disabled{opacity:.5; cursor:not-allowed;}
   .cc-log-details{margin-top:8px;}
+  /* ---- guia flutuante de subidas (canto inferior) ---- */
+  .cc-dock{position:fixed; right:18px; bottom:18px; z-index:80; display:flex; flex-direction:column; align-items:flex-end; gap:8px; font-size:13px;}
+  .cc-dock[hidden], .cc-dock [hidden]{display:none !important;}
+  .cc-dock-pill{display:flex; align-items:center; gap:8px; max-width:320px; padding:8px 14px 8px 12px; border:1px solid var(--line); border-radius:999px; background:var(--surface-raised); color:var(--ink); font:inherit; font-size:12.5px; font-weight:500; cursor:pointer; box-shadow:0 8px 24px -10px rgba(0,0,0,.35), var(--shadow);}
+  .cc-dock-pill:hover{border-color:color-mix(in srgb, var(--ink) 30%, var(--line));}
+  .cc-dock-pill-txt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .cc-dock-pill-bar{width:54px; height:5px; border-radius:3px; background:var(--line); overflow:hidden; flex:none;}
+  .cc-dock-pill-bar[hidden]{display:none;}
+  .cc-dock-pill-bar span{display:block; height:100%; width:0; background:var(--accent); transition:width .25s ease;}
+  .cc-dock-dot{width:8px; height:8px; border-radius:50%; background:var(--muted); flex:none;}
+  .cc-dock-dot.running{background:var(--accent); animation:ccDockPulse 1.2s ease-in-out infinite;}
+  .cc-dock-dot.ok{background:var(--good);}
+  .cc-dock-dot.error{background:var(--bad);}
+  @keyframes ccDockPulse{0%,100%{opacity:1;} 50%{opacity:.35;}}
+  .cc-dock-panel{width:min(380px, calc(100vw - 24px)); max-height:min(70vh, 620px); display:flex; flex-direction:column; background:var(--surface-raised); border:1px solid var(--line); border-radius:var(--radius-md); box-shadow:0 18px 48px -16px rgba(0,0,0,.45), var(--shadow); overflow:hidden;}
+  .cc-dock-panel[hidden]{display:none;}
+  .cc-dock-head{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 8px 8px 10px; border-bottom:1px solid var(--line);}
+  .cc-dock-tabs{display:flex; gap:2px; background:var(--neutral-bg); padding:2px; border-radius:var(--radius-xs);}
+  .cc-dock-tab{border:none; background:none; color:var(--muted); font:inherit; font-size:12px; font-weight:500; padding:4px 12px; border-radius:5px; cursor:pointer;}
+  .cc-dock-tab.active{background:var(--surface-raised); color:var(--ink); box-shadow:var(--shadow);}
+  .cc-dock-min{border:none; background:none; color:var(--muted); width:28px; height:28px; border-radius:6px; cursor:pointer; display:flex; align-items:center; justify-content:center;}
+  .cc-dock-min:hover{background:var(--neutral-bg); color:var(--ink);}
+  .cc-dock-body{padding:12px; overflow-y:auto; overscroll-behavior:contain;}
+  .cc-dock-body[hidden]{display:none;}
+  .cc-dock-empty{color:var(--muted); font-size:12.5px; text-align:center; padding:14px 6px;}
+  .cc-dock .cc-progress-wrap{margin-top:0;}
+  .cc-dock-sum{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;}
+  .cc-dock .cc-progress-label{margin:0; text-align:left; font-size:12px;}
+  .cc-dock-pct{font-size:12px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .cc-dock .cc-progress-track{height:6px;}
+  .cc-dock .cc-progress-status{text-align:left; font-size:12px; font-weight:400; color:var(--muted); margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .cc-dock .cc-progress-status.err{color:var(--bad); white-space:normal;}
+  .cc-dock .cc-run-row{padding:8px 10px;}
+  .cc-dock .cc-run-row .cc-progress-track{height:4px;}
+  .cc-hist-search{width:100%; box-sizing:border-box; margin-bottom:10px; padding:7px 10px; border:1px solid var(--line); border-radius:var(--radius-xs); background:var(--input-bg); color:var(--ink); font:inherit; font-size:12.5px;}
+  .cc-hist-day{font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:12px 2px 6px;}
+  .cc-hist-day:first-child{margin-top:0;}
+  .cc-hist-item{display:grid; grid-template-columns:8px 1fr auto; gap:4px 10px; align-items:start; padding:8px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); margin-bottom:6px;}
+  .cc-hist-item .cc-dock-dot{margin-top:5px;}
+  .cc-hist-name{font-weight:500; font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
+  .cc-hist-time{font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums;}
+  .cc-hist-meta{grid-column:2 / 4; display:flex; flex-wrap:wrap; gap:4px 8px; font-size:11.5px; color:var(--muted); align-items:center;}
+  .cc-hist-tag{font-size:10.5px; font-weight:600; padding:1px 7px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
+  .cc-hist-id{font-family:"IBM Plex Mono",monospace; font-size:10.5px; cursor:pointer; border:none; background:none; color:var(--muted); padding:0; text-decoration:underline dotted;}
+  .cc-hist-err{grid-column:2 / 4; font-size:11.5px; color:var(--bad);}
+  @media (max-width:720px){
+    .cc-dock{right:10px; left:10px; bottom:calc(76px + env(safe-area-inset-bottom, 0px)); align-items:flex-end;}
+    .cc-dock-panel{width:100%; max-height:62vh;}
+  }
   .cc-log-details summary{font-size:11.5px; color:var(--muted); cursor:pointer; text-align:center; list-style:none;}
   .cc-log-details summary::-webkit-details-marker{display:none;}
   .cc-log-details[open] summary{margin-bottom:4px;}
@@ -2605,17 +2654,6 @@
             <div class="cc-summary-row"><span class="cc-label">Criativos</span><span class="cc-value" id="ccSumCreative">nenhum</span></div>
             <div id="ccSumStatus"></div>
             <button type="button" id="ccSubmitBtn" class="cc-submit-btn">Criar campanha</button>
-            <div class="cc-progress-wrap" id="ccProgressWrap" hidden>
-              <div class="cc-progress-track"><div class="cc-progress-fill" id="ccProgressFill"></div></div>
-              <div class="cc-progress-label" id="ccProgressLabel"></div>
-              <div class="cc-progress-status" id="ccStatusLine"></div>
-              <div class="cc-run-list" id="ccRunList"></div>
-              <button type="button" class="cc-retry-all" id="ccRetryAllBtn" hidden></button>
-              <details class="cc-log-details" id="ccLogDetails">
-                <summary id="ccLogSummary">ver detalhes</summary>
-                <div class="create-log" id="ccLog"></div>
-              </details>
-            </div>
           </div>
           <div class="cc-card" id="ccCardsWrap">
             <h3>Campanhas</h3>
@@ -2878,6 +2916,40 @@
   </main>
 </div>
 
+<div class="cc-dock" id="ccDock" hidden>
+  <button type="button" class="cc-dock-pill" id="ccDockPill" title="Subidas de campanha">
+    <span class="cc-dock-dot" id="ccDockDot"></span>
+    <span class="cc-dock-pill-txt" id="ccDockPillTxt">Histórico de subidas</span>
+    <span class="cc-dock-pill-bar" id="ccDockPillBar" hidden><span id="ccDockPillFill"></span></span>
+  </button>
+  <div class="cc-dock-panel" id="ccDockPanel" hidden>
+    <div class="cc-dock-head">
+      <div class="cc-dock-tabs">
+        <button type="button" class="cc-dock-tab active" data-dock-tab="now">Agora</button>
+        <button type="button" class="cc-dock-tab" data-dock-tab="hist">Histórico</button>
+      </div>
+      <button type="button" class="cc-dock-min" id="ccDockMin" title="Minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <div class="cc-dock-body" data-dock-pane="now">
+      <div class="cc-dock-empty" id="ccDockNowEmpty">Nenhuma subida em andamento. Monte a campanha e clique em <b>Criar campanha</b>.</div>
+      <div class="cc-progress-wrap" id="ccProgressWrap" hidden>
+        <div class="cc-dock-sum"><span class="cc-progress-label" id="ccProgressLabel"></span><span class="cc-dock-pct" id="ccDockPct"></span></div>
+        <div class="cc-progress-track"><div class="cc-progress-fill" id="ccProgressFill"></div></div>
+        <div class="cc-progress-status" id="ccStatusLine"></div>
+        <div class="cc-run-list" id="ccRunList"></div>
+        <button type="button" class="cc-retry-all" id="ccRetryAllBtn" hidden></button>
+        <details class="cc-log-details" id="ccLogDetails">
+          <summary id="ccLogSummary">ver detalhes</summary>
+          <div class="create-log" id="ccLog"></div>
+        </details>
+      </div>
+    </div>
+    <div class="cc-dock-body" data-dock-pane="hist" hidden>
+      <input type="search" class="cc-hist-search" id="ccHistSearch" placeholder="Buscar campanha, conta, nicho ou id…">
+      <div id="ccHistList"><div class="cc-dock-empty">Carregando…</div></div>
+    </div>
+  </div>
+</div>
 <script>
 (function(){
   // Emoji de cada nicho: aparece em todo lugar onde o nome do nicho é mostrado.
@@ -5017,6 +5089,7 @@
   }
 
   function renderNav(){
+    if (typeof ccDockRefresh === 'function') try { ccDockRefresh(); } catch (e) { /* dock not ready yet */ }
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.view === view);
     });
@@ -11158,6 +11231,7 @@ function ccPreviewLines(adsets, nameOf){
     const status = document.getElementById('ccStatusLine');
     status.textContent = msg;
     status.className = 'cc-progress-status' + (cls === 'err' ? ' err' : '');
+    if (cls === 'err' && !ccRunning) ccDockOpen('now'); else ccDockRefresh();
     if (cls === 'err') {
       ccErrorCount++;
       document.getElementById('ccLogSummary').textContent = ccErrorCount + ' erro(s) — ver detalhes';
@@ -11248,6 +11322,7 @@ function ccPreviewLines(adsets, nameOf){
     const ads = shared.plan.reduce((n, a) => n + a.ads.length, 0);
     const run = {
       acc, shared, status: 'pending', error: null, done: 0,
+      histId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), startedAt: Date.now(),
       total: (shared.logoLibraryId ? 1 : 0) + 1 + 1 + adsets + ads * 2,
       logoDone: false, logoUrl: null, trackingId: null, campaignId: null, adsetState: [], cstate: {},
     };
@@ -11265,7 +11340,8 @@ function ccPreviewLines(adsets, nameOf){
     const done = ccRuns.reduce((s, r) => s + r.done, 0);
     document.getElementById('ccProgressWrap').hidden = false;
     document.getElementById('ccProgressFill').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
-    document.getElementById('ccProgressLabel').textContent = done + '/' + total + ' passos';
+    document.getElementById('ccProgressLabel').textContent = ccRuns.length + (ccRuns.length === 1 ? ' campanha' : ' campanhas') + ' · ' + done + '/' + total + ' passos';
+    document.getElementById('ccDockPct').textContent = (total ? Math.round(done / total * 100) : 0) + '%';
 
     const list = document.getElementById('ccRunList');
     list.innerHTML = ccRuns.map((run, i) => {
@@ -11292,6 +11368,7 @@ function ccPreviewLines(adsets, nameOf){
     const retryAll = document.getElementById('ccRetryAllBtn');
     retryAll.hidden = !failed.length || ccRunning;
     retryAll.textContent = 'Reenviar só ' + (failed.length === 1 ? 'a que falhou' : 'as ' + failed.length + ' que falharam');
+    ccDockRefresh();
   }
 
   async function ccExecuteRun(run){
@@ -11468,8 +11545,9 @@ function ccPreviewLines(adsets, nameOf){
     const btn = document.getElementById('ccSubmitBtn');
     ccRunning = true;
     btn.disabled = true;
+    ccDockOpen('now');
     renderCcRuns();
-    for (const run of runs) await ccExecuteRun(run);
+    for (const run of runs) { await ccExecuteRun(run); ccHistSave(run); }
     ccRunning = false;
     btn.disabled = false;
     const failed = ccRuns.filter(r => r.status === 'error').length;
@@ -11479,6 +11557,102 @@ function ccPreviewLines(adsets, nameOf){
     ccBumpNames(); // the next launch already starts with a free name
     renderCcSummary();
   }
+
+  // ---------- Guia de subidas (canto inferior) + histórico no servidor ----------
+  var ccDockState = { open: false, tab: 'now' }, ccHist = null, ccHistLoading = false;
+  const CC_HIST_API = NICHES_API.replace(/\/niches$/, '/cc-history');
+  function ccDockOpen(tab){
+    ccDockState.open = true;
+    if (tab) ccDockState.tab = tab;
+    ccDockRefresh();
+    if (ccDockState.tab === 'hist') ccHistLoad();
+  }
+  function ccDockRefresh(){
+    const dock = document.getElementById('ccDock');
+    if (!dock) return;
+    const runs = (typeof ccRuns !== 'undefined' && ccRuns) || [];
+    const running = typeof ccRunning !== 'undefined' && ccRunning;
+    dock.hidden = !(view === 'criar' || runs.length);
+    document.getElementById('ccDockPanel').hidden = !ccDockState.open;
+    document.getElementById('ccDockPill').hidden = ccDockState.open;
+    dock.querySelectorAll('[data-dock-tab]').forEach(b => b.classList.toggle('active', b.dataset.dockTab === ccDockState.tab));
+    dock.querySelectorAll('[data-dock-pane]').forEach(p => { p.hidden = p.dataset.dockPane !== ccDockState.tab; });
+    const hasLog = !!document.getElementById('ccLog').childElementCount;
+    document.getElementById('ccDockNowEmpty').hidden = runs.length > 0 || hasLog;
+    document.getElementById('ccProgressWrap').hidden = !(runs.length || hasLog);
+    document.querySelector('#ccProgressWrap .cc-dock-sum').hidden = !runs.length;
+    document.querySelector('#ccProgressWrap > .cc-progress-track').hidden = !runs.length;
+    // the pill: a one-line summary of what is happening
+    const total = runs.reduce((s, r) => s + r.total, 0), done = runs.reduce((s, r) => s + r.done, 0);
+    const pct = total ? Math.round(done / total * 100) : 0;
+    const failed = runs.filter(r => r.status === 'error').length, ok = runs.filter(r => r.status === 'ok').length;
+    const dot = document.getElementById('ccDockDot'), txt = document.getElementById('ccDockPillTxt'), bar = document.getElementById('ccDockPillBar');
+    let state = '', label = 'Histórico de subidas';
+    if (running) { state = 'running'; label = 'Subindo ' + (ok + failed + 1 > runs.length ? runs.length : ok + failed + 1) + ' de ' + runs.length + ' · ' + pct + '%'; }
+    else if (runs.length && failed) { state = 'error'; label = failed + (failed === 1 ? ' falhou' : ' falharam') + ' · ' + ok + ' ok'; }
+    else if (runs.length) { state = 'ok'; label = ok + (ok === 1 ? ' campanha criada' : ' campanhas criadas'); }
+    dot.className = 'cc-dock-dot' + (state ? ' ' + state : '');
+    txt.textContent = label;
+    bar.hidden = !running;
+    document.getElementById('ccDockPillFill').style.width = pct + '%';
+  }
+  function ccHistItem(run){
+    const keys = Object.keys(run.cstate), names = [];
+    run.shared.plan.forEach(as => as.ads.forEach(c => { if (names.indexOf(c.name) === -1) names.push(c.name); }));
+    return {
+      id: run.histId, at: run.startedAt, end: Date.now(), platform: 'NB',
+      acc: subAccountLabel(run.acc), accId: run.acc.id, name: run.shared.name, niche: run.shared.niche || '',
+      campaignId: run.campaignId || '', adsets: run.shared.plan.length, ads: keys.length,
+      adsOk: keys.filter(k => run.cstate[k].status === 'ok').length,
+      status: run.status === 'ok' ? 'ok' : 'error', error: run.status === 'ok' ? '' : String(run.error || ''), creatives: names.slice(0, 20),
+    };
+  }
+  function ccHistSave(run){
+    const item = ccHistItem(run);
+    if (ccHist) { ccHist = [item].concat(ccHist.filter(x => x.id !== item.id)); ccHistRender(); }
+    fetch(CC_HIST_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: JSON.stringify({ item }) }).catch(() => {});
+  }
+  function ccHistLoad(){
+    if (ccHistLoading) return;
+    ccHistLoading = true;
+    fetch(CC_HIST_API, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json())
+      .then(j => { if (!j || !Array.isArray(j.items)) throw new Error('x'); ccHist = j.items; })
+      .catch(() => { if (!ccHist) document.getElementById('ccHistList').innerHTML = '<div class="cc-dock-empty" style="color:var(--bad);">Não consegui carregar o histórico agora.</div>'; })
+      .then(() => { ccHistLoading = false; if (ccHist) ccHistRender(); });
+  }
+  const ccHistDay = (ts) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(ts));
+  const ccHistTime = (ts) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ts));
+  function ccHistRender(){
+    const box = document.getElementById('ccHistList');
+    if (!box || !ccHist) return;
+    const q = document.getElementById('ccHistSearch').value.trim().toLowerCase();
+    const rows = ccHist.filter(h => !q || [h.name, h.acc, h.niche, nicheLabel(h.niche), h.campaignId, (h.creatives || []).join(' ')].join(' ').toLowerCase().indexOf(q) !== -1);
+    if (!rows.length) { box.innerHTML = '<div class="cc-dock-empty">' + (ccHist.length ? 'Nada encontrado.' : 'Nenhuma campanha subida ainda. As próximas aparecem aqui.') + '</div>'; return; }
+    let lastDay = '', html = '';
+    rows.forEach(h => {
+      const day = ccHistDay(h.at);
+      if (day !== lastDay) { html += '<div class="cc-hist-day">' + ccEsc(day) + '</div>'; lastDay = day; }
+      html += '<div class="cc-hist-item"><span class="cc-dock-dot ' + (h.status === 'ok' ? 'ok' : 'error') + '"></span>' +
+        '<span class="cc-hist-name" title="' + ccEsc(h.name) + '">' + ccEsc(h.name) + '</span><span class="cc-hist-time">' + ccHistTime(h.at) + '</span>' +
+        '<div class="cc-hist-meta">' + (h.niche ? '<span class="cc-hist-tag">' + ccEsc(nicheLabel(h.niche)) + '</span>' : '') +
+          '<span>' + ccEsc(h.acc || '') + '</span>' +
+          '<span>' + h.adsOk + '/' + h.ads + (h.ads === 1 ? ' anúncio' : ' anúncios') + (h.adsets > 1 ? ' · ' + h.adsets + ' conjuntos' : '') + '</span>' +
+          (h.campaignId ? '<button type="button" class="cc-hist-id" data-copy-id="' + ccEsc(h.campaignId) + '" title="Copiar id da campanha">id ' + ccEsc(h.campaignId) + '</button>' : '') +
+        '</div>' +
+        (h.status !== 'ok' && h.error ? '<div class="cc-hist-err">' + ccEsc(h.error) + '</div>' : '') +
+      '</div>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('[data-copy-id]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.copyId;
+      (navigator.clipboard ? navigator.clipboard.writeText(id) : Promise.reject()).then(() => { b.textContent = 'copiado ✓'; setTimeout(() => { b.textContent = 'id ' + id; }, 1200); }).catch(() => {});
+    }));
+  }
+  document.getElementById('ccDockPill').addEventListener('click', () => ccDockOpen(ccRuns.length ? 'now' : 'hist'));
+  document.getElementById('ccDockMin').addEventListener('click', () => { ccDockState.open = false; ccDockRefresh(); });
+  document.querySelectorAll('[data-dock-tab]').forEach(b => b.addEventListener('click', () => ccDockOpen(b.dataset.dockTab)));
+  document.getElementById('ccHistSearch').addEventListener('input', ccHistRender);
+  ccDockRefresh();
 
   document.getElementById('ccRetryAllBtn').addEventListener('click', () => {
     ccRunAll(ccRuns.filter(r => r.status === 'error'));
