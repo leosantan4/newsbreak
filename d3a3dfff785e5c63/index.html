@@ -777,6 +777,12 @@
   .lk-name{flex:none; font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase;}
   .lkp{margin-top:12px;}
   #ccLinkPick .lkp{margin:-6px 20px 18px;} /* same side space as the card body */
+  .bm-head{display:flex; align-items:center; gap:8px; padding:10px 2px 6px; border-bottom:2px solid var(--line); font-size:14px; color:var(--ink);}
+  .bm-head:not(:first-child){margin-top:12px;}
+  label.bm-head{cursor:pointer; padding-left:15px;}
+  .bm-tag{font-size:10.5px; font-weight:700; letter-spacing:.06em; padding:2px 7px; border-radius:999px; background:var(--neutral-bg); color:var(--muted);}
+  .bm-n{font-size:12px; color:var(--muted);}
+  .account-select-dropdown .bm-head{flex:none; padding-top:4px; font-size:13px;}
   .lkp-lbl{display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px;}
   .lkp-opts{display:flex; flex-wrap:wrap; gap:8px;}
   .lkp-opts button{border:2px solid var(--line); background:var(--surface-raised); color:var(--ink); font:inherit; font-size:13px; font-weight:600; padding:8px 14px; border-radius:var(--radius-sm); cursor:pointer; text-align:left; max-width:100%; word-break:break-all;}
@@ -10380,6 +10386,12 @@ function ccPreviewLines(adsets, nameOf){
     box.innerHTML = allSubAccounts.length ? nicheAccountsHtml(allSubAccounts.map(a => ({ id: a.id, name: subAccountNbName(a) + ' ···' + a.id.slice(-3), has: hasNicheLink(a.id, selectedNiche) })), selectedNiche, 'data-na', id => selectedSubAccountIds.indexOf(id) !== -1) : '';
     box.querySelectorAll('[data-na]').forEach(b => b.addEventListener('click', () => { const card = document.querySelector('#ccSubAccounts [data-account-card="' + b.dataset.na + '"]'); if (card) card.click(); }));
   }
+  // ad accounts split by BM (the NewsBreak connection they come from); a divider only shows when there is more than one
+  function bmGroups(accs){
+    const m = new Map();
+    accs.forEach(a => { const k = a.accountKey || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(a); });
+    return [...m].map(([key, accounts]) => ({ key, label: accountLabelFor(key), accounts }));
+  }
   function renderAccountCards(){
     const el = document.getElementById('ccSubAccounts');
     renderNicheAccounts();
@@ -10388,8 +10400,11 @@ function ccPreviewLines(adsets, nameOf){
       renderAccountSelectTrigger();
       return;
     }
-    const ordered = allSubAccounts.slice().sort((x, y) => hasNicheLink(y.id, selectedNiche) - hasNicheLink(x.id, selectedNiche));
-    el.innerHTML = ordered.map(a => {
+    // inside each BM the accounts with a link for the niche come first, and so do the BMs that have one
+    const linkedFirst = (x, y) => hasNicheLink(y.id, selectedNiche) - hasNicheLink(x.id, selectedNiche);
+    const groups = bmGroups(allSubAccounts).map(g => Object.assign(g, { accounts: g.accounts.slice().sort(linkedFirst) }))
+      .sort((x, y) => linkedFirst(x.accounts[0], y.accounts[0]));
+    const card = (a) => {
       const isSelected = selectedSubAccountIds.indexOf(a.id) !== -1, linked = hasNicheLink(a.id, selectedNiche);
       return '<div class="account-card' + (isSelected ? ' selected' : '') + (linked ? ' haslink' : '') + '" data-account-card="' + a.id + '">' +
         '<span class="acc-check">✓</span>' +
@@ -10398,7 +10413,8 @@ function ccPreviewLines(adsets, nameOf){
         '</div>' +
         (linked ? '<span class="acc-haslink">link ' + ccEsc(selectedNiche) + '</span>' : '') +
       '</div>';
-    }).join('');
+    };
+    el.innerHTML = groups.map(g => (groups.length > 1 ? '<div class="bm-head"><span class="bm-tag">BM</span><b>' + ccEsc(g.label) + '</b></div>' : '') + g.accounts.map(card).join('')).join('');
 
     el.querySelectorAll('[data-account-card]').forEach(card => card.addEventListener('click', () => {
       const id = card.dataset.accountCard;
@@ -10458,7 +10474,7 @@ function ccPreviewLines(adsets, nameOf){
     const ub = document.getElementById('linksUtmBox');
     if (ub) { ub.hidden = campSource !== 'mgid'; const ut = document.getElementById('linksUtmText'); if (ut && document.activeElement !== ut) ut.value = mgc.utm; }
     if (!linksAccts().length){ const sl = (TRAFFIC_SOURCES.find(x => x.key === campSource) || {}).label || campSource; el.innerHTML = '<span class="cell-muted">' + (campSource === 'newsbreak' ? 'Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).' : 'Nenhuma conta de ' + ccEsc(sl) + ' conectada ainda. Conecte em Integrações e ela aparece aqui.') + '</span>'; linksBulkSel.clear(); linksBulkRefresh(); return; }
-    el.innerHTML = linksAccts().map(a => {
+    const card = (a) => {
       const entries = [];
       if (ccLinks[a.id] && ccLinks[a.id].url) entries.push({ key: '*', link: ccLinks[a.id] });
       nicheLinksOf(a.id).forEach(x => entries.push({ key: x.niche, link: x.link }));
@@ -10499,7 +10515,16 @@ function ccPreviewLines(adsets, nameOf){
           '<button type="button" class="lk-add" data-link-add>+ Adicionar link</button></div>' +
         (rows || editing === '+' ? '<div class="acc-niche-links">' + rows + (editing === '+' ? form('+') : '') + '</div>' : '') +
       '</div>';
-    }).join('');
+    };
+    const groups = bmGroups(linksAccts());
+    el.innerHTML = groups.map(g => (groups.length > 1 ? '<label class="bm-head"><input type="checkbox" data-bm-sel="' + ccEsc(g.key) + '" title="Marcar todas as contas deste BM"><span class="bm-tag">BM</span><b>' + ccEsc(g.label) + '</b><span class="bm-n">' + g.accounts.length + (g.accounts.length === 1 ? ' conta' : ' contas') + '</span></label>' : '') + g.accounts.map(card).join('')).join('');
+    el.querySelectorAll('[data-bm-sel]').forEach(cb => cb.addEventListener('change', () => {
+      linksAccts().filter(a => a.accountKey === cb.dataset.bmSel).forEach(a => {
+        if (cb.checked) linksBulkSel.add(a.id); else linksBulkSel.delete(a.id);
+        const own = el.querySelector('[data-account-card="' + a.id + '"] [data-link-sel]'); if (own) own.checked = cb.checked; // no redraw: an open link form keeps what was typed
+      });
+      linksBulkRefresh();
+    }));
 
     el.querySelectorAll('[data-link-sel]').forEach(cb => cb.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -10556,6 +10581,10 @@ function ccPreviewLines(adsets, nameOf){
     const all = document.getElementById('linksBulkAll');
     all.checked = !!linksAccts().length && accs.length === linksAccts().length;
     all.indeterminate = accs.length > 0 && accs.length < linksAccts().length;
+    document.querySelectorAll('#linksManagerList [data-bm-sel]').forEach(cb => {
+      const mine = linksAccts().filter(a => a.accountKey === cb.dataset.bmSel), n = mine.filter(a => linksBulkSel.has(a.id)).length;
+      cb.checked = !!n && n === mine.length; cb.indeterminate = n > 0 && n < mine.length;
+    });
     document.getElementById('linksBulkCount').textContent = accs.length + (accs.length === 1 ? ' conta marcada' : ' contas marcadas');
     const replaced = accs.filter(a => { const l = ccLinks[linksBulkKey(a, niche)]; return l && l.url; }).length;
     const note = document.getElementById('linksBulkNote');
