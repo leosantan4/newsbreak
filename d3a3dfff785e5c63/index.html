@@ -385,6 +385,10 @@
   #presetsTableWrap, #brandPresetsTableWrap{overflow-x:visible; margin:0 18px 20px; border:1px solid var(--line); border-radius:var(--radius-sm);}
   #presetsTableWrap:empty, #brandPresetsTableWrap:empty{display:none;}
   #presetsTableWrap table, #brandPresetsTableWrap table{min-width:0;}
+  #presetsTableWrap tbody td.hl-pos{width:1%; white-space:nowrap; overflow-wrap:normal; font-weight:700; color:var(--muted); padding-right:0;}
+  .hl-sub{display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; margin-top:4px; font-size:12px; color:var(--muted);} .hl-sub:empty{display:none;}
+  .hl-sales{border:1px solid var(--line); border-radius:999px; padding:0 8px; white-space:nowrap; font-size:11.5px;} .hl-sales.on{color:var(--ink); font-weight:600; border-color:color-mix(in srgb, var(--accent) 60%, var(--line)); background:color-mix(in srgb, var(--accent) 16%, transparent);}
+  .hl-more{padding:10px 12px; border-top:1px solid var(--line);}
   #presetsTableWrap tbody td, #brandPresetsTableWrap tbody td{white-space:normal; overflow-wrap:anywhere; text-align:left; vertical-align:middle; line-height:1.5; padding:12px;}
   #presetsTableWrap tbody td.num, #brandPresetsTableWrap tbody td.num{white-space:nowrap; overflow-wrap:normal; text-align:right; width:1%;}
   .step-head.step-sub{margin-top:8px; border-top:1px solid var(--line); border-bottom:none; padding:22px 20px 6px; gap:6px;}
@@ -3789,7 +3793,7 @@
     if (miss !== -1) return 'O anúncio ' + (miss + 1) + ' está sem headline.';
     return '';
   }
-  function mgcNicheCopy(){ return mgc.niche ? copyPresets.filter(c => String(c.niche || '').toUpperCase() === mgc.niche.toUpperCase() && c.headline) : []; }
+  function mgcNicheCopy(){ return mgc.niche ? hlRanked(copyPresets.filter(c => String(c.niche || '').toUpperCase() === mgc.niche.toUpperCase() && c.headline)) : []; }
   // ---- saved titles (same list the NewsBreak "Anúncio" step saves: title + description + niche) ----
   function mgcSaveTitles(){
     const lines = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean);
@@ -3815,10 +3819,10 @@
       '<div class="ui-dlg-list" data-sv-list></div><div class="ui-dlg-foot"><button type="button" class="lnk" data-sv-all>Marcar todos</button><span data-sv-count></span></div>' +
       '<div class="ui-dlg-btns"><button type="button" data-sv-no>Cancelar</button><button type="button" class="ok" data-sv-ok disabled>Usar os marcados</button></div></div>';
     const list = back.querySelector('[data-sv-list]'), okb = back.querySelector('[data-sv-ok]'), cnt = back.querySelector('[data-sv-count]');
-    const items = () => copyPresets.filter(c => c.headline && (scope === 'all' || String(c.niche || '').toUpperCase() === String(mgc.niche).toUpperCase()) && (!q || c.headline.toLowerCase().indexOf(q) !== -1));
+    const items = () => hlRanked(copyPresets.filter(c => c.headline && (scope === 'all' || String(c.niche || '').toUpperCase() === String(mgc.niche).toUpperCase()) && (!q || c.headline.toLowerCase().indexOf(q) !== -1)));
     const paint = () => {
       const it = items();
-      list.innerHTML = it.length ? it.map(c => '<label class="ui-dlg-pick"><input type="checkbox" data-sv-id="' + esc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '><span class="tx">' + esc(c.headline) + '</span>' + (scope === 'all' && c.niche ? '<span class="tg">' + esc(c.niche) + '</span>' : '') + '<button type="button" class="rm" data-sv-del="' + esc(c.id) + '" title="Apagar este título salvo">✕</button></label>').join('') : '<div class="ui-dlg-empty">' + (copyPresets.some(c => c.headline) ? 'Nenhum título assim. Tente "Todos os nichos".' : 'Ainda não há títulos salvos. Escreva os seus e use "Salvar estes títulos".') + '</div>';
+      list.innerHTML = it.length ? it.map(c => '<label class="ui-dlg-pick"><input type="checkbox" data-sv-id="' + esc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '><span class="tx">' + esc(c.headline) + '<span class="hl-sub">' + hlBadge(c) + '</span></span>' + (scope === 'all' && c.niche ? '<span class="tg">' + esc(c.niche) + '</span>' : '') + '<button type="button" class="rm" data-sv-del="' + esc(c.id) + '" title="Apagar este título salvo">✕</button></label>').join('') : '<div class="ui-dlg-empty">' + (copyPresets.some(c => c.headline) ? 'Nenhum título assim. Tente "Todos os nichos".' : 'Ainda não há títulos salvos. Escreva os seus e use "Salvar estes títulos".') + '</div>';
       back.querySelectorAll('[data-sv-scope]').forEach(b => b.classList.toggle('active', b.dataset.svScope === scope));
       okb.disabled = !sel.size; okb.textContent = sel.size ? 'Usar ' + sel.size + ' marcado' + (sel.size > 1 ? 's' : '') : 'Usar os marcados'; cnt.textContent = it.length + ' título(s)';
     };
@@ -3846,6 +3850,7 @@
     back.addEventListener('change', (e) => { const cb = e.target.closest('[data-sv-id]'); if (cb) { cb.checked ? sel.add(cb.dataset.svId) : sel.delete(cb.dataset.svId); paint(); } });
     back.querySelector('[data-sv-q]').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); paint(); });
     document.body.appendChild(back); paint(); back.querySelector('[data-sv-q]').focus();
+    hlRankLoad().then(() => { if (back.isConnected) paint(); });
   }
   function mgcLinkUrl(){ const l = linkFor('MGID:' + mgc.conn, mgc.niche); return l && l.url ? l.url.trim() : ''; }
   function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: mgc.desc.trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
@@ -9145,18 +9150,105 @@
     renderCcSummary();
   }
 
+  // ---- saved headlines ranked by sales (NewsBreak ranking, last 30 days; matched like the server matches headlines) ----
+  let hlRank = null, hlRankAt = 0, hlRankWait = null;
+  function hlNorm(h){
+    return String(h || '').normalize('NFKC').toLowerCase().replace(/['‘’‚‛`´]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function hlRankLoad(){
+    if (hlRankWait) return hlRankWait;
+    if (Date.now() - hlRankAt < 600000) return Promise.resolve();
+    hlRankWait = rkApi('?days=30').then(j => { hlRank = new Map((j.headlines || []).map(h => [h.key, h])); hlRankAt = Date.now(); renderPresetsTable(); })
+      .catch(() => { hlRankAt = Date.now() - 540000; })
+      .finally(() => { hlRankWait = null; });
+    return hlRankWait;
+  }
+  // sales of that headline in its own niche (plus campaigns the ranking couldn't give a niche); null while unknown
+  function hlSales(p){
+    if (!hlRank) return null;
+    const h = hlRank.get(hlNorm(p.headline));
+    if (!h) return 0;
+    const by = h.byNiche || {}, n = String(p.niche || '').toUpperCase();
+    return ((n && by[n] && by[n].venda) || 0) + ((by[''] && by[''].venda) || 0);
+  }
+  function hlRanked(list){ return list.map((p, i) => ({ p, i, v: hlSales(p) || 0 })).sort((a, b) => b.v - a.v || a.i - b.i).map(x => x.p); }
+  function hlBadge(p){
+    const v = hlSales(p);
+    return v == null ? '' : '<span class="hl-sales' + (v ? ' on' : '') + '" title="Vendas no NewsBreak nos últimos 30 dias">' + (v ? fmtInt(v) + (v === 1 ? ' venda' : ' vendas') : 'sem venda') + '</span>';
+  }
+
   function renderPresetsTable(){
     const wrap = document.getElementById('presetsTableWrap');
     if (!selectedNiche){ wrap.innerHTML = '<div class="empty-state">Selecione um nicho pra ver as headlines salvas.</div>'; return; }
-    const list = copyPresets.filter(p => p.niche === selectedNiche);
-    if (!list.length){ wrap.innerHTML = '<div class="empty-state">Nenhum preset salvo ainda pro nicho ' + selectedNiche + '.</div>'; return; }
-    const rows = list.map(p =>
-      '<tr><td>' + p.headline + '</td><td>' + p.description + '</td>' +
-      '<td class="num"><button type="button" class="use-btn" data-use-preset="' + p.id + '">usar</button> <button class="remove-btn" data-preset-id="' + p.id + '">remover</button></td></tr>'
-    ).join('');
-    wrap.innerHTML = '<table><thead><tr><th style="text-align:left;">Título</th><th style="text-align:left;">Descrição</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    hlRankLoad();
+    const total = copyPresets.filter(p => p.headline).length;
+    const more = total ? '<div class="hl-more"><button type="button" class="pill small" data-hl-all>Ver todos os títulos salvos (' + total + ')</button></div>' : '';
+    const list = hlRanked(copyPresets.filter(p => p.niche === selectedNiche));
+    if (!list.length){ wrap.innerHTML = '<div class="empty-state">Nenhum preset salvo ainda pro nicho ' + selectedNiche + '.</div>' + more; }
+    else {
+      const seen = new Set(); // the same title saved twice (another description) takes only one of the 3 places
+      const top = list.filter(p => { const k = hlNorm(p.headline); if (seen.has(k)) return false; seen.add(k); return true; });
+      const rows = top.slice(0, 3).map((p, i) =>
+        '<tr><td class="hl-pos">' + (i + 1) + 'º</td><td><div class="hl-tx">' + ccEsc(p.headline) + '</div><div class="hl-sub">' + hlBadge(p) + '<span>' + ccEsc(p.description) + '</span></div></td>' +
+        '<td class="num"><button type="button" class="use-btn" data-use-preset="' + p.id + '">usar</button> <button type="button" class="remove-btn" data-preset-id="' + p.id + '">remover</button></td></tr>'
+      ).join('');
+      wrap.innerHTML = '<table><thead><tr><th></th><th style="text-align:left;">' + (list.length > 3 ? 'As 3 que mais vendem' : 'Títulos salvos') + ' · ' + selectedNiche + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' + more;
+    }
     wrap.querySelectorAll('[data-preset-id]').forEach(btn => btn.addEventListener('click', () => deleteCopyPreset(btn.dataset.presetId)));
     wrap.querySelectorAll('[data-use-preset]').forEach(btn => btn.addEventListener('click', () => usePreset(btn.dataset.usePreset)));
+    wrap.querySelectorAll('[data-hl-all]').forEach(btn => btn.addEventListener('click', ccSavedPicker));
+  }
+
+  // the window with every saved headline. One title for all: a click uses it. One per ad set: mark several, they fill the lines in order.
+  function ccSavedPicker(){
+    const multi = ccHlEach();
+    let scope = selectedNiche ? 'niche' : 'all', q = ''; const sel = new Set();
+    const back = document.createElement('div'); back.className = 'ui-dlg-back';
+    back.innerHTML = '<div class="ui-dlg wide" role="dialog" aria-modal="true"><h3>Títulos salvos</h3><div class="ui-dlg-msg">Do que mais vende para o que menos vende (NewsBreak, últimos 30 dias). ' + (multi ? 'Marque quantos quiser: cada um vai para um conjunto.' : 'Clique em um para usar.') + '</div>' +
+      '<div class="ui-dlg-search"><input type="text" data-sv-q placeholder="Buscar nos títulos…" autocomplete="off"></div>' +
+      '<div class="ui-dlg-scope">' + (selectedNiche ? '<button type="button" class="pill small" data-sv-scope="niche">Nicho ' + ccEsc(selectedNiche) + '</button>' : '') + '<button type="button" class="pill small" data-sv-scope="all">Todos os nichos</button></div>' +
+      '<div class="ui-dlg-list" data-sv-list></div><div class="ui-dlg-foot"><span></span><span data-sv-count></span></div>' +
+      '<div class="ui-dlg-btns"><button type="button" data-sv-no>Fechar</button>' + (multi ? '<button type="button" class="ok" data-sv-ok disabled>Usar os marcados</button>' : '') + '</div></div>';
+    const list = back.querySelector('[data-sv-list]'), okb = back.querySelector('[data-sv-ok]'), cnt = back.querySelector('[data-sv-count]');
+    const items = () => hlRanked(copyPresets.filter(c => c.headline && (scope === 'all' || c.niche === selectedNiche) && (!q || c.headline.toLowerCase().indexOf(q) !== -1)));
+    const paint = () => {
+      const it = items();
+      list.innerHTML = it.length ? it.map(c => '<label class="ui-dlg-pick">' + (multi ? '<input type="checkbox" data-sv-id="' + ccEsc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '>' : '<input type="radio" name="ccSvPick" data-sv-id="' + ccEsc(c.id) + '">') +
+        '<span class="tx">' + ccEsc(c.headline) + '<span class="hl-sub">' + hlBadge(c) + '<span>' + ccEsc(c.description) + '</span></span></span>' + (scope === 'all' && c.niche ? '<span class="tg">' + ccEsc(c.niche) + '</span>' : '') + '<button type="button" class="rm" data-sv-del="' + ccEsc(c.id) + '" title="Apagar este título salvo">✕</button></label>').join('') : '<div class="ui-dlg-empty">Nenhum título assim. Tente "Todos os nichos".</div>';
+      back.querySelectorAll('[data-sv-scope]').forEach(b => b.classList.toggle('active', b.dataset.svScope === scope));
+      if (okb) { okb.disabled = !sel.size; okb.textContent = sel.size ? 'Usar ' + sel.size + ' marcado' + (sel.size > 1 ? 's' : '') : 'Usar os marcados'; }
+      cnt.textContent = it.length + ' título(s)';
+    };
+    const close = () => { document.removeEventListener('keydown', onKey, true); back.remove(); };
+    const useMany = () => {
+      const chosen = hlRanked(copyPresets.filter(c => sel.has(c.id)));
+      if (!chosen.length) return;
+      const v = ccHlValues();
+      let slots = v.map((x, i) => x ? -1 : i).filter(i => i >= 0);
+      if (slots.length < chosen.length) slots = v.map((x, i) => i);
+      chosen.slice(0, slots.length).forEach((c, k) => { ccSetHeadlines[slots[k]] = c.headline; });
+      ccSetHeadlinesRendered = 0; ccHlFocus = null;
+      const d = chosen.find(c => c.description); if (d) document.getElementById('ccDescription').value = d.description;
+      close(); renderCcSummary();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', onKey, true);
+    back.addEventListener('mousedown', (e) => { if (e.target === back) close(); });
+    back.addEventListener('click', (e) => {
+      const sc = e.target.closest('[data-sv-scope]'); if (sc) { scope = sc.dataset.svScope; paint(); return; }
+      const dl = e.target.closest('[data-sv-del]');
+      if (dl) { e.preventDefault(); const id = dl.dataset.svDel; fetch(COPY_PRESETS_API + '/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'X-Access-Key': COSTS_API_KEY } }).then(r => r.json()).then(j => { copyPresets = j.items || []; sel.delete(id); renderPresetsTable(); paint(); }).catch(() => {}); return; }
+      if (e.target.closest('[data-sv-no]')) { close(); return; }
+      if (e.target.closest('[data-sv-ok]')) useMany();
+    });
+    back.addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-sv-id]'); if (!cb) return;
+      if (!multi) { close(); usePreset(cb.dataset.svId); return; }
+      cb.checked ? sel.add(cb.dataset.svId) : sel.delete(cb.dataset.svId); paint();
+    });
+    back.querySelector('[data-sv-q]').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); paint(); });
+    document.body.appendChild(back); paint(); back.querySelector('[data-sv-q]').focus();
+    hlRankLoad().then(() => { if (back.isConnected) paint(); });
   }
 
   function deleteCopyPreset(id){
