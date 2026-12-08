@@ -5138,7 +5138,7 @@
     if (mgidState.configured) {
       const mg = mgidState.ok ? use(dashGet('dash/mgid' + q), 'MGID') : (missing.push('MGID'), null);
       if (mg) {
-        mg.accounts.forEach(a => { accounts.push({ src: 'mgid', acc: a.id, name: a.name }); if (!a.ok) missing.push('MGID ' + a.name); });
+        mg.accounts.forEach(a => { accounts.push({ src: 'mgid', acc: a.id, name: a.name }); if (!a.ok) missing.push('MGID ' + a.name + (a.error ? ' (' + a.error + ')' : '')); });
         mg.campaigns.forEach(c => { campMeta['mgid|' + c.id] = { src: 'mgid', acc: c.accountId, camp: c.id, name: c.name, niche: mgNicheOfName(c.name) }; });
         mg.days.forEach(d => { const m = campMeta['mgid|' + d.c]; if (m) camps.push(Object.assign({}, m, { date: d.date, cost: d.cost, fat: d.faturamento, venda: d.venda, ic: d.ic, click: d.click, impr: d.impression })); });
       }
@@ -5324,8 +5324,9 @@
       const hr = Array.from({ length: 24 }, dashZero);
       hq.data.rows.forEach(r => { const m = D.campMeta[r.src + '|' + r.c]; if (!m || !D.pass(m) || !D.inNiche(m.niche)) return; dashAdd(hr[r.hour], { cost: r.cost, fat: r.faturamento, venda: r.venda, ic: r.ic }); });
       const labels = hr.map((x, i) => String(i).padStart(2, '0') + 'h');
+      const why = [hq.data.sample.newsbreakError, hq.data.sample.mgidError].filter(Boolean).concat(hq.data.unread ? [hq.data.unread + ' linhas com hora ilegível: ' + JSON.stringify(hq.data.sample.newsbreak || hq.data.sample.mgid || {}).slice(0, 220)] : []);
       const lost = (hq.data.failed || []).length ? ' · sem ' + hq.data.failed.join(' e ') : '';
-      if (!hr.some(x => x.cost || x.fat || x.venda)) hours = dashPanel('Hora a hora', dashNothing('A fonte não informou as horas deste período' + lost + '.'));
+      if (!hr.some(x => x.cost || x.fat || x.venda)) hours = dashPanel('Hora a hora', dashNothing('A fonte não informou as horas deste período' + lost + '.' + (why.length ? ' Motivo: ' + ccEsc(why.join(' | ')) : '')));
       else {
         const last = D.from === today ? hr.reduce((m, x, i) => x.cost || x.fat || x.venda ? i : m, 0) : 23;
         let acc = 0; const cum = hr.map((x, i) => { acc += x.fat - x.cost; return i <= last ? acc : 0; });

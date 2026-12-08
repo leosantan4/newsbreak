@@ -652,7 +652,7 @@ async function computeDashMgid(env, from, to) {
         const m = mgMetrics(r), id = String(r.campaignId), x = rt && rt[id + "|" + date];
         days.push({ c: id, date, cost: m.spent, click: m.clicks, impression: m.impressions, ic: m.ic, venda: rt ? (x ? x.venda : 0) : m.conversions, faturamento: rt ? round2(x ? x.fat : 0) : m.revenue });
       }
-    } catch { accounts.push({ id: conn.id, name: conn.name, ok: false }); }
+    } catch (e) { accounts.push({ id: conn.id, name: conn.name, ok: false, error: String((e && e.message) || e).slice(0, 160) }); }
   }));
   return { from, to, revenueSource: rt ? "redtrack" : "mgid", accounts, campaigns, days, generatedAt: new Date().toISOString() };
 }
