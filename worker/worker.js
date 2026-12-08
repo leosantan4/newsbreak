@@ -602,7 +602,11 @@ async function computeDashNb(env, from, to) {
   };
   await Promise.all((await getAllTokens(env, { visibleOnly: true })).map(async ([key, token]) => {
     try {
-      const past = from < today ? await nbFetchReport(token, { from, to: to < today ? to : yesterday }, ["DATE", "CAMPAIGN"], ["IMPRESSION"]) : [];
+      const past = [], end = to < today ? to : yesterday;
+      for (let a = from; a <= end; a = shiftDayKeySP(a, 30)) { // NewsBreak takes at most 30 days per request with the DATE cut
+        const b = shiftDayKeySP(a, 29);
+        past.push(...await nbFetchReport(token, { from: a, to: b < end ? b : end }, ["DATE", "CAMPAIGN"], ["IMPRESSION"]));
+      }
       const live = to >= today ? await nbFetchReport(token, "TODAY", ["CAMPAIGN"], ["IMPRESSION"]) : [];
       past.forEach((r) => add(key, r, rkDayOf(r.date)));
       live.forEach((r) => add(key, r, today));
@@ -676,18 +680,26 @@ async function computeDashHours(env, from, to) {
     rows.push({ src, c: String(campaignId || ""), hour, ...m });
   };
   const note = (src, list) => { if (!sample[src] && list[0]) sample[src] = Object.fromEntries(Object.entries(list[0]).filter(([k, v]) => typeof v !== "object" && /date|hour|time|day/i.test(k)).concat([["keys", Object.keys(list[0]).join(",")]])); };
+  // NewsBreak gives the HOUR cut for one day per request only: ask day by day, and keep the days already closed
+  const days = dashDayList(from, to).slice(-14);
   await Promise.all((await getAllTokens(env, { visibleOnly: true })).map(async ([key, token]) => {
-    try {
-      const past = from < today ? await nbFetchReport(token, { from, to: to < today ? to : yesterday }, ["HOUR", "CAMPAIGN"]) : [];
-      const live = to >= today ? await nbFetchReport(token, "TODAY", ["HOUR", "CAMPAIGN"]) : [];
-      const all = past.concat(live);
-      note("newsbreak", all);
-      for (const r of all) { const d = nbRowToDoc(r); push("newsbreak", r.campaignId, r, { cost: d.cost, ic: d.ic, venda: d.venda, faturamento: d.faturamento }); }
-    } catch (e) { failed.push("NewsBreak"); sample.newsbreakError = String((e && e.message) || e).slice(0, 120); }
+    for (const day of days) {
+      try {
+        const ck = "dashhr:" + key + ":" + day, old = day < yesterday;
+        let list = day < today ? JSON.parse((await env.COSTS_KV.get(ck)) || "null") : null;
+        if (!list) {
+          const raw = await nbFetchReport(token, { fixed: day }, ["HOUR", "CAMPAIGN"]);
+          note("newsbreak", raw);
+          list = raw.map((r) => { const d = nbRowToDoc(r); return { c: r.campaignId, hour: r.hour, cost: d.cost, ic: d.ic, venda: d.venda, faturamento: d.faturamento }; });
+          if (day < today) await env.COSTS_KV.put(ck, JSON.stringify(list), { expirationTtl: old ? 86400 : 1800 });
+        }
+        for (const r of list) push("newsbreak", r.c, { hour: r.hour }, { cost: r.cost, ic: r.ic, venda: r.venda, faturamento: r.faturamento });
+      } catch (e) { failed.push("NewsBreak"); sample.newsbreakError = String((e && e.message) || e).slice(0, 120); }
+    }
   }));
   await Promise.all((await mgidConns(env)).map(async (conn) => {
     try {
-      const rep = await mgidReport(conn, from, to, ["hour", "campaignId"]);
+      const rep = await mgidReport(conn, days[0], to, ["hour", "campaignId"]);
       note("mgid", rep);
       for (const r of rep) { const m = mgMetrics(r); push("mgid", r.campaignId, r, { cost: m.spent, ic: m.ic, venda: m.conversions, faturamento: m.revenue }); }
     } catch (e) { failed.push("MGID"); sample.mgidError = String((e && e.message) || e).slice(0, 120); }

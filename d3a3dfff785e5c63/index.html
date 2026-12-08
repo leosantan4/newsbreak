@@ -5316,7 +5316,7 @@
       '</div>';
 
     // ---- by hour (Brasília) ----
-    const hFrom = [D.from, shiftDateKey(D.to, -30)].sort()[1];
+    const hFrom = [D.from, shiftDateKey(D.to, -13)].sort()[1]; // hours: at most the last 14 days of the period
     const hq = dashGet('dash/hours?from=' + hFrom + '&to=' + D.to);
     let hours;
     if (!hq.data) hours = dashPanel('Hora a hora', dashNothing(hq.error ? 'Não consegui ler as horas agora.' : 'Carregando as horas…'));
@@ -5331,7 +5331,7 @@
         const last = D.from === today ? hr.reduce((m, x, i) => x.cost || x.fat || x.venda ? i : m, 0) : 23;
         let acc = 0; const cum = hr.map((x, i) => { acc += x.fat - x.cost; return i <= last ? acc : 0; });
         hours = '<div class="dash-two">' +
-          dashPanel('Faturamento e gasto por hora', dashLegend([['Faturamento', 'bar-fat'], ['Gasto', 'bar-cost']]) + '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Faturamento', cls: 'bar-fat', values: hr.map(x => x.fat) }, { label: 'Gasto', cls: 'bar-cost', values: hr.map(x => x.cost) }]) + '</div>', 'horário de Brasília' + lost) +
+          dashPanel('Faturamento e gasto por hora', dashLegend([['Faturamento', 'bar-fat'], ['Gasto', 'bar-cost']]) + '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Faturamento', cls: 'bar-fat', values: hr.map(x => x.fat) }, { label: 'Gasto', cls: 'bar-cost', values: hr.map(x => x.cost) }]) + '</div>', 'horário de Brasília' + (hFrom > D.from ? ' · últimos 14 dias' : '') + lost) +
           dashPanel('Vendas por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Vendas', cls: 'bar-fat', values: hr.map(x => x.venda), fmt: dashInt }]).replace(/>\$/g, '>') + '</div>', 'quantidade') +
           dashPanel('Lucro por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Lucro', values: hr.map(x => x.fat - x.cost) }], { signed: true }) + '</div>') +
           dashPanel('Lucro acumulado ao longo do dia', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Acumulado', values: cum }], { signed: true }) + '</div>') +
