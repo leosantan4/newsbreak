@@ -8703,6 +8703,7 @@
     el.querySelectorAll('[data-niche]').forEach(btn => btn.addEventListener('click', () => {
       selectedNiche = btn.dataset.niche === selectedNiche ? '' : btn.dataset.niche;
       savePref('ccNiche', selectedNiche);
+      const savedNote = document.getElementById('nichePresetNote'); if (savedNote) savedNote.textContent = ''; // a "salvo" from another niche must not linger
       mediaSearchQuery = '';
       document.getElementById('mediaSearchInput').value = '';
       renderNicheSelect();
