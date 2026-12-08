@@ -578,6 +578,12 @@ async function computeHistory(env) {
   return { generatedAt: new Date().toISOString(), accounts };
 }
 
+// NewsBreak now and then refuses for a moment (request limit): ask again before giving up
+async function dashRetry(fn) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= 2) throw e; await new Promise((r) => setTimeout(r, 1200 * (i + 1))); }
+  }
+}
 // Dashboard > Tudo: NewsBreak per campaign AND per day between two days, each campaign with its niche
 // (same order as the ranking: niche in the campaign name -> marked by hand -> the system's default niche).
 async function dashNbNames(env) {
@@ -600,23 +606,31 @@ async function computeDashNb(env, from, to) {
     c.cost = round2(c.cost + d.cost); c.click += d.click || 0; c.ic += d.ic; c.venda += d.venda; c.faturamento = round2(c.faturamento + d.faturamento);
     days.push({ c: id, date: day, cost: d.cost, click: d.click || 0, impression: d.impression || 0, ic: d.ic, venda: d.venda, faturamento: d.faturamento });
   };
+  const staleAccounts = [];
   await Promise.all((await getAllTokens(env, { visibleOnly: true })).map(async ([key, token]) => {
+    const lastKey = "dashnb_last:" + key + ":" + from + ":" + to;
     try {
-      const past = [], end = to < today ? to : yesterday;
-      for (let a = from; a <= end; a = shiftDayKeySP(a, 30)) { // NewsBreak takes at most 30 days per request with the DATE cut
-        const b = shiftDayKeySP(a, 29);
-        past.push(...await nbFetchReport(token, { from: a, to: b < end ? b : end }, ["DATE", "CAMPAIGN"], ["IMPRESSION"]));
-      }
-      const live = to >= today ? await nbFetchReport(token, "TODAY", ["CAMPAIGN"], ["IMPRESSION"]) : [];
-      past.forEach((r) => add(key, r, rkDayOf(r.date)));
-      live.forEach((r) => add(key, r, today));
-    } catch { failedAccounts.push(key); }
+      const rows = await dashRetry(async () => {
+        const out = [], end = to < today ? to : yesterday;
+        for (let a = from; a <= end; a = shiftDayKeySP(a, 30)) { // NewsBreak takes at most 30 days per request with the DATE cut
+          const b = shiftDayKeySP(a, 29);
+          for (const r of await nbFetchReport(token, { from: a, to: b < end ? b : end }, ["DATE", "CAMPAIGN"], ["IMPRESSION"])) out.push([rkDayOf(r.date), r]);
+        }
+        if (to >= today) for (const r of await nbFetchReport(token, "TODAY", ["CAMPAIGN"], ["IMPRESSION"])) out.push([today, r]);
+        return out;
+      });
+      await env.COSTS_KV.put(lastKey, JSON.stringify(rows), { expirationTtl: 86400 });
+      rows.forEach(([day, r]) => add(key, r, day));
+    } catch {
+      const old = JSON.parse((await env.COSTS_KV.get(lastKey)) || "null"); // the last good reading beats leaving the account out
+      if (old) { staleAccounts.push(key); old.forEach(([day, r]) => add(key, r, day)); } else failedAccounts.push(key);
+    }
   }));
   const campaigns = Object.values(camps).map((c) => {
     const byName = String(c.name || "").split(" - ")[0].trim().toUpperCase();
     return { ...c, niche: codes.has(byName) ? byName : (nicheMap[c.id] || defNiche) };
   });
-  return { from, to, campaigns, days, failedAccounts, generatedAt: new Date().toISOString() };
+  return { from, to, campaigns, days, failedAccounts, staleAccounts, generatedAt: new Date().toISOString() };
 }
 
 const dashDayList = (from, to) => { const out = []; for (let d = from; d <= to && out.length < 62; d = shiftDayKeySP(d, 1)) out.push(d); return out; };
@@ -708,7 +722,7 @@ async function computeDashHours(env, from, to) {
         const ck = "dashhr:" + key + ":" + day, old = day < yesterday;
         let list = day < today ? JSON.parse((await env.COSTS_KV.get(ck)) || "null") : null;
         if (!list) {
-          const raw = await nbFetchReport(token, { fixed: day }, ["HOUR", "CAMPAIGN"]);
+          const raw = await dashRetry(() => nbFetchReport(token, { fixed: day }, ["HOUR", "CAMPAIGN"]));
           note("newsbreak", raw);
           list = raw.map((r) => { const d = nbRowToDoc(r); return { c: r.campaignId, hour: r.hour, cost: d.cost, ic: d.ic, venda: d.venda, faturamento: d.faturamento }; });
           if (day < today) await env.COSTS_KV.put(ck, JSON.stringify(list), { expirationTtl: old ? 86400 : 1800 });
@@ -4051,7 +4065,7 @@ async function handleRequest(request, env) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to || to > today) return json({ error: "invalid_range" }, 400, origin);
       const kind = url.pathname.slice(6), compute = { nb: computeDashNb, mgid: computeDashMgid, hours: computeDashHours }[kind];
       try {
-        const data = await getCached(env, "dash2:" + kind + ":" + from + ":" + to, to === today ? { nb: 45, mgid: 180, hours: 300 }[kind] : 900, () => compute(env, from, to),
+        const data = await getCached(env, "dash2:" + kind + ":" + from + ":" + to, to === today ? { nb: 90, mgid: 180, hours: 300 }[kind] : 900, () => compute(env, from, to),
           (d) => !(d.failedAccounts && d.failedAccounts.length) && !(d.failed && d.failed.length) && !(d.accounts && d.accounts.some((x) => !x.ok))); // never keep a partial answer
         return json(data, 200, origin);
       } catch (e) {

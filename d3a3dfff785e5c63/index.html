@@ -5111,8 +5111,8 @@
   const dashInt = v => Math.round(v || 0).toLocaleString('pt-BR');
   const dashPct = v => v === null || !isFinite(v) ? '–' : v.toLocaleString('pt-BR', { minimumFractionDigits: v < 10 ? 2 : 1, maximumFractionDigits: v < 10 ? 2 : 1 }) + '%';
   const dashDiv = (a, b) => b ? a / b : null;
-  const dashZero = () => ({ cost: 0, fat: 0, venda: 0, ic: 0, click: 0, impr: 0 });
-  const dashAdd = (t, r) => { t.cost += r.cost || 0; t.fat += r.fat || 0; t.venda += r.venda || 0; t.ic += r.ic || 0; t.click += r.click || 0; t.impr += r.impr || 0; return t; };
+  const dashZero = () => ({ cost: 0, fat: 0, venda: 0, ic: 0, click: 0, impr: 0, iClick: 0, iCost: 0 });
+  const dashAdd = (t, r) => { t.cost += r.cost || 0; t.fat += r.fat || 0; t.venda += r.venda || 0; t.ic += r.ic || 0; t.click += r.click || 0; t.impr += r.impr || 0; t.iClick += r.iClick != null ? r.iClick : r.impr ? r.click || 0 : 0; t.iCost += r.iCost != null ? r.iCost : r.impr ? r.cost || 0 : 0; return t; };
   const dashGroup = (rows, keyOf) => { const m = new Map(); rows.forEach(r => { const k = keyOf(r); if (k === null) return; if (!m.has(k)) m.set(k, dashAdd(Object.assign(dashZero(), { key: k, first: r }), r)); else dashAdd(m.get(k), r); }); return Array.from(m.values()); };
 
   // Everything the combined view shows comes out of these rows: `days` (money per account per day) and `camps` (per campaign per day).
@@ -5131,7 +5131,9 @@
     const nb = use(dashGet('dash/nb' + q), 'NewsBreak'), nbAccts = activeAccounts();
     nbAccts.forEach(a => accounts.push({ src: 'newsbreak', acc: a.key, name: a.label }));
     if (nb) {
-      (nb.failedAccounts || []).forEach(k => missing.push('NewsBreak ' + ((nbAccts.find(a => a.key === k) || {}).label || k)));
+      const nbName = k => 'NewsBreak ' + ((nbAccts.find(a => a.key === k) || {}).label || k);
+      (nb.failedAccounts || []).forEach(k => missing.push(nbName(k) + (dashNiche === 'all' ? ' (só no detalhe por campanha)' : '')));
+      (nb.staleAccounts || []).forEach(k => stale.push(nbName(k)));
       nb.campaigns.forEach(c => { campMeta['newsbreak|' + c.id] = { src: 'newsbreak', acc: c.accountKey, camp: c.id, name: c.name || ('ID ' + c.id), niche: c.niche }; });
       (nb.days || []).forEach(d => { const m = campMeta['newsbreak|' + d.c]; if (m && nbAccts.some(a => a.key === m.acc)) camps.push(Object.assign({}, m, { date: d.date, cost: d.cost, fat: d.faturamento, venda: d.venda, ic: d.ic, click: d.click, impr: d.impression })); });
     }
@@ -5209,7 +5211,7 @@
     ['custoIc', 'Custo/IC', r => r.ic ? fmtUSD(r.cost / r.ic) : '–', r => r.ic ? r.cost / r.ic : 0],
     ['click', 'Cliques', r => r.click ? dashInt(r.click) : '–', r => r.click],
     ['cpc', 'CPC', r => r.click ? fmtUSD(r.cost / r.click) : '–', r => r.click ? r.cost / r.click : 0],
-    ['ctr', 'CTR', r => r.impr ? dashPct(r.click / r.impr * 100) : '–', r => r.impr ? r.click / r.impr : 0],
+    ['ctr', 'CTR', r => r.impr ? dashPct(r.iClick / r.impr * 100) : '–', r => r.impr ? r.iClick / r.impr : 0],
   ];
   function dashTable(first, rows, opts){
     const o = opts || {};
@@ -5284,8 +5286,8 @@
       ['Cliques', dashInt(t.click)],
       ['CPC', t.click ? fmtUSD(t.cost / t.click) : '–'],
       ['Impressões', t.impr ? dashInt(t.impr) : '–'],
-      ['CTR', t.impr ? dashPct(t.click / t.impr * 100) : '–'],
-      ['CPM', t.impr ? fmtUSD(t.cost / t.impr * 1000) : '–'],
+      ['CTR', t.impr ? dashPct(t.iClick / t.impr * 100) : '–'],
+      ['CPM', t.impr ? fmtUSD(t.iCost / t.impr * 1000) : '–'],
       ['Campanhas com gasto', dashInt(spentCamps.length)],
     ];
     const miniHtml = '<div class="mini-grid">' + mini.map(m => '<div class="mini"><div class="kpi-label">' + m[0] + '</div><div class="mini-value num">' + m[1] + '</div></div>').join('') + '</div>';
