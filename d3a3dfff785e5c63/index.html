@@ -753,12 +753,34 @@
   .account-card .acc-entry .acc-link-url{flex:1; min-width:0; text-align:left;}
   .account-card .acc-niche-tag.all{background:none; border:1px solid var(--line); color:var(--muted); font-weight:500;}
   .account-card .acc-link-err{color:var(--bad); font-size:12px; margin-top:4px;}
-  .nb-model{margin-top:6px; width:100%; font-size:12px;}
-  .nb-model b{display:block; font-weight:500; color:var(--muted); margin-bottom:3px;}
-  .nb-model div{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; line-height:1.9; color:var(--muted); word-break:break-all;}
-  .nb-model span{display:inline-block; max-width:100%; padding:0 3px; margin-right:2px; border-radius:4px;}
-  .nb-model span.ok{color:var(--good);}
-  .nb-model span.no{color:var(--bad); background:var(--bad-bg); font-weight:600;}
+  .nb-model{margin-top:8px; width:100%; font-size:12px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); padding:10px 12px;}
+  .nb-model-head{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+  .nb-model-head b{font-weight:600;}
+  .nb-model em{font-style:normal; font-weight:600; font-size:11px; padding:2px 8px; border-radius:999px;}
+  .nb-model em.ok{color:var(--good); background:var(--good-bg);}
+  .nb-model em.no{color:var(--bad); background:var(--bad-bg);}
+  .nb-addr{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:6px;}
+  .nb-addr small{color:var(--muted);}
+  .nb-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:4px;}
+  .nb-model span{display:flex; align-items:center; gap:6px; min-width:0; max-width:100%; padding:4px 8px; border-radius:6px; background:var(--neutral-bg); color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; word-break:break-all;}
+  .nb-model span i{font-style:normal; flex:none;}
+  .nb-model span.ok{color:var(--good); background:var(--good-bg);}
+  .nb-model span.no{color:var(--bad); background:var(--bad-bg); font-weight:600; box-shadow:inset 0 0 0 1px var(--bad);}
+  .account-card.links-row{flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; cursor:default;}
+  .lk-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .lk-count{font-size:12px; color:var(--muted);}
+  .links-row .lk-head .acc-link-missing{font-size:12px;}
+  .lk-add{margin-left:auto; border:none; background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; font-size:12.5px; padding:8px 14px; border-radius:var(--radius-xs); cursor:pointer;}
+  .account-card .lk-item{justify-content:flex-start; gap:10px; padding:8px 10px; border-radius:var(--radius-xs); background:var(--neutral-bg);}
+  .account-card .lk-item.bad{background:var(--bad-bg);}
+  .account-card .lk-item .acc-link-url{flex:1; min-width:0; color:var(--ink);}
+  .lk-state{flex:none; font-size:11px; font-weight:600;}
+  .lk-state.ok{color:var(--good);}
+  .lk-state.no{color:var(--bad);}
+  .links-row .acc-link-form{flex-wrap:wrap;}
+  .links-row .acc-link-form input{flex:1 1 240px;}
+  @media (max-width:560px){ .account-card.links-row .acc-link-form input{flex:1 1 100%; order:-1;} }
+  .account-card .acc-link-form button.acc-link-edit{background:none; border:1px solid var(--line); color:var(--ink); text-decoration:none; padding:7px 12px;}
   .account-card .acc-niche-tag{min-width:44px; text-align:center;flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .account-card .acc-niche-actions{display:flex; gap:10px; flex:none;}
   .account-card .acc-niche-add{align-self:flex-start;}
@@ -9858,18 +9880,22 @@
     return common || [];
   }
   function nbLinkProblem(url){ return nbLinkCheck(url, nbLinkExtras()); }
-  // the complete link, piece by piece, under the field: green = already there, red = missing or wrong (grey while empty)
+  // the structure of a complete link under the field: address + one tile per parameter (green = there, red = missing or wrong, grey while empty)
   function nbLinkModelHtml(url){
     const u = String(url || '').trim(), pairs = nbLinkPairs(u);
     const dom = u.match(/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+[^\s?#]*/i);
-    const part = (ok, text) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '">' + ccEsc(text) + '</span>';
-    let html = part(!!dom, dom ? dom[0] : 'https://seudominio.com/pagina/');
-    nbLinkNeed(nbLinkExtras()).forEach((item, i) => {
-      const k = item.slice(0, item.indexOf('=')), got = pairs.filter(p => p[0] === k);
-      html += part(got.length > 0 && got.every(p => k + '=' + p[1] === item), (i ? '&' : '?') + item);
-    });
-    const all = u && !nbLinkProblem(u);
-    return '<div class="nb-model"><b>' + (all ? '✓ Link completo' : u ? 'Link completo — em vermelho o que falta:' : 'Um link completo é assim:') + '</b><div>' + html + '</div></div>';
+    const tile = (ok, text) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '"><i>' + (!u ? '•' : ok ? '✓' : '✕') + '</i>' + ccEsc(text) + '</span>';
+    let off = 0;
+    const tiles = nbLinkNeed(nbLinkExtras()).map(item => {
+      const k = item.slice(0, item.indexOf('=')), got = pairs.filter(p => p[0] === k), ok = got.length > 0 && got.every(p => k + '=' + p[1] === item);
+      if (!ok) off++;
+      return tile(ok, item);
+    }).join('');
+    const why = u ? nbLinkProblem(u) : '';
+    const state = !u ? '' : !why ? '<em class="ok">✓ completo</em>' : '<em class="no">' + (off ? (off === 1 ? 'falta 1' : 'faltam ' + off) : 'com erro') + '</em>';
+    return '<div class="nb-model"><div class="nb-model-head"><b>Estrutura do link completo</b>' + state + '</div>' +
+      '<div class="nb-addr">' + tile(!!dom, dom ? dom[0].replace(/^https?:\/\//i, '') : 'https://seudominio.com/pagina/') + '<small>?  e os parâmetros, separados por &amp;</small></div>' +
+      '<div class="nb-grid">' + tiles + '</div></div>';
   }
   const nicheLinkKey = (accId, niche) => accId + '#' + String(niche || '').toUpperCase();
   function linkFor(accId, niche){
@@ -10387,16 +10413,21 @@ function ccPreviewLines(adsets, nameOf){
           (linksEditErr ? '<div class="acc-link-err">' + ccEsc(linksEditErr) + '</div>' : '') +
           (a.mgid ? '' : '<div data-link-model>' + nbLinkModelHtml(link ? link.url : '') + '</div>');
       };
-      const rows = entries.map(x => editing === x.key ? form(x.key) :
-        '<div class="acc-link-status acc-entry"><span class="acc-niche-tag' + (x.key === '*' ? ' all' : '') + '">' + (x.key === '*' ? 'Todos' : ccEsc(x.key)) + '</span>' +
-        '<span class="acc-link-url" title="' + ccEsc(x.link.url) + '">' + ccEsc(shortLinkForDisplay(x.link.url)) + '</span>' +
-        '<span class="acc-niche-actions"><button type="button" class="acc-link-edit" data-link-edit="' + ccEsc(x.key) + '">editar</button>' +
-        '<button type="button" class="acc-link-edit" data-link-del="' + ccEsc(x.key) + '" title="Apagar este link">✕</button></span></div>' +
-        (!a.mgid && nbLinkProblem(x.link.url) ? '<div class="acc-link-err">⚠ Link com erro: ' + ccEsc(nbLinkProblem(x.link.url)) + '</div>' : '')).join('');
-      const addRow = editing === '+' ? form('+') : '<button type="button" class="acc-link-edit acc-niche-add" data-link-add>' + (entries.length ? '+ link de outro nicho' : '+ adicionar') + '</button>';
+      const rows = entries.map(x => {
+        if (editing === x.key) return form(x.key);
+        const why = a.mgid ? '' : nbLinkProblem(x.link.url);
+        return '<div class="acc-link-status lk-item' + (why ? ' bad' : '') + '"><span class="acc-niche-tag' + (x.key === '*' ? ' all' : '') + '">' + (x.key === '*' ? 'Todos' : ccEsc(x.key)) + '</span>' +
+          '<span class="acc-link-url" title="' + ccEsc(x.link.url) + '">' + ccEsc(String(x.link.url).replace(/^https?:\/\//i, '').split(/[?#]/)[0]) + '</span>' +
+          (a.mgid ? '' : '<span class="lk-state ' + (why ? 'no">⚠ com erro' : 'ok">✓ completo') + '</span>') +
+          '<span class="acc-niche-actions"><button type="button" class="acc-link-edit" data-link-edit="' + ccEsc(x.key) + '">editar</button>' +
+          '<button type="button" class="acc-link-edit" data-link-del="' + ccEsc(x.key) + '" title="Apagar este link">✕</button></span></div>' +
+          (why ? '<div class="acc-link-err">⚠ Link com erro: ' + ccEsc(why) + '</div>' : '');
+      }).join('');
       return '<div class="account-card links-row" data-account-card="' + a.id + '">' +
-        '<div class="acc-id"><input type="checkbox" data-link-sel title="Marcar esta conta"' + (linksBulkSel.has(a.id) ? ' checked' : '') + '><div class="acc-name">' + subAccountLabel(a) + '</div></div>' +
-        '<div class="acc-link-row">' + (entries.length ? '' : '<span class="acc-link-missing">sem link</span>') + '<div class="acc-niche-links">' + rows + addRow + '</div></div>' +
+        '<div class="lk-head"><input type="checkbox" data-link-sel title="Marcar esta conta"' + (linksBulkSel.has(a.id) ? ' checked' : '') + '><div class="acc-name">' + subAccountLabel(a) + '</div>' +
+          (entries.length ? '<span class="lk-count">' + entries.length + (entries.length === 1 ? ' link' : ' links') + '</span>' : '<span class="acc-link-missing">sem link</span>') +
+          '<button type="button" class="lk-add" data-link-add>+ Adicionar link</button></div>' +
+        (rows || editing === '+' ? '<div class="acc-niche-links">' + rows + (editing === '+' ? form('+') : '') + '</div>' : '') +
       '</div>';
     }).join('');
 
@@ -10428,7 +10459,7 @@ function ccPreviewLines(adsets, nameOf){
       if (!niche) { refuse('NÃO SALVEI: escolha o nicho.'); return; }
       if (!linkUrlOk(urlVal)) { refuse('Digite o link completo, começando com https://'); return; }
       const bad = acc.mgid ? '' : nbLinkProblem(urlVal);
-      if (bad) { refuse('NÃO SALVEI: ' + bad + '. Copie o link inteiro de novo.'); return; }
+      if (bad) { refuse('NÃO SALVEI: ' + (/^faltam \d/.test(bad) ? 'o link está incompleto, veja em vermelho abaixo' : bad) + '.'); return; }
       const oldKey = linksEdit && linksEdit.key !== '+' ? (linksEdit.key === '*' ? acc.id : nicheLinkKey(acc.id, linksEdit.key)) : null;
       const newKey = nicheLinkKey(acc.id, niche);
       linksEdit = null; linksEditErr = '';
@@ -10456,7 +10487,7 @@ function ccPreviewLines(adsets, nameOf){
     const note = document.getElementById('linksBulkNote');
     const bad = campSource === 'newsbreak' && url ? nbLinkProblem(url) : '';
     note.classList.toggle('acc-link-err', !!bad);
-    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + bad : !accs.length ? '' : !niche ? 'Escolha o nicho.' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link do nicho ' + niche + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
+    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + (/^faltam \d/.test(bad) ? 'o link está incompleto, veja em vermelho abaixo' : bad) : !accs.length ? '' : !niche ? 'Escolha o nicho.' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link do nicho ' + niche + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
     document.getElementById('linksBulkApply').disabled = linksBulkBusy || !accs.length || !niche || !linkUrlOk(url) || !!bad;
     document.getElementById('linksBulkModel').innerHTML = campSource === 'newsbreak' && url ? nbLinkModelHtml(url) : '';
   }
