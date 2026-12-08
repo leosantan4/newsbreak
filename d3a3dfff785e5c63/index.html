@@ -8712,6 +8712,7 @@
       renderMediaDatalist();
       renderPresetsTable();
       ccHeadlineFollowNiche();
+      ccAccountsFollowNiche();
       renderAccountCards();
       if (selectedNiche) applyNichePreset(selectedNiche);
       else document.getElementById('ccNicheNote').textContent = '';
@@ -9878,6 +9879,14 @@
     if (best) { hl.value = best.headline; if (best.description) ds.value = best.description; }
     else if (savedElsewhere) hl.value = '';
     renderCcSummary();
+  }
+  // Switching niche drops the accounts that have no link for the new niche (they were picked for the previous one and cannot launch it).
+  function ccAccountsFollowNiche(){
+    if (!selectedNiche) return;
+    const drop = selectedSubAccountIds.filter(id => { const l = linkFor(id, selectedNiche); return !(l && l.url); });
+    if (!drop.length) return;
+    drop.forEach(id => { selectedSubAccountIds.splice(selectedSubAccountIds.indexOf(id), 1); delete accountCampaigns[id]; });
+    updateMultiModeUI();
   }
   function renderPresetsTable(){
     const saveBtn = document.getElementById('presetSaveBtn');
