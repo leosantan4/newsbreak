@@ -5294,7 +5294,7 @@
 
     const notes = (D.missing.length ? '<div class="dash-note warn">Fora da soma agora: ' + ccEsc(D.missing.join(', ')) + '.</div>' : '') +
       (D.stale.length ? '<div class="dash-note">Mostrando a última leitura de ' + ccEsc(D.stale.join(', ')) + '.</div>' : '') +
-      (blind.length ? '<div class="dash-note warn">Atenção: ' + ccEsc(blind.map(r => r.noValue + (r.noValue === 1 ? ' venda' : ' vendas') + ' do ' + r.sub + ' (' + r.label + ')').join(' e ')) + ' chegaram sem valor. Faturamento, lucro e ROAS estão menores que o real.</div>' : '');
+      (blind.length ? '<div class="dash-note warn">Atenção: ' + ccEsc(blind.map(r => r.noValue + (r.noValue === 1 ? ' venda' : ' vendas') + ' do ' + r.sub + ' (' + r.label + ')').join(' e ')) + (blindSales === 1 ? ' chegou' : ' chegaram') + ' sem valor. Faturamento, lucro e ROAS estão menores que o real.</div>' : '');
 
     // ---- goals of the day (whole dashboard, no filters) ----
     const today = todayKey();
