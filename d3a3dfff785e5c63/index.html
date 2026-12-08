@@ -3674,7 +3674,7 @@
     if (mgc.pick) {
       const folders = Array.from(new Set(libraryItems.filter(i => /^image\//.test(i.contentType || '')).map(i => i.category))).sort();
       const imgs = mgcImages();
-      picker = '<div class="mgc-pick"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Galeria</b><select data-mgc="pickFolder">' + (mgc.niche ? '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta ' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '</option>' : '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta MGID</option>') + '<option value=""' + (mgc.pickFolder === '' ? ' selected' : '') + '>Todas as pastas</option>' + folders.map(f => '<option value="' + ccEsc(f) + '"' + (mgc.pickFolder === f ? ' selected' : '') + '>' + ccEsc(f) + '</option>').join('') + '</select><span class="cell-muted">' + mgc.pickSel.length + ' marcada(s)</span><button type="button" class="pill small" data-mgc-act="pickall" title="Marcar todas as que aparecem">Marcar todas (' + imgs.length + ')</button><button type="button" class="rej-edit-btn" data-mgc-act="pickadd"' + (mgc.pickSel.length ? '' : ' disabled') + '>Adicionar</button><button type="button" class="budget-cancel" data-mgc-act="pickclose">Fechar</button></div>' +
+      picker = '<div class="mgc-pick"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Galeria</b><select data-mgc="pickFolder">' + (mgc.niche ? '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta ' + ccEsc(folderPathLabel(mgcNicheFolder())) + '</option>' : '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta MGID</option>') + '<option value=""' + (mgc.pickFolder === '' ? ' selected' : '') + '>Todas as pastas</option>' + folders.map(f => '<option value="' + ccEsc(f) + '"' + (mgc.pickFolder === f ? ' selected' : '') + '>' + ccEsc(folderPathLabel(f)) + '</option>').join('') + '</select><span class="cell-muted">' + mgc.pickSel.length + ' marcada(s)</span><button type="button" class="pill small" data-mgc-act="pickall" title="Marcar todas as que aparecem">Marcar todas (' + imgs.length + ')</button><button type="button" class="rej-edit-btn" data-mgc-act="pickadd"' + (mgc.pickSel.length ? '' : ' disabled') + '>Adicionar</button><button type="button" class="budget-cancel" data-mgc-act="pickclose">Fechar</button></div>' +
         (imgs.length ? '<div class="mgc-grid">' + imgs.map(i => '<button type="button" class="mgc-th' + (mgc.pickSel.indexOf(i.id) !== -1 ? ' on' : '') + (mgc.ads.some(a => a.imageId === i.id) ? ' added' : '') + '" data-mgc-pick="' + ccEsc(i.id) + '" title="' + ccEsc(i.name) + (mgc.ads.some(a => a.imageId === i.id) ? ' — já está nos anúncios' : '') + '">' + (mgc.ads.some(a => a.imageId === i.id) ? '<b class="mgc-thc">✓ ×' + mgc.ads.filter(a => a.imageId === i.id).length + '</b>' : '') + '<img src="' + ccEsc(LIBRARY_API + '/' + i.id + '/file') + '" alt="" loading="lazy"><span>' + ccEsc(i.name) + '</span></button>').join('') + '</div>' : '<div class="empty-state">Nenhuma imagem nessa pasta' + (mgc.pickFolder === '__niche' ? ' (' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '). Suba as imagens dessa pasta na Galeria de ads, ou escolha outra pasta acima.' : '.') + '</div>') + '</div>';
     }
     let result = '';
@@ -7824,11 +7824,11 @@
   function folderLabel(code){
     if (code === 'logo') return 'Logos';
     if (code === 'CREATIVE') return 'Sem pasta (antigo)';
-    return code.split('/').pop();
+    return nicheLabel(code.split('/').pop()); // niche folders carry their emoji (display only, the folder name stays)
   }
   function folderPathLabel(code){
     if (code === 'logo') return 'Logos';
-    return code.split('/').map(seg => seg === 'CREATIVE' ? 'Sem pasta (antigo)' : seg).join(' / ');
+    return code.split('/').map(seg => seg === 'CREATIVE' ? 'Sem pasta (antigo)' : nicheLabel(seg)).join(' / ');
   }
   function childFolders(parent){
     const known = folderList();
@@ -8880,7 +8880,7 @@
     ccEnsureCards();
     const folders = [root].concat(folderList().filter(c => c !== 'logo' && c !== root && (!root || c.indexOf(root + '/') === 0)));
     el('ccGalFolders').innerHTML = folders.map(c => '<button type="button" data-gf="' + c + '" class="' + (c === ccGalFolder ? 'on' : '') + '">' +
-      ccEsc(c === root ? 'Tudo' + (selectedNiche ? ' de ' + selectedNiche : '') : (root ? c.slice(root.length + 1) : c).split('/').join(' / ')) + '<small>' + ccGalItems(c).length + '</small></button>').join('');
+      ccEsc(c === root ? 'Tudo' + (selectedNiche ? ' de ' + nicheLabel(selectedNiche) : '') : folderPathLabel(root ? c.slice(root.length + 1) : c)) + '<small>' + ccGalItems(c).length + '</small></button>').join('');
     el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; renderCcGal(); }));
     const multi = ccC() > 1 && !ccMirrorOn();
     el('ccGalCampWrap').hidden = !multi;
@@ -8907,7 +8907,7 @@
     ccGalSel = []; ccGalFolder = ccGalRoot();
     document.getElementById('ccGalSearch').value = '';
     document.getElementById('ccGalCamp').innerHTML = Array.from({ length: ccC() }).map((_, i) => '<option value="' + i + '"' + (i === ccActiveCard ? ' selected' : '') + '>Campanha ' + ccPad2(i + 1) + '</option>').join('');
-    document.getElementById('ccGalTitle').textContent = 'Galeria' + (selectedNiche ? ' · ' + selectedNiche : '');
+    document.getElementById('ccGalTitle').textContent = 'Galeria' + (selectedNiche ? ' · ' + nicheLabel(selectedNiche) : '');
     document.getElementById('ccGalSheet').hidden = false;
     ensureLibrary().then(renderCcGal);
   }
