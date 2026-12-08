@@ -5143,13 +5143,19 @@
   function dashGet(path){
     const c = dashCache[path] = dashCache[path] || {};
     // MGID limits how often it answers: ask it less than NewsBreak
-    if (!c.loading && !(c.at && Date.now() - c.at < (/^dash\/(mgid|hours)/.test(path) ? 180000 : 60000))) {
+    if (!c.loading && !(c.hold && Date.now() < c.hold) && !(c.at && Date.now() - c.at < (/^dash\/(mgid|hours)/.test(path) ? 180000 : 60000))) {
       c.loading = true;
       fetch(DASH_API + path, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
         .then(x => x.json().then(j => { if (!x.ok || j.error) throw new Error(j.error || 'falhou'); return j; }))
         .then(j => { c.data = j; c.error = false; })
         .catch(() => { c.error = true; })
-        .finally(() => { c.loading = false; c.at = Date.now(); renderDashAll(); });
+        .finally(() => {
+          c.loading = false; c.at = Date.now();
+          // the RedTrack panel is read a few days at a time: ask again by itself until it is all there
+          if (c.data && /ainda lendo/.test(c.data.rtError || '') && (c.tries = (c.tries || 0) + 1) <= 8) { c.at -= 600000; setTimeout(renderDashAll, 5000); c.hold = Date.now() + 4500; }
+          else c.tries = 0;
+          renderDashAll();
+        });
     }
     return c;
   }
@@ -5418,7 +5424,8 @@
 
     const read = Object.keys(D.sales).filter(k => dashSrc === 'all' || dashSrc === k), rtOff = read.filter(k => D.sales[k].revenueSource !== 'redtrack');
     const rtBroken = read.some(k => D.sales[k].rtConnected && D.sales[k].revenueSource !== 'redtrack');
-    const origin = !read.length ? '' : !rtOff.length ? '<div class="dash-note">Vendas e faturamento: RedTrack' + (read.some(k => D.sales[k].rtError) ? ' (última leitura; ele não respondeu agora)' : '') + '.</div>'
+    const rtReading = rtOff.some(k => /ainda lendo/.test(D.sales[k].rtError || ''));
+    const origin = !read.length ? '' : rtReading ? '<div class="dash-note warn">Seu painel RedTrack ainda está lendo os dias anteriores. A tela se atualiza sozinha.</div>' : !rtOff.length ? '<div class="dash-note">Vendas e faturamento: RedTrack' + (read.some(k => D.sales[k].rtError) ? ' (última leitura; ele não respondeu agora)' : '') + '.</div>'
       : '<div class="dash-note warn">Vendas e faturamento vindo do pixel (' + rtOff.map(DASH_SRC_NAME).join(' e ') + '), não do RedTrack: ' + (rtBroken ? 'ele não respondeu agora.' : 'ele não está ligado aqui. <button type="button" class="select-all-btn" data-dash-rt>Ligar o RedTrack</button>') + '</div>';
     const html = origin + notes + miniHtml + goals + charts + hours + middle +
       dashPanel('Por fonte', dashTable('Fonte', srcRows)) +
@@ -5433,7 +5440,7 @@
     box.innerHTML = dashBoxHtml = html;
     box.querySelectorAll('.table-scroll').forEach((e, i) => { e.scrollLeft = scrolls[i] || 0; });
     box.querySelectorAll('[data-dash-sort]').forEach(th => th.addEventListener('click', () => { dashSort = th.dataset.dashSort; renderDashAll(); }));
-    const rtb = box.querySelector('[data-dash-rt]'); if (rtb) rtb.addEventListener('click', () => document.querySelector('.nav-item[data-view="integracoes"]').click());
+    const rtb = box.querySelector('[data-dash-rt]'); if (rtb) rtb.addEventListener('click', () => { document.querySelector('.nav-item[data-view="integracoes"]').click(); integOpen = 'rtpanel'; renderIntegrations(); });
     const more = box.querySelector('[data-dash-more]'); if (more) more.addEventListener('click', () => { dashAllCamps = !dashAllCamps; renderDashAll(); });
     box.querySelectorAll('[data-dash-goal]').forEach(inp => inp.addEventListener('change', () => { savePref(inp.dataset.dashGoal, inp.value); inp.blur(); renderDashAll(); }));
   }
@@ -7057,7 +7064,8 @@
     { key: 'adskeeper', name: 'Adskeeper', cat: 'Fonte de tráfego', kind: 'soon' },
     { key: 'revcontent', name: 'RevContent', cat: 'Fonte de tráfego', kind: 'soon' },
     { key: 'outbrain', name: 'Outbrain', cat: 'Fonte de tráfego', kind: 'soon' },
-    { key: 'redtrack', name: 'RedTrack', cat: 'Vendas', kind: 'single', integKey: 'REDTRACK_API_KEY' },
+    { key: 'rtpanel', name: 'Meu painel RedTrack', cat: 'Vendas', kind: 'single', integKey: 'RT_MIRROR_URL' },
+    { key: 'redtrack', name: 'RedTrack (API)', cat: 'Vendas', kind: 'single', integKey: 'REDTRACK_API_KEY' },
     { key: 'vturb', name: 'Vturb', cat: 'Vídeo', kind: 'single', integKey: 'VTURB_API_TOKEN' },
   ];
   function integrationOn(k){ return !!integFlags[k]; }
@@ -7131,12 +7139,12 @@
       const i = integData.find(x => x.key === tool.integKey) || {};
       const chip = i.source === 'app' ? '<span class="rule-chip act">Configurada neste app · ••••' + ccEsc(i.tail || '') + '</span>' : i.source === 'server' ? '<span class="rule-chip">Configurada no servidor (Cloudflare)</span>' : '<span class="rule-chip warn">Não configurada</span>';
       body = '<div class="integ-subhead">Conta conectada</div><div class="integ-row"><div><div class="rule-name">' + ccEsc(tool.name) + '</div><div class="rule-line">' + ccEsc(i.hint || '') + '</div><div class="rule-line">' + chip + '</div></div>' +
-        '<div class="integ-actions"><input type="password" autocomplete="off" placeholder="' + (i.source ? 'Colar uma chave nova' : 'Cole a chave aqui') + '" data-integ-input="' + ccEsc(tool.integKey) + '">' +
+        '<div class="integ-actions"><input type="password" autocomplete="off" placeholder="' + (tool.integKey === 'RT_MIRROR_URL' ? (i.source ? 'Colar um link novo' : 'Cole o link do painel aqui') : i.source ? 'Colar uma chave nova' : 'Cole a chave aqui') + '" data-integ-input="' + ccEsc(tool.integKey) + '">' +
         '<button type="button" class="rej-edit-btn" data-integ-save="' + ccEsc(tool.integKey) + '">Salvar</button>' +
         '<button type="button" data-integ-test="' + ccEsc(tool.integKey) + '"' + (i.source ? '' : ' disabled') + '>Testar</button>' +
         (i.source === 'app' ? '<button type="button" class="danger" data-integ-del="' + ccEsc(tool.integKey) + '">Remover</button>' : '') +
         '<span class="cell-muted integ-res" data-integ-res="' + ccEsc(tool.integKey) + '"></span></div></div>' +
-        '<div class="integ-note">Por enquanto o app usa uma conta de ' + ccEsc(tool.name) + '. Várias contas entram quando o painel precisar somar mais de uma.</div>';
+        '<div class="integ-note">' + (tool.integKey === 'RT_MIRROR_URL' ? 'O sistema só lê as vendas do seu painel, pelo ID da campanha (sub1). O link fica guardado no servidor e não aparece de novo na tela.' : 'Por enquanto o app usa uma conta de ' + ccEsc(tool.name) + '. Várias contas entram quando o painel precisar somar mais de uma.') + '</div>';
     }
     el.innerHTML = head + '<div class="integ-status">' + '<span class="rule-chip ' + st.cls + '">' + ccEsc(st.txt) + '</span></div>' + body;
     const host = document.getElementById('integContasHost');

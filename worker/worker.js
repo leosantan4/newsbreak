@@ -63,6 +63,7 @@ async function computeMetricsByLevel(env, range) {
 const INTEGRATIONS = [
   { key: "VTURB_API_TOKEN", label: "Vturb", hint: "Token da API do Vturb" },
   { key: "REDTRACK_API_KEY", label: "RedTrack", hint: "API key do RedTrack (plataforma de vendas)" },
+  { key: "RT_MIRROR_URL", label: "Meu painel RedTrack", hint: "Cole o link do seu painel, o que tem ?k= no final. Com ele não precisa de chave da API." },
 ];
 async function loadIntegrations(env) {
   const raw = await env.COSTS_KV.get("integrations");
@@ -534,11 +535,67 @@ async function rtFetchRegionReport(env, dateFrom, dateTo) {
   return resp.json();
 }
 
+// The user's own RedTrack panel (a read-only mirror that logs in to RedTrack). Its link carries the access key.
+function rtMirrorOf(env) {
+  try { const u = new URL(env.RT_MIRROR_URL || ""); const k = u.searchParams.get("k"); return u.protocol === "https:" && k ? { base: u.origin, k } : null; } catch { return null; }
+}
+async function rtMirrorReport(m, from, to, group, sub1) {
+  const qs = new URLSearchParams({ k: m.k, from, to, group });
+  if (sub1) { qs.set("fk", "sub1"); qs.set("fv", sub1); }
+  const resp = await fetch(`${m.base}/api/report?${qs}`);
+  if (!resp.ok) throw new Error(`painel redtrack -> ${resp.status}`);
+  const j = await resp.json();
+  if (!j || !Array.isArray(j.rows)) throw new Error("painel redtrack -> resposta sem linhas");
+  return j.rows; // { key, purchases, revenue, ... }
+}
+// the panel sums a period, so ask one day at a time and keep each day: closed days are rarely asked again
+// RedTrack is a shared account with a request limit: one question at a time, and a long period fills up over a few reads.
+const rtMirrorBusy = {};
+async function rtMirrorDay(env, m, day, fresh) {
+  const ck = "rtm:" + day;
+  let hit = null;
+  try { hit = JSON.parse((await env.COSTS_KV.get(ck)) || "null"); } catch { /* ignore a broken entry */ }
+  if (hit && Date.now() - hit.ts <= fresh) return { hit };
+  try {
+    rtMirrorBusy[day] = rtMirrorBusy[day] || (async () => {
+      const rows = await rtMirrorReport(m, day, day, "sub1");
+      const got = { ts: Date.now(), rows: rows.filter((r) => /^\d{3,25}$/.test(String(r.key)) && (r.purchases || r.revenue)).map((r) => [String(r.key), Number(r.purchases) || 0, Number(r.revenue) || 0]) };
+      await env.COSTS_KV.put(ck, JSON.stringify(got), { expirationTtl: 3456000 });
+      return got;
+    })().finally(() => { delete rtMirrorBusy[day]; });
+    return { hit: await rtMirrorBusy[day], asked: true };
+  } catch (e) { return { hit, asked: true, error: String((e && e.message) || e).slice(0, 80) }; }
+}
+async function rtMirrorDays(env, m, from, to) {
+  const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
+  const map = {}, list = dashDayList(from, to).slice(-35).reverse(); // newest first
+  let stale = false, missing = 0, error = null, asked = 0;
+  for (const day of list) {
+    // after an error, or after 12 questions, only what is already kept
+    const fresh = error || asked >= 12 ? Infinity : day >= today ? 90000 : day === yesterday ? 1800000 : 43200000;
+    let got;
+    if (fresh === Infinity) {
+      let hit = null;
+      try { hit = JSON.parse((await env.COSTS_KV.get("rtm:" + day)) || "null"); } catch { /* ignore */ }
+      got = { hit };
+    } else got = await rtMirrorDay(env, m, day, fresh);
+    if (got.asked) asked++;
+    if (got.error) error = got.error;
+    if (!got.hit) { missing++; continue; }
+    if (got.error) stale = true;
+    for (const [id, venda, fat] of got.hit.rows || []) map[id + "|" + day] = { venda, fat };
+  }
+  // half a period would look like lost sales: say it is not complete yet instead
+  if (missing) return { map: null, error: error || "painel redtrack: ainda lendo os dias anteriores" };
+  return stale ? { map, stale: true } : { map };
+}
+
 // Sales as RedTrack sees them, matched to the campaign that made them: both tracking links carry sub1 = campaign id
 // (NewsBreak __CAMPAIGN_ID__, MGID {campaign_id}). Cached and shared so RedTrack is asked as little as possible.
 // null = RedTrack not connected here. map null = connected but not answering and nothing kept.
 async function rtCampaignDays(env, from, to) {
-  const ke = await keyedEnv(env);
+  const ke = await keyedEnv(env), mirror = rtMirrorOf(ke);
+  if (mirror) return rtMirrorDays(env, mirror, from, to);
   if (!ke.REDTRACK_API_KEY) return null;
   const ck = "rtcd:" + from + ":" + to;
   let hit = null;
@@ -792,8 +849,27 @@ async function computeDashHours(env, from, to) {
   }));
   // sales by hour from RedTrack when it is connected and answers with the hour; otherwise the sources' own numbers stay
   let salesFrom = "pixel";
-  const ke = await keyedEnv(env);
-  if (ke.REDTRACK_API_KEY && rows.length) {
+  const ke = await keyedEnv(env), mirror = rtMirrorOf(ke);
+  let rtError = null;
+  if (mirror && rows.length) {
+    try {
+      const bySrc = {};
+      for (const r of rows) bySrc[r.c] = r.src;
+      const rtc = await rtCampaignDays(env, days[0], to);
+      if (rtc && rtc.map) {
+        const sold = {};
+        for (const [k, x] of Object.entries(rtc.map)) { const id = k.split("|")[0]; if (bySrc[id]) sold[id] = (sold[id] || 0) + x.venda; }
+        const ids = Object.keys(sold).sort((a, b) => sold[b] - sold[a]).slice(0, 15), sales = [];
+        for (const id of ids) {
+          for (const r of await rtMirrorReport(mirror, days[0], to, "hour_of_day", id)) {
+            const h = parseInt(r.key, 10);
+            if (h >= 0 && h <= 23) sales.push({ src: bySrc[id], c: id, hour: h, cost: 0, ic: 0, venda: Number(r.purchases) || 0, faturamento: Number(r.revenue) || 0 });
+          }
+        }
+        if (sales.length || !ids.length) { for (const r of rows) { r.venda = 0; r.faturamento = 0; } rows.push(...sales); salesFrom = "redtrack"; }
+      } else if (rtc && rtc.error) rtError = rtc.error;
+    } catch { /* keep the sources' numbers */ }
+  } else if (ke.REDTRACK_API_KEY && rows.length) {
     try {
       const bySrc = {};
       for (const r of rows) bySrc[r.c] = r.src;
@@ -805,7 +881,7 @@ async function computeDashHours(env, from, to) {
       if (sales.length) { for (const r of rows) { r.venda = 0; r.faturamento = 0; } rows.push(...sales); salesFrom = "redtrack"; }
     } catch { /* keep the sources' numbers */ }
   }
-  return { from, to, rows, salesFrom, failed: [...new Set(failed)], unread, sample, generatedAt: new Date().toISOString() };
+  return { rtError, from, to, rows, salesFrom, failed: [...new Set(failed)], unread, sample, generatedAt: new Date().toISOString() };
 }
 
 async function computeVendasPorEstado(env, dateFrom, dateTo) {
@@ -2044,7 +2120,15 @@ async function mgidConns(env) { return (await loadConnections(env)).mgid || []; 
 // null when RedTrack is not connected or fails (the MGID numbers stay as they are then).
 async function rtMgidSales(env, from, to, group) {
   try {
-    const ke = await keyedEnv(env);
+    const ke = await keyedEnv(env), mirror = rtMirrorOf(ke);
+    if (mirror) {
+      const out = {};
+      for (const r of await rtMirrorReport(mirror, from, to, group)) {
+        const k = String(r.key || "").trim();
+        if (/^\d{3,20}$/.test(k)) out[k] = { venda: Number(r.purchases) || 0, fat: Number(r.revenue) || 0 };
+      }
+      return out;
+    }
     if (!ke.REDTRACK_API_KEY) return null;
     const map = {};
     for (const r of await rtFetchReport(ke, from, to, group)) {
@@ -4137,7 +4221,7 @@ async function handleRequest(request, env) {
       const kind = url.pathname.slice(6), compute = { nb: computeDashNb, mgid: computeDashMgid, hours: computeDashHours }[kind];
       try {
         const data = await getCached(env, "dash2:" + kind + ":" + from + ":" + to, to === today ? { nb: 90, mgid: 180, hours: 300 }[kind] : 900, () => compute(env, from, to),
-          (d) => !(d.failedAccounts && d.failedAccounts.length) && !(d.failed && d.failed.length) && !(d.accounts && d.accounts.some((x) => !x.ok))); // never keep a partial answer
+          (d) => !(d.failedAccounts && d.failedAccounts.length) && !(d.failed && d.failed.length) && !(d.accounts && d.accounts.some((x) => !x.ok)) && !/ainda lendo/.test(d.rtError || "")); // never keep a partial answer
         return json(data, 200, origin);
       } catch (e) {
         return json({ error: "dash_failed", detail: String((e && e.message) || e) }, 502, origin);
@@ -4264,10 +4348,12 @@ async function handleRequest(request, env) {
       const value = String((body && body.value) || "").trim();
       if (!spec) return json({ error: "unknown_integration" }, 400, origin);
       if (value.length < 8 || value.length > 400 || /\s/.test(value)) return json({ error: "value_invalid" }, 400, origin);
+      if (spec.key === "RT_MIRROR_URL" && !rtMirrorOf({ RT_MIRROR_URL: value })) return json({ error: "value_invalid" }, 400, origin);
       const saved = await loadIntegrations(env);
       saved[spec.key] = { value, updatedAt: Date.now() };
       await env.COSTS_KV.put("integrations", JSON.stringify(saved));
       await env.COSTS_KV.delete("live_painel");
+      await env.COSTS_KV.delete("history");
       return json({ ok: true }, 200, origin);
     }
 
@@ -4764,6 +4850,11 @@ async function handleRequest(request, env) {
         if (body.key === "VTURB_API_TOKEN") {
           if (!e.VTURB_API_TOKEN) return json({ ok: false, error: "not_configured" }, 200, origin);
           await vturbStats(e);
+        } else if (body.key === "RT_MIRROR_URL") {
+          const m = rtMirrorOf(e);
+          if (!m) return json({ ok: false, error: "not_configured" }, 200, origin);
+          const t = todayKeySaoPaulo();
+          await rtMirrorReport(m, t, t, "sub1");
         } else if (body.key === "REDTRACK_API_KEY") {
           if (!e.REDTRACK_API_KEY) return json({ ok: false, error: "not_configured" }, 200, origin);
           const t = todayKeySaoPaulo();
