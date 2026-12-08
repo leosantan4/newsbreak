@@ -1397,8 +1397,8 @@
         <section class="rej-sec rej-pick">
           <div class="rej-sec-h">Criativo <span>opcional — escolha na galeria pra trocar</span></div>
           <div class="rej-chosen" id="rejChosen" hidden></div>
-          <div class="rej-search"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" id="rejPickSearch" placeholder="Buscar pelo nome/número do anúncio…" list="mediaNamesList" autocomplete="off"></div>
-          <div class="rej-pick-grid" id="rejPickGrid"></div>
+          <button type="button" class="rej-gal-btn" id="rejGalBtn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span id="rejGalBtnTxt">Abrir galeria</span></button>
+          <input type="hidden" id="rejPickSearch"><div id="rejPickGrid" hidden></div>
           <div class="rej-hint" id="rejPickNote"></div>
         </section>
         <div class="rej-log" id="rejLog"></div>
@@ -1582,6 +1582,10 @@
   @media (min-width:721px){ .assign-sheet{align-items:center;} .assign-sheet-card{border-radius:16px;} }
   /* ---- janela Editar anúncio(s) ---- */
   .rej-card [hidden]{display:none !important;}
+  #ccGalSheet{z-index:96;}
+  .rej-gal-btn{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:14px; border:1.5px dashed var(--line); border-radius:12px; background:var(--bg); color:var(--ink); font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; transition:border-color .15s, background .15s;}
+  .rej-gal-btn:hover{border-color:color-mix(in srgb, var(--ink) 40%, var(--line)); background:var(--neutral-bg);}
+  .rej-gal-btn svg{width:18px; height:18px; flex:none; color:var(--muted);}
   .assign-sheet-card.rej-card{max-width:680px; width:100%; max-height:min(92vh, 860px); padding:0; display:flex; flex-direction:column; overflow:hidden;}
   .rej-hd{display:flex; align-items:flex-start; gap:12px; padding:18px 20px 14px; border-bottom:1px solid var(--line);}
   .rej-hd-main{flex:1; min-width:0;}
@@ -7972,7 +7976,8 @@
   function renderRejPickInner(){
     const q = document.getElementById('rejPickSearch').value.trim().toLowerCase();
     const grid = document.getElementById('rejPickGrid');
-    const items = libraryItems.filter(it => itemCategory(it) !== 'logo' && (!q || it.name.toLowerCase().indexOf(q) !== -1))
+    document.getElementById('rejGalBtnTxt').textContent = rejPickIds.length ? 'Trocar a escolha na galeria' : 'Abrir galeria';
+    const items = grid.hidden ? [] : libraryItems.filter(it => itemCategory(it) !== 'logo' && (!q || it.name.toLowerCase().indexOf(q) !== -1))
       .slice().reverse().slice(0, q ? 60 : 24);
     grid.innerHTML = items.map(it => {
       const isVideo = (it.contentType || '').indexOf('video') === 0;
@@ -8090,7 +8095,8 @@
   const rejCloseSheet = () => { document.getElementById('rejSheet').hidden = true; rejEditOverride = null; };
   document.getElementById('rejCancel').addEventListener('click', () => { if (!rejBusy) rejCloseSheet(); });
   document.getElementById('rejCloseX').addEventListener('click', () => { if (!rejBusy) rejCloseSheet(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('rejSheet').hidden && !rejBusy) rejCloseSheet(); });
+  document.getElementById('rejGalBtn').addEventListener('click', () => { if (!rejBusy) ccGalOpen('edit'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('rejSheet').hidden && document.getElementById('ccGalSheet').hidden && !rejBusy) rejCloseSheet(); });
   document.querySelectorAll('#rejLinkSeg [data-lm]').forEach(b => b.addEventListener('click', () => {
     document.getElementById('rejLinkMode').value = b.dataset.lm;
     renderRejSummary();
@@ -9686,17 +9692,19 @@
   upEl('renamePastaCancel').addEventListener('click', () => { if (!renameBusy) upEl('renamePastaInline').hidden = true; });
 
   // ---- Criar Campanha: escolher os criativos olhando a galeria (one window for every traffic source) ----
-  let ccGalSel = [], ccGalFolder = '', ccGalSrc = 'nb', ccGalWide = false;
+  let ccGalSel = [], ccGalFolder = '', ccGalSrc = 'nb', ccGalWide = false, ccGalEditNiche = '', ccGalEditMax = 1;
   const ccGalMg = () => ccGalSrc === 'mgid';
-  const ccGalNiche = () => ccGalMg() ? mgc.niche : selectedNiche;
-  const ccGalRoot = () => ccGalMg() ? (ccGalWide ? '' : mgcNicheFolder()) : (selectedNiche ? nicheFolder(selectedNiche) : (nbRooted() ? NB_ROOT : ''));
+  const ccGalEdit = () => ccGalSrc === 'edit'; // "Editar anúncio" (Campanhas and Rejeições): pick the new creative(s)
+  const ccGalNiche = () => ccGalMg() ? mgc.niche : ccGalEdit() ? ccGalEditNiche : selectedNiche;
+  const ccGalEditRoot = () => { if (ccGalWide) return ''; const f = ccGalEditNiche ? nicheFolder(ccGalEditNiche) : ''; return f && folderList().indexOf(f) !== -1 ? f : (nbRooted() ? NB_ROOT : ''); };
+  const ccGalRoot = () => ccGalMg() ? (ccGalWide ? '' : mgcNicheFolder()) : ccGalEdit() ? ccGalEditRoot() : (selectedNiche ? nicheFolder(selectedNiche) : (nbRooted() ? NB_ROOT : ''));
   const ccGalType = (it) => (it.contentType || '').split('/')[0];
   const ccGalItems = (folder) => libraryItems.filter(it => itemCategory(it) !== 'logo' && (!folder || inFolder(itemCategory(it), folder)) && (!ccGalMg() || ccGalType(it) === 'image'));
   function ccGalShown(){
     const q = document.getElementById('ccGalSearch').value.trim().toLowerCase();
     return ccGalItems(ccGalFolder).filter(it => !q || it.name.toLowerCase().indexOf(q) !== -1).slice().reverse();
   }
-  const ccGalMulti = () => !ccGalMg() && ccC() > 1 && !ccMirrorOn();
+  const ccGalMulti = () => !ccGalMg() && !ccGalEdit() && ccC() > 1 && !ccMirrorOn();
   // check marks, counters and buttons only: the cards are not rebuilt, so videos keep playing / loaded
   function ccGalMarks(){
     const el = (id) => document.getElementById(id), shown = ccGalShown(), n = ccGalSel.length;
@@ -9715,19 +9723,29 @@
     const allOn = shown.length && shown.every(it => ccGalSel.indexOf(it.id) !== -1);
     el('ccGalAll').textContent = (allOn ? 'Desmarcar todos' : 'Marcar todos') + ' (' + shown.length + ')';
     el('ccGalAll').disabled = !shown.length;
-    el('ccGalCount').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : 'clique nos anúncios pra marcar · ▶ pra ver';
+    el('ccGalCount').textContent = ccGalEdit()
+      ? (n ? n + ' escolhido' + (n === 1 ? '' : 's') + (ccGalEditMax > 1 ? ' de até ' + ccGalEditMax + (n === 1 ? ' · vale pros ' + ccGalEditMax + ' anúncios' : ' · um por anúncio, na ordem') : '') : (ccGalEditMax > 1 ? 'escolha 1 (vale pra todos) ou até ' + ccGalEditMax + ' · ▶ pra ver' : 'clique no criativo novo · ▶ pra ver'))
+      : (n ? n + ' marcado' + (n === 1 ? '' : 's') : 'clique nos anúncios pra marcar · ▶ pra ver');
+    el('ccGalAll').style.display = ccGalEdit() ? 'none' : '';
     el('ccGalAdd').disabled = !n;
-    el('ccGalAdd').textContent = n ? 'Adicionar ' + n + (ccGalMg() ? (n === 1 ? ' anúncio' : ' anúncios') : ccGalMulti() ? '' : ' à campanha') : 'Adicionar';
+    el('ccGalAdd').textContent = ccGalEdit() ? (n > 1 ? 'Usar estes ' + n : 'Usar este criativo') : n ? 'Adicionar ' + n + (ccGalMg() ? (n === 1 ? ' anúncio' : ' anúncios') : ccGalMulti() ? '' : ' à campanha') : 'Adicionar';
   }
-  function ccGalToggle(id){ const i = ccGalSel.indexOf(id); if (i === -1) ccGalSel.push(id); else ccGalSel.splice(i, 1); ccGalMarks(); }
+  function ccGalToggle(id){
+    const i = ccGalSel.indexOf(id);
+    if (i !== -1) ccGalSel.splice(i, 1);
+    else if (ccGalEdit() && ccGalEditMax === 1) ccGalSel = [id]; // one ad: the new click replaces the choice
+    else if (ccGalEdit() && ccGalSel.length >= ccGalEditMax) return; // never more creatives than ads
+    else ccGalSel.push(id);
+    ccGalMarks();
+  }
   function renderCcGal(){
     const root = ccGalRoot(), el = (id) => document.getElementById(id), nicheCode = ccGalNiche();
-    if (!ccGalMg()) ccEnsureCards();
+    if (!ccGalMg() && !ccGalEdit()) ccEnsureCards();
     const folders = [root].concat(folderList().filter(c => c !== 'logo' && c !== root && (!root || c.indexOf(root + '/') === 0)));
     const depth = (c) => c === root ? 0 : (root ? c.slice(root.length + 1) : c).split('/').length;
     el('ccGalFolders').innerHTML = folders.map(c => '<div class="tree-row' + (c === ccGalFolder ? ' active' : '') + '" data-gf="' + ccEsc(c) + '" style="padding-left:' + (8 + depth(c) * 16) + 'px">' + FOLDER_SVG +
       '<span class="tree-name">' + ccEsc(c === root ? 'Tudo' + (nicheCode && root ? ' de ' + nicheLabel(nicheCode) : '') : folderLabel(c)) + '</span><span class="tree-count">' + ccGalItems(c).length + '</span></div>').join('') +
-      (ccGalMg() ? '<div class="tree-row ccgal-wide" data-gwide>' + FOLDER_SVG + '<span class="tree-name">' + (ccGalWide ? '‹ Só a pasta do MGID' : 'Todas as pastas…') + '</span></div>' : '');
+      (ccGalMg() || ccGalEdit() ? '<div class="tree-row ccgal-wide" data-gwide>' + FOLDER_SVG + '<span class="tree-name">' + (ccGalWide ? (ccGalMg() ? '‹ Só a pasta do MGID' : '‹ Só a pasta do nicho') : 'Todas as pastas…') + '</span></div>' : '');
     el('ccGalFolders').querySelectorAll('[data-gwide]').forEach(b => b.addEventListener('click', () => { ccGalWide = !ccGalWide; ccGalFolder = ccGalRoot(); el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
     el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
     const multi = ccGalMulti();
@@ -9743,7 +9761,7 @@
     grid.innerHTML = videoNote + (shown.length ? groups.map(g => '<div class="ccgal-sec">' + (groups.length > 1 ? '<div class="ccgal-sec-h"><b>' + ccEsc(name(g.c)) + '</b><small>' + g.items.length + '</small><button type="button" class="select-all-btn" data-gsec></button></div>' : '') +
       '<div class="media-grid ccgal-grid">' + g.items.map(it => mediaItemHtml(it, ccGalSel)).join('') + '</div></div>').join('') : '<div class="empty-state">Nenhum anúncio aqui.' + (nicheCode && root ? ' Suba os arquivos na Galeria, na pasta ' + ccEsc(ccGalMg() ? folderPathLabel(root) : nicheCode) + '.' : '') + '</div>');
     grid.querySelectorAll('.media-item').forEach(node => {
-      const id = node.dataset.id, used = ccGalMg() ? mgc.ads.filter(a => a.imageId === id).length : ccAdCount(id, target);
+      const id = node.dataset.id, used = ccGalEdit() ? 0 : ccGalMg() ? mgc.ads.filter(a => a.imageId === id).length : ccAdCount(id, target);
       if (used) { const b = document.createElement('div'); b.className = 'media-count'; b.textContent = 'já ×' + used; node.appendChild(b); }
       node.addEventListener('click', () => ccGalToggle(id));
     });
@@ -9756,17 +9774,18 @@
     ccGalMarks();
   }
   function ccGalOpen(src, query){
-    ccGalSrc = src === 'mgid' ? 'mgid' : 'nb'; ccGalWide = false;
-    if (!ccGalMg()) ccEnsureCards();
-    ccGalSel = []; ccGalFolder = ccGalRoot();
+    ccGalSrc = src === 'mgid' ? 'mgid' : src === 'edit' ? 'edit' : 'nb'; ccGalWide = false;
+    if (!ccGalMg() && !ccGalEdit()) ccEnsureCards();
+    if (ccGalEdit()) { const ads = rejSelectedAds(); ccGalEditMax = Math.max(1, ads.length); ccGalEditNiche = ads.length ? nicheOfCampaignName(ads[0].campaignName) || '' : ''; }
+    ccGalSel = ccGalEdit() ? rejPickIds.filter((x, i, a) => a.indexOf(x) === i).slice(0, ccGalEditMax) : []; ccGalFolder = ccGalRoot();
     document.getElementById('ccGalSearch').value = typeof query === 'string' ? query : '';
-    document.getElementById('ccGalCamp').innerHTML = ccGalMg() ? '' : Array.from({ length: ccC() }).map((_, i) => '<option value="' + i + '"' + (i === ccActiveCard ? ' selected' : '') + '>Campanha ' + ccPad2(i + 1) + '</option>').join('');
-    document.getElementById('ccGalTitle').textContent = 'Galeria' + (ccGalMg() ? ' · MGID' : '') + (ccGalNiche() ? ' · ' + nicheLabel(ccGalNiche()) : '');
+    document.getElementById('ccGalCamp').innerHTML = ccGalMg() || ccGalEdit() ? '' : Array.from({ length: ccC() }).map((_, i) => '<option value="' + i + '"' + (i === ccActiveCard ? ' selected' : '') + '>Campanha ' + ccPad2(i + 1) + '</option>').join('');
+    document.getElementById('ccGalTitle').textContent = (ccGalEdit() ? 'Trocar criativo' : 'Galeria') + (ccGalMg() ? ' · MGID' : '') + (ccGalNiche() ? ' · ' + nicheLabel(ccGalNiche()) : '');
     document.getElementById('ccGalSheet').hidden = false;
     ensureLibrary().then(renderCcGal);
   }
   const ccGalClose = () => { document.getElementById('ccGalSheet').hidden = true; };
-  document.getElementById('ccGalBtn').addEventListener('click', ccGalOpen);
+  document.getElementById('ccGalBtn').addEventListener('click', () => ccGalOpen('nb'));
   document.getElementById('ccGalClose').addEventListener('click', ccGalClose);
   document.getElementById('ccGalSheet').addEventListener('click', (e) => { if (e.target.id === 'ccGalSheet') ccGalClose(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('ccGalSheet').hidden && !(document.getElementById('adPrev') && !document.getElementById('adPrev').hidden)) ccGalClose(); });
@@ -9779,6 +9798,7 @@
   });
   document.getElementById('ccGalAdd').addEventListener('click', () => {
     if (!ccGalSel.length) return;
+    if (ccGalEdit()) { rejPickIds = ccGalSel.slice(); rejPickFull = false; ccGalClose(); renderRejPick(); renderRejSummary(); return; }
     if (ccGalMg()) { mgcAddImages(ccGalSel); ccGalClose(); return; }
     ccEnsureCards();
     const target = ccC() > 1 && !ccMirrorOn() ? Number(document.getElementById('ccGalCamp').value) : ccActiveCard;
