@@ -402,9 +402,6 @@
   .form-field{display:flex; flex-direction:column; gap:5px;}
   .form-field label{font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);}
   .form-field input, .form-field select{border:1px solid var(--line); border-radius:var(--radius-sm); padding:9px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink); width:100%;}
-  .time-with-brt{display:flex; align-items:center; gap:10px;}
-  .time-with-brt input{width:auto; flex:none;}
-  .time-with-brt span{font-size:12.5px; white-space:nowrap;}
   .form-field.span2{grid-column:span 2;}
   .mgc-ads{padding:0 18px 12px; display:flex; flex-direction:column; gap:10px;}
   .mgc-ad{display:flex; gap:10px; align-items:center; border:1px solid var(--line); border-radius:10px; padding:8px;}
@@ -439,7 +436,7 @@
   .mgc-cal-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;} .mgc-cal-head button{background:none; border:none; font-size:20px; cursor:pointer; color:var(--ink); width:30px; height:30px; border-radius:8px;} .mgc-cal-head button:hover{background:var(--bg);}
   .mgc-cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center;} .mgc-cal-wd{font-size:11px; color:var(--muted); padding:4px 0;}
   .mgc-cal-d{background:none; border:1px solid transparent; border-radius:8px; height:34px; cursor:pointer; color:var(--ink); font-size:13px;} .mgc-cal-d:hover:not(:disabled){background:var(--bg);} .mgc-cal-d:disabled{color:var(--muted); opacity:.4; cursor:default;} .mgc-cal-d.today{border-color:var(--line);} .mgc-cal-d.sel{background:#1a73e8; color:#fff;}
-  .cc-brt-row .mgc-gh{color:#1a73e8;} .cc-brt-row .mgc-gh.nx{opacity:.55;} .cc-dp-sum{font-size:12px; color:var(--muted); line-height:1.7; margin-top:8px;} .cc-dp-sum b{color:var(--ink);} .cc-dp-note{font-size:12px; color:var(--muted); margin:4px 0 8px;}
+  .cc-dp-sum{font-size:12px; color:var(--muted); line-height:1.7; margin-top:8px;} .cc-dp-sum b{color:var(--ink);} .cc-dp-note{font-size:12px; color:var(--muted); margin:4px 0 8px;}
 
   /* friendly centered dialogs (replace the browser's confirm / alert / prompt) */
   .ui-dlg-back{position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,12,10,.55); backdrop-filter:blur(3px); animation:uiDlgFade .15s ease;}
@@ -472,6 +469,7 @@
   .mgc-sthumb{position:relative; aspect-ratio:1; border-radius:8px; overflow:hidden; border:1px solid var(--line);} .mgc-sthumb img{width:100%; height:100%; object-fit:cover; display:block;}
   .mgc-sthumb b{position:absolute; left:3px; bottom:3px; background:rgba(0,0,0,.65); color:#fff; font-size:10.5px; padding:0 5px; border-radius:6px;}
   .mgc-sthumb button{position:absolute; top:2px; right:2px; border:none; background:rgba(0,0,0,.6); color:#fff; width:18px; height:18px; border-radius:50%; font-size:10px; cursor:pointer; line-height:1; padding:0; opacity:0;} .mgc-sthumb:hover button{opacity:1;}
+  .cc-crono{padding:0; min-width:0;} .cc-crono > div, .cc-crono .mgc-gwrap{min-width:0; max-width:100%;} .cc-crono .mgc-radios label{text-transform:none; letter-spacing:normal; color:var(--ink); font-size:14px; margin:0; font-weight:400;} .cc-dpair{display:flex; gap:8px; align-items:center; flex-wrap:wrap;} .cc-crono .cc-dpair input[type=time]{width:auto;} .cc-crono .mgc-df{min-width:160px;}
   .mgc-dplink{align-self:flex-start; background:none; border:none; color:#1a73e8; cursor:pointer; font-size:13px; padding:0;}
   .mgc-tz svg, .mgc-dfi svg{width:15px; height:15px; flex:none;}
   .step-head:has(.mgc-chev){position:relative;} .step-head .step-desc:has(.mgc-chev){position:absolute; right:20px; top:14px; flex:none; width:auto; order:0;}
@@ -496,11 +494,11 @@
   .links-utm{padding:14px 18px 4px; display:flex; flex-direction:column; gap:8px;}
   .links-utm textarea{width:100%; font-family:ui-monospace,Menlo,monospace; font-size:12px; resize:vertical; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--panel, #fff); color:inherit;}
   .links-utm-bar{display:flex; gap:10px; align-items:center;}
-  #criarOtherPanel.mgc-bare{background:none; border:none; box-shadow:none; padding:0;}
+  #criarOtherPanel.mgc-bare{background:none; border:none; box-shadow:none; padding:0; overflow:visible;}
   #criarOtherPanel.mgc-bare .panel-head{display:none;}
   .mgc-root .form-grid{padding:16px 18px;}
   .cc-sum-status{margin:10px 0 14px; font-size:12.5px; color:var(--muted);} .cc-sum-status.bad{color:var(--bad);}
-  .panel:has(.mgc-ms-dd){overflow:visible; position:relative; z-index:6;}
+  .panel:has(.mgc-ms-dd), .panel:has(.mgc-cal){overflow:visible; position:relative; z-index:6;}
   .mgc-ms{position:relative;}
   .mgc-ms-trigger{display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-height:42px; border:1px solid var(--line); border-radius:10px; padding:6px 12px; background:var(--input-bg); color:var(--ink); cursor:pointer;}
   .mgc-ms-trigger:hover{border-color:color-mix(in srgb, var(--accent) 45%, var(--line));}
@@ -1469,7 +1467,6 @@
     .media-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); padding:12px 14px;}
     .logo-preview-grid{grid-template-columns:repeat(auto-fill,minmax(64px,64px));}
     .cc-selected-preview{grid-template-columns:repeat(3,1fr);}
-    .time-with-brt{flex-wrap:wrap;}
     #brandPresetsTableWrap table, #presetsTableWrap table{min-width:0; table-layout:auto;}
     #brandPresetsTableWrap th, #brandPresetsTableWrap td, #presetsTableWrap th, #presetsTableWrap td{white-space:normal; word-break:break-word;}
     #brandPresetsTableWrap td.num, #presetsTableWrap td.num{white-space:nowrap; word-break:normal;}
@@ -2314,29 +2311,16 @@
                 <label for="ccBudget">Orçamento diário (USD)</label>
                 <input type="number" id="ccBudget" step="1" min="1" value="200">
               </div>
-              <div class="form-field span2">
-                <label>Dia de início (semana atual)</label>
-                <div class="pill-row" id="ccStartDay"></div>
-              </div>
-              <div class="form-field">
-                <label for="ccStartTime">Hora de início — fuso PST/PDT</label>
-                <div class="time-with-brt">
-                  <input type="time" id="ccStartTime" value="04:00">
-                  <span class="cell-muted" id="ccStartTimeBrt"></span>
+              <div class="form-field span2 mgc-crono cc-crono">
+                <div class="mgc-ch">Selecione quando exibir anúncios <span class="cell-muted" style="font-weight:400;font-size:12.5px;">— horário de Brasília</span></div>
+                <div class="mgc-radios"><label><input type="radio" name="ccSched" value="approved"> Quando aprovado</label><label><input type="radio" name="ccSched" value="time" checked> No horário</label></div>
+                <div class="mgc-dates" id="ccDates">
+                  <span class="cc-dpair"><span class="mgc-dl">Começar</span><span id="ccStartDate"></span><input type="time" id="ccStartTime" value="09:00" aria-label="Hora de início, Brasília"></span>
+                  <span class="cc-dpair"><span class="mgc-dl">Fim</span><span id="ccEndDate"></span><input type="time" id="ccEndTime" value="23:59" aria-label="Hora de término, Brasília"></span>
                 </div>
+                <button type="button" class="mgc-dplink" id="ccDpLink">Defina o horário e os dias.</button>
+                <div id="ccDpBox"></div>
               </div>
-              <div class="form-field span2">
-                <label>Dia de término</label>
-                <div class="pill-row" id="ccEndDay"></div>
-              </div>
-              <div class="form-field">
-                <label for="ccEndTime">Hora de término — fuso PST/PDT</label>
-                <div class="time-with-brt">
-                  <input type="time" id="ccEndTime" value="20:00">
-                  <span class="cell-muted" id="ccEndTimeBrt"></span>
-                </div>
-              </div>
-              <div class="form-field span2" id="ccDpBox"></div>
             </div>
           </section>
 
@@ -2475,6 +2459,7 @@
             <div class="cc-summary-row"><span class="cc-label">Total/dia</span><span class="cc-value" id="ccSumBudgetTotal">—</span></div>
             <div class="cc-summary-row"><span class="cc-label">Início</span><span class="cc-value" id="ccSumStart">—</span></div>
             <div class="cc-summary-row"><span class="cc-label">Fim</span><span class="cc-value" id="ccSumEnd">—</span></div>
+            <div class="cc-summary-row"><span class="cc-label">Horários</span><span class="cc-value" id="ccSumSched">Todos os horários</span></div>
             <div class="cc-summary-row"><span class="cc-label">Segmentação</span><span class="cc-value" id="ccSumTargeting">—</span></div>
             <div class="cc-summary-row"><span class="cc-label">Plataforma</span><span class="cc-value" id="ccSumPlatform">Todas</span></div>
             <div class="cc-summary-row"><span class="cc-label">Link</span><span class="cc-value" id="ccSumLink">—</span></div>
@@ -2922,7 +2907,7 @@
   const MGID_STATUS_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/mgid/status';
   const SOURCE_SCOPED_VIEWS = ['painel', 'criar', 'campanhas', 'rejeicoes', 'regras'];
   const VIEW_TITLES = { dre: 'DRE Mensal', custos: 'Custos Fixos', saldo: 'Saldo', links: 'Links das contas', galeria: 'Galeria de ads', mapa: 'Mapa de Vendas', vturb: 'VSL', log: 'Log', notificacoes: 'Notificações', integracoes: 'Integrações' };
-  function sourceDot(x){ return x.key === 'newsbreak' ? 'on' : (x.key === 'taboola' && taboolaState.configured && taboolaState.ok) || (x.key === 'mgid' && mgidState.configured && mgidState.ok) ? 'part' : ''; }
+  function sourceDot(x){ return x.key === 'newsbreak' || (x.key === 'mgid' && mgidState.configured && mgidState.ok) ? 'on' : x.key === 'taboola' && taboolaState.configured && taboolaState.ok ? 'part' : ''; }
   function sourcePanelText(key, what){
     const x = TRAFFIC_SOURCES.find(t => t.key === key) || { label: key };
     if (key === 'mgid') {
@@ -3505,39 +3490,6 @@
     const m = part.match(/GMT([+-])(\d+)(?::(\d+))?/), off = m ? m[1] + p(m[2]) + ':' + (m[3] || '00') : '-08:00';
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T00:00:00' + off;
   }
-  function mgcApplyTemplate(det){
-    const b = det.bidding || {}, lim = det.limits || {}, geo = (det.geoTargeting && det.geoTargeting.countries) || [], lg = det.languageTargeting;
-    if (MGC_STRAT[b.strategy]) mgc.strategy = b.strategy;
-    if (b.price != null) mgc.price = String(b.price);
-    if (lim.dailyLimit != null) mgc.budget = String(lim.dailyLimit);
-    if (det.showName) mgc.showName = det.showName;
-    if (typeof det.trackingLink === 'string' && det.trackingLink.trim()) mgc.utm = det.trackingLink.trim();
-    const cd = mgcDict('countries'), ld = mgcDict('languages');
-    if (geo.length) mgc.countries = geo.map(id => { const x = cd.find(c => c.id === id); return { id, name: x ? x.name : 'país ' + id, iso: x ? x.iso : '' }; });
-    if (lg && lg.mode === 'include' && Array.isArray(lg.value)) mgc.languages = lg.value.map(id => { const x = ld.find(c => c.id === id); return { id, name: x ? x.name : 'idioma ' + id, iso: '' }; });
-    const t = {}; ['conversionTracking', 'operatingSystemTargeting', 'browserTargeting', 'geoTargeting', 'sourcesOptimization'].forEach(k => { if (det[k] != null) t[k] = det[k]; });
-    if (det.schedule && Array.isArray(det.schedule.dayparting)) { t.schedule = { dayparting: det.schedule.dayparting }; mgcGridFrom(det.schedule.dayparting); mgc.bizOnly = false; }
-    mgc.template = t;
-    const os = det.operatingSystemTargeting, osd = mgcDict('operating-systems');
-    if (os && os.mode === 'include' && Array.isArray(os.value) && os.value.length && osd.length) {
-      const kinds = new Set(osd.filter(o => os.value.indexOf(o.id) !== -1).map(o => { const x = String(o.deviceType || '').toLowerCase(); return /tv/.test(x) ? 'tv' : /tablet/.test(x) ? 'tablet' : /desk|pc|comput/.test(x) ? 'desktop' : 'mobile'; }));
-      mgc.plat = { desktop: kinds.has('desktop'), mobile: kinds.has('mobile'), tablet: kinds.has('tablet'), tv: kinds.has('tv') };
-    }
-    const ct = det.conversionTracking;
-    if (ct && typeof ct === 'object') {
-      mgc.trk = { type: ct.type === 'gtm' ? 'gtm' : 'sensors', buy: ct.buyStage ? String(ct.buyStage.targetId) : '', decision: ct.decisionStage ? String(ct.decisionStage.targetId) : '', interest: ct.interestStage ? String(ct.interestStage.targetId) : '' };
-      mgc.trkInit[mgc.conn] = true;
-    }
-  }
-  function mgcLoadTemplate(id){
-    if (!id) { mgc.tplId = ''; mgc.template = null; mgcPaint(); return; }
-    mgc.tplId = id; mgc.tplBusy = true; mgcPaint();
-    fetch(MG_API + 'campaign-detail?connection=' + encodeURIComponent(mgc.conn) + '&id=' + encodeURIComponent(id), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
-      .then(r => r.json().then(j => { if (!r.ok || j.error) throw new Error(mgErrText(j)); return j.campaign; }))
-      .then(det => { mgcApplyTemplate(det); mgcSay('Configuração copiada. Confira os campos antes de criar.'); })
-      .catch(e => { mgc.tplId = ''; mgc.template = null; mgcSay(e.message, true); })
-      .finally(() => { mgc.tplBusy = false; mgcPaint(); });
-  }
   const mgcPad = n => String(n).padStart(2, '0');
   // the MGID account runs on Brasília time (UTC-3, no daylight saving): start/end dates and the hours grid are all in it
   const MGC_TZ = 'America/Sao_Paulo', MGC_OFF = '-03:00';
@@ -3582,11 +3534,6 @@
     });
     return out; // [] = no restriction
   }
-  function mgcGridFrom(dp){
-    const g = MGC_DAYS.map(() => new Array(24).fill(false));
-    (dp || []).forEach(d => { const di = MGC_DAYS.findIndex(x => x[0] === d.day); if (di < 0) return; (d.ranges || []).forEach(r => { for (let h = r.startHour; h < r.endHour && h < 24; h++) g[di][h] = true; }); });
-    mgc.grid = g;
-  }
   function mgcGridHtml(){
     const g = mgcGrid(), pad = (n) => String(n).padStart(2, '0');
     const globe = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
@@ -3602,7 +3549,47 @@
     const n = mgcGridCount();
     return n ? n + ' h/semana' : 'Todos os horários';
   }
-  function mgcDefaultName(){ const d = new Date(), p = n => String(n).padStart(2, '0'); return (mgc.niche ? '[' + mgc.niche + '] ' : '') + p(d.getDate()) + '/' + p(d.getMonth() + 1); }
+  // ---- no two campaigns with the same name, in any source: names already in the account + names sent from this browser ----
+  const campKey = (n) => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  function sentCampNames(src){ try { const a = JSON.parse(loadPref('sentNames_' + src, '[]')); return Array.isArray(a) ? a : []; } catch { return []; } }
+  function rememberCampName(src, name){ savePref('sentNames_' + src, JSON.stringify(sentCampNames(src).filter(n => campKey(n) !== campKey(name)).concat([name]).slice(-400))); }
+  // `namesOf(base)` = the campaign names that base would create; returns `base`, or `base #2`, `#3`... until none of them is taken
+  function freeCampBase(base, taken, namesOf){
+    const used = new Set(taken.map(campKey)), list = namesOf || ((b) => [b]);
+    const free = (b) => !list(b).some(n => used.has(campKey(n)));
+    if (!base || free(base)) return base;
+    const root = base.replace(/\s+#\d+$/, '');
+    let n = 2; while (!free(root + ' #' + n)) n++;
+    return root + ' #' + n;
+  }
+  function mgcTakenNames(){
+    const d = mgGet('overview').data;
+    const live = d ? [].concat.apply([], d.accounts.map(a => a.campaigns)).filter(c => c.statusName !== 'deleted').map(c => c.name) : [];
+    return live.concat(sentCampNames('mgid'));
+  }
+  // [NICHO] [MOB-DESK] [LEVA01] 08/12 — the leva is the gallery subfolder of the chosen images (nothing chosen from a leva = no bracket)
+  function mgcLevas(){
+    const out = [];
+    mgc.ads.forEach(a => {
+      const it = libraryItems.find(x => x.id === a.imageId); if (!it) return;
+      const parts = itemCategory(it).split('/');
+      const skip = parts[0] === 'MGID' ? 2 : (mgc.niche && parts[0] === mgc.niche.toUpperCase() ? 1 : parts.length);
+      const leva = parts.slice(skip).join(' ');
+      if (leva && out.indexOf(leva) === -1) out.push(leva);
+    });
+    return out.sort();
+  }
+  function mgcDeviceTag(){
+    const on = [['mobile', 'MOB'], ['desktop', 'DESK'], ['tablet', 'TAB'], ['tv', 'TV']].filter(x => mgc.plat[x[0]]).map(x => x[1]);
+    return on.length ? on.join('-') : 'MOB-DESK'; // none marked = MGID runs on every device
+  }
+  function mgcDefaultName(){
+    const d = new Date(), p = n => String(n).padStart(2, '0'), levas = mgcLevas();
+    const base = (mgc.niche ? '[' + mgc.niche + '] ' : '') + '[' + mgcDeviceTag() + '] ' + (levas.length ? '[' + levas.join('+') + '] ' : '') + p(d.getDate()) + '/' + p(d.getMonth() + 1);
+    return freeCampBase(base, mgcTakenNames());
+  }
+  function mgcAutoName(){ if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; } }
+  function mgcFinalName(){ return freeCampBase(mgc.name.trim(), mgcTakenNames()); }
   function mgcImages(){
     return libraryItems.filter(i => {
       if (!/^image\//.test(i.contentType || '')) return false;
@@ -3632,7 +3619,7 @@
   function mgcSetNiche(n){
     savePref('mgcNiche', n); mgc.niche = n; mgc.pickFolder = '__niche';
     mgc.showName = mgc.autoShow = '';
-    if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; }
+    mgcAutoName();
   }
   const MGC_MS = { countries: ['Países (onde a campanha roda)', 'Escolher países', 'países'], languages: ['Idiomas (opcional — vazio = todos)', 'Escolher idiomas', 'idiomas'] };
   function mgcMsTrigger(kind){
@@ -3657,7 +3644,7 @@
     const conns = mgcConnOk();
     if (!conns.length) return '<div class="empty-state">Nenhuma conta do MGID está respondendo agora. Confira em Integrações.</div>';
     if (!mgc.conn || !conns.some(c => c.id === mgc.conn)) mgc.conn = conns[0].id;
-    if (!mgc.name) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; }
+    mgcAutoName();
     mgcFillShowName();
     const countries = mgcDict('countries'), langs = mgcDict('languages');
     const chips = (list, key) => list.map(x => '<span class="rule-chip">' + ccEsc(x.name) + ' <button type="button" class="tb-x" data-mgc-del="' + key + '" data-id="' + x.id + '" title="Tirar">✕</button></span>').join(' ');
@@ -3667,14 +3654,13 @@
     const connSel = '<select data-mgc="conn">' + conns.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') + '</select>';
     const lk = linkFor('MGID:' + mgc.conn, mgc.niche);
     if (!mgc.linksReq) { mgc.linksReq = true; loadCcLinks().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
-    const ovd = mgGet('overview').data, tplOpts = ovd ? [].concat.apply([], ovd.accounts.map(a => a.campaigns)).filter(c => c.connection === mgc.conn && c.statusName !== 'deleted').sort((x, y) => String(y.id).localeCompare(String(x.id), 'en', { numeric: true })).map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.tplId === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') : '';
     mgcDict('operating-systems');
     const tg = mgcTargets(); if (tg.length) mgcTrkDefaults();
     const tgOpts = (sel, none) => '<option value="">' + none + '</option>' + tg.map(t => '<option value="' + t.id + '"' + (String(sel) === String(t.id) ? ' selected' : '') + '>' + ccEsc(t.name) + (t.eventName ? ' (' + ccEsc(t.eventName) + ')' : '') + '</option>').join('') + (sel && !tg.some(t => String(t.id) === String(sel)) ? '<option value="' + ccEsc(sel) + '" selected>evento ' + ccEsc(sel) + '</option>' : '');
-    const trkBody = '<div class="form-grid"><div class="form-field"><label>Tipo de rastreamento</label><select data-mgc-trk="type"><option value="sensors"' + (mgc.trk.type === 'sensors' ? ' selected' : '') + '>Sensors / postback (RedTrack)</option><option value="gtm"' + (mgc.trk.type === 'gtm' ? ' selected' : '') + '>Google Tag Manager</option></select></div>' +
+    const trkBody = '<div class="form-grid">' +
       '<div class="form-field"><label>Compra — evento principal</label><select data-mgc-trk="buy">' + tgOpts(mgc.trk.buy, mgc.targetsLoading[mgc.conn] ? 'carregando…' : '— escolha —') + '</select></div>' +
       '<div class="form-field"><label>Initiate Checkout — secundário</label><select data-mgc-trk="decision">' + tgOpts(mgc.trk.decision, 'Nenhum') + '</select></div>' +
-      '<div class="form-field span2"><span class="cell-muted" style="font-size:12.5px;">A estratégia ' + ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' precisa do evento de Compra. Os eventos vêm da sua conta MGID; ao copiar uma campanha já existente, o rastreamento dela vem junto.</span></div></div>';
+      '<div class="form-field span2"><span class="cell-muted" style="font-size:12.5px;">A estratégia ' + ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' precisa do evento de Compra. Os eventos vêm da sua conta MGID.</span></div></div>';
     const hlLines = mgc.hl.split('\n'); if (!hlLines.length) hlLines.push('');
     const groups = [], gIdx = {};
     mgc.ads.forEach((a, i) => { if (gIdx[a.imageId] === undefined) { gIdx[a.imageId] = groups.length; groups.push({ id: a.imageId, idx: [] }); } groups[gIdx[a.imageId]].idx.push(i); });
@@ -3699,7 +3685,7 @@
         '<div style="margin-top:8px;display:flex;gap:8px;">' + (r.failed.length ? '<button type="button" class="rej-edit-btn" data-mgc-act="retry">Tentar de novo só os que falharam</button>' : '') + '<button type="button" class="pill small" data-mgc-act="goto">Ver em Campanhas</button><button type="button" class="budget-cancel" data-mgc-act="clearresult">Fechar</button></div></div>';
     }
     const step = (num, title, desc, body) => '<section class="panel"><div class="step-head"><div class="step-head-left"><span class="step-num">' + num + '</span><span class="step-title">' + title + '</span></div><span class="step-desc">' + (desc || '') + '</span></div>' + body + '</section>';
-    const nichePills = '<div class="form-grid"><div class="form-field span2"><div class="pill-row">' + topN.map(n => '<button type="button" class="pill' + (mgc.niche === n ? ' active' : '') + '" data-mgc-niche="' + ccEsc(n) + '">' + ccEsc(n) + '</button>').join('') + '</div></div></div>';
+    const nichePills = '<div class="form-grid"><div class="form-field span2"><div class="pill-row">' + topN.map(n => '<button type="button" class="pill' + (mgc.niche === n ? ' active' : '') + '" data-mgc-niche="' + ccEsc(n) + '">' + ccEsc(nicheLabel(n)) + '</button>').join('') + '</div></div></div>';
     const linkLine = lk ? '<div class="mgc-link"><span class="mgc-tag">' + (lk.viaNiche ? ccEsc(lk.viaNiche) : 'Todos') + '</span><span title="' + ccEsc(lk.url) + '">' + ccEsc(shortLinkForDisplay(lk.url)) + '</span></div>' : '<div class="mgc-link bad">Sem link para esta conta' + (mgc.niche ? ' / nicho ' + ccEsc(mgc.niche) : '') + '. <button type="button" class="pill small" data-mgc-act="gotolinks">Cadastrar em Links das contas</button></div>';
     const cp = mgcNicheCopy();
     const main =
@@ -3716,8 +3702,7 @@
         '<button type="button" class="mgc-dplink" data-mgc-dp>Defina o horário e os dias. ' + (mgc.dpOpen ? '⌃' : '⌄') + '</button>' + (mgc.dpOpen ? mgcGridHtml() : '') + '</div>') +
       step(5, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + mgcMsField('languages') +
         '<div class="form-field span2"><label>Plataformas</label><div class="pill-row">' + MGC_PLATS.map(p => '<button type="button" class="pill' + (mgc.plat[p[0]] ? ' active' : '') + '" data-mgc-plat="' + p[0] + '">' + p[1] + '</button>').join('') + '</div><span class="cell-muted" style="font-size:12.5px;">' + (mgcPlatList().length ? 'Só ' + ccEsc(mgcPlatList().map(x => x[1]).join(' + ')) + ' — o MGID usa todos os sistemas operacionais desses aparelhos.' : '<b>Nenhuma marcada = o MGID segmenta em todas as plataformas</b> (desktop, mobile, tablet e Smart TV), como no painel dele.') + '</span></div></div>') +
-      step(6, 'Estratégia', 'copie de uma campanha que já funciona ou preencha', '<div class="form-grid">' +
-        '<div class="form-field span2"><label>Copiar a configuração de uma campanha existente (opcional)</label><select data-mgc="tpl"' + (mgc.tplBusy ? ' disabled' : '') + '><option value="">Começar do zero</option>' + tplOpts + '</select><span class="cell-muted" style="font-size:12px;">' + (mgc.tplId ? 'Copia estratégia, CPA/lance, orçamento, país, rastreio, sistema operacional e parâmetros. O que você mudar aqui vale no lugar.' : 'Recomendado: escolha a sua campanha manual como modelo.') + '</span></div>' +
+      step(6, 'Estratégia', 'como o MGID gasta o orçamento', '<div class="form-grid">' +
         '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(MGC_STRAT).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + MGC_STRAT[k][0] + '</option>').join('') + '</select></div>' +
         '<div class="form-field"><label>' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[1] + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' +
         '<div class="form-field span2"><label>Nome de exibição (obrigatório)</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="120"></div>' +
@@ -3743,7 +3728,8 @@
     const row = (l, v, t) => '<div class="cc-summary-row"><span class="cc-label">' + l + '</span><span class="cc-value"' + (t ? ' title="' + ccEsc(t) + '"' : '') + '>' + v + '</span></div>';
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '—', lkx = mgcLinkUrl(), bad = mgcValidate();
     const budget = parseFloat(mgc.budget) || 0;
-    el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(mgc.name.trim() || '—'), mgc.name) +
+    const fin = mgcFinalName();
+    el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(fin || '—') + (fin !== mgc.name.trim() ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : ''), fin) +
       row('Estratégia', ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' · $' + ccEsc(mgc.price || '—')) + row('Orçamento/dia', '$' + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
       row('Rastreamento', mgcTrkLabel()) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
@@ -3765,7 +3751,7 @@
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
     if (!mgc.showName.trim()) return 'Preencha o Nome de exibição (passo 6): o MGID não aceita sem ele.';
-    if (mgc.strategy !== 'manualBidding' && !mgc.trk.buy && !(mgc.template && mgc.template.conversionTracking && mgc.template.conversionTracking.buyStage)) return 'Rastreamento: escolha o evento de Compra (a estratégia ' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0] + ' precisa dele).';
+    if (mgc.strategy !== 'manualBidding' && !mgc.trk.buy) return 'Rastreamento: escolha o evento de Compra (a estratégia ' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0] + ' precisa dele).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
     if (mgc.sched === 'time' && mgc.startDate && mgc.startDate < todayKeyBR()) return 'A data de início já passou. Escolha hoje ou outro dia.';
     if (mgc.sched === 'time' && mgc.endDate && mgc.endDate < (mgc.startDate > todayKeyBR() ? mgc.startDate : todayKeyBR())) return 'A data de término precisa ser depois do início.';
@@ -3858,9 +3844,10 @@
   async function mgcSend(){
     const bad = mgcValidate(); if (bad) { mgcSay(bad, true); return; }
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '';
-    const trkTxt = mgc.trk.buy ? mgcTrkName(mgc.trk.buy) + (mgc.trk.decision ? ' + ' + mgcTrkName(mgc.trk.decision) : '') : 'copiado da campanha modelo';
+    const campName = mgcFinalName(), renamed = campName !== mgc.name.trim();
+    const trkTxt = mgc.trk.buy ? mgcTrkName(mgc.trk.buy) + (mgc.trk.decision ? ' + ' + mgcTrkName(mgc.trk.decision) : '') : 'sem evento';
     if (!(await uiDialog({ title: 'Criar esta campanha no MGID?', okText: 'Criar campanha', cancelText: 'Voltar', rows: [
-      ['Nome', mgc.name.trim()], ['Conta', cn], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
+      ['Nome', campName + (renamed ? ' (o nome sem número já existe)' : '')], ['Conta', cn], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
       ['Orçamento', 'US$ ' + mgc.budget + '/dia'], [MGC_STRAT[mgc.strategy][0], 'US$ ' + mgc.price], ['Rastreamento', trkTxt],
       ['Plataformas', mgcPlatLabel()], ['Otimização de fontes', mgc.srcOpt ? 'Ativada' : 'Desativada'], ['Início', mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : []),
       note: 'A campanha é criada <b>ativa</b> e começa a gastar assim que o MGID aprovar.' }))) return;
@@ -3869,11 +3856,12 @@
     const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
     const take = (off, n, j) => { const f = j.failed || []; f.forEach(x => prog.failed.push({ i: off + x.i, error: x.error })); prog.ok += (j.created || 0); prog.done += n; prog.status = 'Enviando os anúncios… ' + prog.done + '/' + prog.total; L((j.created || 0) + ' anúncio(s) enviado(s)' + (f.length ? ', ' + f.length + ' falharam: ' + f.map(x => x.error).join('; ') : '') + '.', f.length ? 'err' : 'ok'); };
     mgc.sending = true; mgc.result = null; mgc.msg = ''; mgcPaint(); mgcProgPaint();
-    L('Criando a campanha "' + mgc.name.trim() + '" no MGID (' + cn + ')…');
+    L('Criando a campanha "' + campName + '" no MGID (' + cn + ')…');
     let campaignId = null;
     try {
-      const j = await mgPost('create-campaign', Object.assign({ connection: mgc.conn, name: mgc.name.trim(), countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, platforms: mgcPlatList().map(p => p[0]), sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, template: mgc.template || undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl() }, { teasers: all.slice(0, CH) }));
+      const j = await mgPost('create-campaign', Object.assign({ connection: mgc.conn, name: campName, countries: mgc.countries.map(c => c.id), languages: mgc.languages.map(c => c.id), dailyLimit: parseFloat(mgc.budget), strategy: mgc.strategy, price: parseFloat(mgc.price), showName: mgc.showName.trim(), dayparting: mgcDayparting(), startDate: mgcStartISO(), endDate: mgcEndISO(), callToActionId: 1, platforms: mgcPlatList().map(p => p[0]), sourcesOptimization: mgc.srcOpt, conversionTracking: mgc.trk.buy ? { type: mgc.trk.type, buy: Number(mgc.trk.buy), decision: mgc.trk.decision ? Number(mgc.trk.decision) : null, interest: mgc.trk.interest ? Number(mgc.trk.interest) : null } : undefined, trackingLink: mgc.utm.trim(), url: mgcLinkUrl() }, { teasers: all.slice(0, CH) }));
       campaignId = j.campaignId; L('Campanha criada (id ' + campaignId + ').', 'ok');
+      rememberCampName('mgid', campName);
       mgcTrkSave(); savePref('mgcBudget2', mgc.budget); savePref('mgcStrategy', mgc.strategy); savePref('mgcPrice', mgc.price); savePref('mgcShowName', mgc.showName); if (mgc.niche) savePref('mgcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('mgcDesc', mgc.desc); savePref('mgcUtm2', mgc.utm); savePref('mgcCountries', JSON.stringify(mgc.countries)); savePref('mgcLanguages', JSON.stringify(mgc.languages));
       take(0, Math.min(CH, all.length), j);
       for (let off = CH; off < all.length; off += CH) {
@@ -3956,7 +3944,7 @@
     root.querySelectorAll('[data-mgc]').forEach(el => {
       const k = el.dataset.mgc;
       if (el.tagName === 'SELECT') {
-        el.addEventListener('change', () => { if (k === 'tpl') { mgcLoadTemplate(el.value); return; } if (k === 'conn') mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
+        el.addEventListener('change', () => { if (k === 'conn') mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
       } else {
         el.addEventListener('input', () => { mgc[k] = el.value; mgcSumPaint(); });
       }
@@ -7815,6 +7803,7 @@
   // The chosen days are stored as real dates (YYYY-MM-DD), never as "today + N": a form left open across midnight must not move the campaign by a day.
   let startDayKey = todayKeyBR();
   let endDayKey = todayKeyBR();   // null = no end
+  let ccSched = 'time', ccCal = null; // 'approved' = start as soon as NewsBreak approves; ccCal = open calendar
 
   let mediaSearchQuery = '';
   let galleryOpenFolder = (function(){ const v = loadPref('galleryOpenFolder', '__root__'); return v === '__root__' ? null : v; })();
@@ -7919,7 +7908,7 @@
       }).catch(() => { note.textContent = 'Falhou — tenta de novo.'; });
   }
 
-  const NICHE_EMOJI = { ED: '🔥', BS: '🩸', WL: '🥑', TN: '🦻🏼', NP: '🦵🏼', HL: '👱🏼‍♀️', MM: '🧠', CP: '💩', SK: '💆🏼‍♀️' };
+  const NICHE_EMOJI = { ED: '🔥', BS: '🩸', WL: '🥑', TN: '🦻🏼', NP: '🦵🏼', HL: '👱🏼‍♀️', MM: '🧠', CP: '💩', SK: '💆🏼‍♀️', LU: '🫁' };
   function nicheLabel(code){ return NICHE_EMOJI[code] ? code + ' ' + NICHE_EMOJI[code] : code; }
 
   // ---- Presets por nicho: escolher o nicho já monta a configuração ----
@@ -7927,8 +7916,8 @@
   let nichePresets = {};
   // Defaults used until the user saves their own preset for the niche.
   const DEFAULT_NICHE_PRESETS = {
-    ED: { gender: ['male'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['APP_AND_WEB_UNLIMITED'], budget: 200, startTime: '04:00', endTime: ccDefaultEndTime(), brandName: 'USA DAY' },
-    HL: { gender: ['female'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['NEWSBREAK'], budget: 200, startTime: '04:00', noEnd: true, brandName: 'Hair Loss Institute' },
+    ED: { gender: ['male'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['APP_AND_WEB_UNLIMITED'], budget: 200, startTime: '09:00', endTime: '23:59', tz: 'brt', brandName: 'USA DAY' },
+    HL: { gender: ['female'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['NEWSBREAK'], budget: 200, startTime: '09:00', noEnd: true, tz: 'brt', brandName: 'Hair Loss Institute' },
   };
 
   function loadNichePresets(){
@@ -7952,14 +7941,14 @@
     if (p.s) document.getElementById('ccS').value = String(p.s);
     if (typeof p.mirror === 'boolean') document.getElementById('ccMirror').checked = p.mirror;
     if (p.budget) document.getElementById('ccBudget').value = String(p.budget);
-    if (p.startTime) document.getElementById('ccStartTime').value = p.startTime;
+    const brt = (t, isEnd) => p.tz === 'brt' ? t : ccPtToBrt(t, isEnd);
+    ccSched = p.sched === 'approved' ? 'approved' : 'time';
+    if (p.startTime) document.getElementById('ccStartTime').value = brt(p.startTime, false);
     if (p.noEnd) {
       endDayKey = null;
-      document.getElementById('ccEndTime').disabled = true;
     } else if (p.endTime) {
       if (endDayKey === null) endDayKey = startDayKey > todayKeyBR() ? startDayKey : todayKeyBR();
-      document.getElementById('ccEndTime').disabled = false;
-      document.getElementById('ccEndTime').value = p.endTime;
+      document.getElementById('ccEndTime').value = brt(p.endTime, true);
     }
     let brand = p.brandName || '';
     let logoId = p.logoLibraryId || null;
@@ -7974,8 +7963,7 @@
     initTargetingPills();
     renderStructureQuick();
     renderCcCards();
-    renderStartDayPills();
-    renderEndDayPills();
+    ccRenderCrono();
     applyStructureToNames();
     renderCcSummary();
     note.textContent = 'Preset do nicho ' + niche + ' aplicado' + (nichePresets[niche] ? '.' : ' (padrão do sistema — salve o seu pra personalizar).');
@@ -7987,8 +7975,8 @@
       gender: genderSel.slice(), age: ageSel.slice(), language: languageSel.slice(), network: networkSel.slice(),
       platforms: platformSel.slice(), c: ccC(), s: ccS(), mirror: ccMirrorOn(),
       budget: parseFloat(g('ccBudget').value) || 200,
-      startTime: g('ccStartTime').value || '04:00',
-      endTime: g('ccEndTime').value || ccDefaultEndTime(), noEnd: endDayKey === null,
+      startTime: g('ccStartTime').value || '00:00',
+      endTime: g('ccEndTime').value || '23:59', noEnd: endDayKey === null, sched: ccSched, tz: 'brt',
       brandName: g('ccBrandDefault').value.trim(), logoLibraryId: selectedLogoLibraryId,
     };
   }
@@ -9421,10 +9409,20 @@ function ccPreviewLines(adsets, nameOf){
   }
   function applyStructureToNames(){
     const suffix = ccSuffix();
-    const swap = (v) => /(^|\s)\d{1,2}-\d{1,2}-\d{1,2}$/.test(v) ? v.replace(/\d{1,2}-\d{1,2}-\d{1,2}$/, suffix) : v;
+    const swap = (v) => /(^|\s)\d{1,2}-\d{1,2}-\d{1,2}( #\d+)?$/.test(v) ? v.replace(/\d{1,2}-\d{1,2}-\d{1,2}( #\d+)?$/, suffix) : v;
     const nameInput = document.getElementById('ccName');
     nameInput.value = swap(nameInput.value);
     Object.keys(accountCampaigns).forEach(id => { accountCampaigns[id].name = swap(accountCampaigns[id].name); });
+    ccBumpNames();
+  }
+  function ccTakenNames(){ return (campaigns || []).map(c => c.name).concat(sentCampNames('nb')); }
+  function ccCampNames(base){ const C = ccC(); return C > 1 ? Array.from({ length: C }, (_, i) => base + ' - ' + ccPad2(i + 1)) : [base]; }
+  function ccFreeName(base){ return freeCampBase(String(base || '').trim(), ccTakenNames(), ccCampNames); }
+  // names already used get "#2", "#3"... in the fields themselves, so what you see is what goes up
+  function ccBumpNames(){
+    const nameInput = document.getElementById('ccName');
+    if (nameInput.value.trim()) nameInput.value = ccFreeName(nameInput.value);
+    Object.keys(accountCampaigns).forEach(id => { if ((accountCampaigns[id].name || '').trim()) accountCampaigns[id].name = ccFreeName(accountCampaigns[id].name); });
     renderAccountCampaignBlocks();
   }
 
@@ -9461,7 +9459,7 @@ function ccPreviewLines(adsets, nameOf){
     const label = subAccountCleanName(account).toUpperCase().replace(/[^A-Z0-9-]/g, ''); // the account's own hyphen stays: L520-2, not L5202
     const suffix = account.id.slice(-3);
     const dateStr = fmtDateShort(todayKeyBR());
-    return withNichePrefix(label + '-' + suffix + ' - ' + dateStr + ' - ' + ccSuffix());
+    return ccFreeName(withNichePrefix(label + '-' + suffix + ' - ' + dateStr + ' - ' + ccSuffix()));
   }
 
   function prefillCampaignName(account){
@@ -9831,193 +9829,176 @@ function ccPreviewLines(adsets, nameOf){
 
   // Pacific clock name for that day: the NewsBreak schedule is always PST/PDT, whatever the account timezone
   function laTzAbbr(dateKey){ return laOffsetMinutes(dateKey) === -480 ? 'PST' : 'PDT'; }
-  function laWallTimeToEpoch(dateKey, timeStr){
-    const [hh, mm] = timeStr.split(':').map(Number);
-    const [y, mo, d] = dateKey.split('-').map(Number);
-    const offsetMin = laOffsetMinutes(dateKey);
-    const utcMillis = Date.UTC(y, mo - 1, d, hh, mm) - offsetMin * 60000;
-    return Math.floor(utcMillis / 1000);
+
+  // The form is written in Brasília time (UTC-3, no daylight saving). NewsBreak gets the instant (epoch) and the hours grid in Pacific time.
+  function brtEpoch(dayKey, timeStr){ return Math.floor(Date.parse(dayKey + 'T' + timeStr + ':00-03:00') / 1000); }
+  function ccStartStr(){ return document.getElementById('ccStartTime').value || '00:00'; }
+  function ccEndStr(){ return document.getElementById('ccEndTime').value || '23:59'; }
+  function ccHasEnd(){ return ccSched === 'time' && endDayKey !== null; }
+  function ccStartEpoch(){ return ccSched === 'approved' ? Math.floor(Date.now() / 1000) : brtEpoch(startDayKey, ccStartStr()); }
+  function ccEndEpoch(){ return ccHasEnd() ? brtEpoch(endDayKey, ccEndStr()) : null; }
+  // presets saved before the form moved to Brasília time hold Pacific clocks: same instant, written in Brasília
+  function ccPtToBrt(t, isEnd){
+    if (!isEnd && t === '00:00') return '00:00'; // it meant "start of the day"
+    const [h, m] = t.split(':').map(Number);
+    let b = h + ccBrtShift();
+    if (b >= 24) { if (isEnd) return '23:59'; b -= 24; }
+    return ccPad2(b) + ':' + ccPad2(m);
   }
 
-  // The field is a PDT clock, but "23:59" is what people read as the end of their day: this is 23:59 Brasília written in PDT (19:59 in summer time).
-  function ccDefaultEndTime(){
-    const [y, m, d] = todayKeyBR().split('-').map(Number);
-    const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(Date.UTC(y, m - 1, d, 23 + 3, 59)));
-    return hm.replace(/^24/, '00');
-  }
-  (() => { const el = document.getElementById('ccEndTime'); if (el) el.value = ccDefaultEndTime(); })();
-
-  function laWallTimeToBrt(dateKey, timeStr){
-    const epoch = laWallTimeToEpoch(dateKey, timeStr);
-    const d = new Date(epoch * 1000);
-    const hm = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
-    const brDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-    return brDay === dateKey ? hm : hm + ' (' + fmtDateShort(brDay) + ')';
-  }
-
-  // Spelled-out moment for the summary: weekday + date + Brasília clock, then PDT clock, relative day and countdown.
+  // Spelled-out moment for the summary: weekday + date + Brasília clock, then the NewsBreak (Pacific) clock, relative day and countdown.
   function ccWhen(dayKey, timeStr, verb){
-    const epoch = laWallTimeToEpoch(dayKey, timeStr), d = new Date(epoch * 1000);
-    const brDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-    const hm = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
-    const { wd, short } = fmtDate(brDay), today = todayKeyBR();
-    const rel = brDay === today ? 'hoje' : brDay === shiftDateKey(today, 1) ? 'amanhã' : '';
+    const epoch = brtEpoch(dayKey, timeStr), d = new Date(epoch * 1000);
+    const ptDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    const pt = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', hour12: false }).format(d).replace(/^24/, '00');
+    const { wd, short } = fmtDate(dayKey), today = todayKeyBR();
+    const rel = dayKey === today ? 'hoje' : dayKey === shiftDateKey(today, 1) ? 'amanhã' : '';
     const diff = epoch - Math.floor(Date.now() / 1000);
     let left;
-    if (diff <= 0) left = '⚠ esse horário já passou';
+    if (diff <= 0) left = verb === 'sobe' ? 'já passou: começa assim que aprovar' : '⚠ esse horário já passou';
     else { const h = Math.floor(diff / 3600), m = Math.floor((diff % 3600) / 60); left = verb + ' em ' + (h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h + 'h' + String(m).padStart(2, '0')); }
-    return { epoch, brDay, text: wd + ' ' + short + ' · ' + hm + ' BRT', sub: timeStr + ' ' + laTzAbbr(dayKey) + (rel ? ' · ' + rel : '') + ' · ' + left, bad: diff <= 0 };
+    return { epoch, text: wd + ' ' + short + ' · ' + timeStr + ' BRT', sub: (rel ? rel + ' · ' : '') + left + ' · na NewsBreak: ' + pt + ' ' + laTzAbbr(ptDay) + (ptDay !== dayKey ? ' de ' + fmtDateShort(ptDay) : ''), bad: diff <= 0 && verb !== 'sobe' };
   }
   // a form left open across midnight: relabel Hoje/Amanhã and re-check the chosen days, never move them
   let ccSeenToday = todayKeyBR();
-  setInterval(() => { const t = todayKeyBR(); if (t !== ccSeenToday) { ccSeenToday = t; renderStartDayPills(); renderEndDayPills(); renderCcSummary(); } else ccRenderWhen(); }, 20000);
+  setInterval(() => { const t = todayKeyBR(); if (t !== ccSeenToday) { ccSeenToday = t; ccRenderCrono(); renderCcSummary(); } else ccRenderWhen(); }, 20000);
 
   // when it goes up and when it ends, spelled out (also refreshed on a timer so the countdown stays true)
   function ccRenderWhen(){
-    const startTimeStr = document.getElementById('ccStartTime').value || '05:00';
-    const sw = ccWhen(startDayKey, startTimeStr, 'sobe');
-    document.getElementById('ccSumStart').innerHTML = '<b>' + sw.text + '</b><small' + (sw.bad ? ' class="cc-warn"' : '') + '>' + sw.sub + '</small>';
-    document.getElementById('ccStartTimeBrt').textContent = '→ ' + laWallTimeToBrt(startDayKey, startTimeStr) + ' BRT';
+    const sumStart = document.getElementById('ccSumStart'), sumEnd = document.getElementById('ccSumEnd');
+    const spell = (w) => '<b>' + w.text + '</b><small' + (w.bad ? ' class="cc-warn"' : '') + '>' + w.sub + '</small>';
+    sumStart.innerHTML = ccSched === 'approved' ? '<b>Quando aprovado</b>' : spell(ccWhen(startDayKey, ccStartStr(), 'sobe'));
+    sumEnd.innerHTML = ccHasEnd() ? spell(ccWhen(endDayKey, ccEndStr(), 'termina')) : '<b>sem término</b>';
     if (typeof ccDpSync === 'function') ccDpSync();
-
-    const sumEnd = document.getElementById('ccSumEnd');
-    if (endDayKey === null) {
-      sumEnd.innerHTML = '<b>sem término</b>';
-      document.getElementById('ccEndTimeBrt').textContent = '';
-    } else {
-      const endTimeStr = document.getElementById('ccEndTime').value || '23:59';
-      const ew = ccWhen(endDayKey, endTimeStr, 'termina');
-      sumEnd.innerHTML = '<b>' + ew.text + '</b><small' + (ew.bad ? ' class="cc-warn"' : '') + '>' + ew.sub + '</small>';
-      document.getElementById('ccEndTimeBrt').textContent = '→ ' + laWallTimeToBrt(endDayKey, endTimeStr) + ' BRT';
-    }
-
   }
 
-
-  // ---- Horário por dia e hora (day parting): a grade é no fuso PST/PDT (é assim que a NewsBreak lê); embaixo de cada hora vai a hora de Brasília ----
+  // ---- Horário por dia e hora (day parting): a grade é em horário de Brasília; vai para a NewsBreak convertida para PST/PDT. Nada marcado = 24h ----
   const CC_DAYS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
-  let ccSchedMode = loadPref('ccSchedMode', 'all') === 'specific' ? 'specific' : 'all';
-  let ccGrid = null;
-  try { const a = JSON.parse(loadPref('ccSchedGrid', '')); if (Array.isArray(a) && a.length === 7) ccGrid = a.map(r => Array.from({ length: 24 }, (_, h) => !!(r && r[h]))); } catch {}
-  if (!ccGrid) ccGrid = CC_DAYS.map(() => new Array(24).fill(false));
   // hours to add to a Pacific hour to get the Brasília hour (5 in winter, 4 in summer time) — taken at the start day
   function ccBrtShift(){ return (-180 - laOffsetMinutes(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR())) / 60; }
+  const ccEmptyGrid = () => CC_DAYS.map(() => new Array(24).fill(false));
+  function ccReadGrid(key){ try { const a = JSON.parse(loadPref(key, '')); if (Array.isArray(a) && a.length === 7) return a.map(r => Array.from({ length: 24 }, (_, h) => !!(r && r[h]))); } catch {} return null; }
+  let ccGrid = ccReadGrid('ccSchedGridBrt');
+  if (!ccGrid) { // first time: bring over the old Pacific grid, if it was in use
+    ccGrid = ccEmptyGrid();
+    const old = loadPref('ccSchedMode', 'all') === 'specific' ? ccReadGrid('ccSchedGrid') : null;
+    if (old) { const sh = ccBrtShift(); old.forEach((r, di) => r.forEach((on, h) => { if (on) ccGrid[(di + (h + sh >= 24 ? 1 : 0)) % 7][(h + sh) % 24] = true; })); }
+  }
   function ccGridCount(){ return ccGrid.reduce((n, r) => n + r.filter(Boolean).length, 0); }
+  let ccDpOpen = ccGridCount() > 0, ccBizOnly = false;
   function ccSchedPayload(){
-    if (ccSchedMode !== 'specific') return null;
+    if (!ccGridCount()) return null;
+    const sh = ccBrtShift(), days = CC_DAYS.map(() => []);
+    ccGrid.forEach((r, di) => r.forEach((on, h) => { if (on) { const pt = h - sh; days[pt < 0 ? (di + 6) % 7 : di].push((pt + 24) % 24); } }));
     const out = {};
-    ccGrid.forEach((r, di) => { const hs = []; r.forEach((on, h) => { if (on) hs.push(h); }); if (hs.length) out[String(di)] = hs; });
-    return Object.keys(out).length ? out : null;
+    days.forEach((hs, di) => { if (hs.length) out[String(di)] = hs.sort((a, b) => a - b); });
+    return out;
   }
   function ccDpRangesText(){
-    const sh = ccBrtShift(), tz = laTzAbbr(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR()), lines = [];
+    const lines = [];
     ccGrid.forEach((r, di) => {
       const rg = []; let a = -1;
       for (let h = 0; h <= 24; h++) { if (h < 24 && r[h]) { if (a < 0) a = h; } else if (a >= 0) { rg.push([a, h]); a = -1; } }
       if (!rg.length) return;
-      if (rg.length === 1 && rg[0][0] === 0 && rg[0][1] === 24) { lines.push('<b>' + CC_DAYS[di] + '</b> o dia todo'); return; }
-      const pt = rg.map(x => ccPad2(x[0]) + 'h→' + ccPad2(x[1] % 24) + 'h').join(', ');
-      const bt = rg.map(x => { const a2 = x[0] + sh, b2 = x[1] + sh; const nd = a2 >= 24 ? ' (' + CC_DAYS[(di + 1) % 7] + ')' : ''; return ccPad2(a2 % 24) + 'h→' + ccPad2(b2 % 24) + 'h' + nd; }).join(', ');
-      lines.push('<b>' + CC_DAYS[di] + '</b> ' + pt + ' ' + tz + ' = ' + bt + ' BRT');
+      lines.push('<b>' + CC_DAYS[di] + '</b> ' + (rg.length === 1 && rg[0][0] === 0 && rg[0][1] === 24 ? 'o dia todo' : rg.map(x => ccPad2(x[0]) + 'h→' + ccPad2(x[1] % 24) + 'h').join(', ')));
     });
-    return lines.join('<br>');
+    return lines.join(' · ');
   }
   function ccDpHtml(){
-    const spec = ccSchedMode === 'specific';
-    let h = '<label>Horário de veiculação (dias e horas da semana)</label><div class="pill-row"><button type="button" class="pill' + (spec ? '' : ' active') + '" data-cc-dpm="all">Todo o horário</button><button type="button" class="pill' + (spec ? ' active' : '') + '" data-cc-dpm="specific">Horário específico</button></div>';
-    if (!spec) return h;
-    const tz = laTzAbbr(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR());
-    h += '<div class="cc-dp-note">Marque (ou arraste) as horas em que os anúncios podem rodar. A grade usa o fuso <b data-cc-tz>' + tz + '</b> — o da NewsBreak, que não muda com o fuso da conta. A linha azul mostra a hora de Brasília correspondente.</div>';
-    h += '<div class="mgc-gwrap"><div class="mgc-g" id="ccGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday" data-cc-tz>' + tz + '</span>' + Array.from({ length: 24 }).map((_, i) => '<span class="mgc-gh">' + (i % 2 === 0 ? ccPad2(i) : '') + '</span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>' +
-      '<div class="mgc-grow cc-brt-row" id="ccBrtRow"><span class="mgc-gday">BRT</span>' + Array.from({ length: 24 }).map(() => '<span class="mgc-gh"></span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>';
+    const globe = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
+    let h = '<div class="mgc-gwrap"><div class="mgc-dpbar"><label class="toggle-switch"><input type="checkbox" data-cc-biz' + (ccBizOnly ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="mgc-biztxt">Execute campanhas apenas durante o horário comercial</span><span class="mgc-tz">' + globe + ' Fuso horário: (UTC -3:00) America/Sao Paulo</span></div>' +
+      '<div class="mgc-g" id="ccGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<span class="mgc-gh' + (i === 12 ? ' b' : '') + '">' + (i > 0 && i % 2 === 0 ? i : '') + '</span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>';
     CC_DAYS.forEach((d, di) => {
-      h += '<div class="mgc-grow"><span class="mgc-gday">' + d + '</span>' + Array.from({ length: 24 }).map((_, hi) => '<span class="mgc-gc" data-gd="' + di + '" data-gh="' + hi + '"></span>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-gx" data-ccrow="' + di + '" title="Marcar/desmarcar o dia todo" aria-label="Dia todo"></button></div>';
+      h += '<div class="mgc-grow"><span class="mgc-gday">' + d + '</span>' + Array.from({ length: 24 }).map((_, hi) => '<span class="mgc-gc" data-gd="' + di + '" data-gh="' + hi + '" title="' + d + ' ' + ccPad2(hi) + 'h (Brasília)"></span>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-gx" data-ccrow="' + di + '" title="Marcar/desmarcar o dia todo" aria-label="Dia todo"></button></div>';
     });
-    h += '<div class="mgc-grow mgc-gbot"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gx" data-cccol="' + i + '" title="Marcar/desmarcar ' + ccPad2(i) + 'h em todos os dias" aria-label="Hora ' + i + '"></button>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-greset" data-cc-dpclear title="Limpar tudo">↺</button></div></div>';
+    h += '<div class="mgc-grow mgc-gbot"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gx" data-cccol="' + i + '" title="Marcar/desmarcar ' + ccPad2(i) + 'h em todos os dias" aria-label="Hora ' + i + '"></button>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-greset" data-cc-dpclear title="Limpar tudo (volta a rodar 24h)" aria-label="Limpar">↺</button></div></div>';
     h += '<div class="cc-dp-sum" id="ccDpSum"></div></div>';
     return h;
   }
   function ccDpSync(){
+    const n = ccGridCount(), sumRow = document.getElementById('ccSumSched');
+    if (sumRow) sumRow.textContent = n ? n + ' h/semana' : 'Todos os horários';
     const box = document.getElementById('ccDpBox'); if (!box) return;
     const root = box.querySelector('#ccGrid'); if (!root) return;
-    const sh = ccBrtShift(), tz = laTzAbbr(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR());
-    box.querySelectorAll('[data-cc-tz]').forEach(e => { e.textContent = tz; });
-    root.querySelectorAll('.mgc-gc').forEach(c => {
-      const di = +c.dataset.gd, hi = +c.dataset.gh, b = hi + sh, nx = b >= 24;
-      c.classList.toggle('on', !!ccGrid[di][hi]);
-      c.title = CC_DAYS[di] + ' ' + ccPad2(hi) + 'h ' + tz + ' = ' + (nx ? CC_DAYS[(di + 1) % 7] + ' ' : '') + ccPad2(b % 24) + 'h BRT';
-    });
+    root.querySelectorAll('.mgc-gc').forEach(c => c.classList.toggle('on', !!ccGrid[+c.dataset.gd][+c.dataset.gh]));
     root.querySelectorAll('[data-ccrow]').forEach(b => b.classList.toggle('on', ccGrid[+b.dataset.ccrow].every(Boolean)));
     root.querySelectorAll('[data-cccol]').forEach(b => b.classList.toggle('on', ccGrid.every(r => r[+b.dataset.cccol])));
-    root.querySelectorAll('#ccBrtRow .mgc-gh').forEach((e, i) => { const b = i + sh; e.textContent = i % 2 === 0 ? ccPad2(b % 24) : ''; e.classList.toggle('nx', b >= 24); e.title = b >= 24 ? 'dia seguinte' : ''; });
-    const n = ccGridCount(), sum = document.getElementById('ccDpSum');
-    if (sum) sum.innerHTML = n ? '<b>' + n + ' h/semana</b><br>' + ccDpRangesText() : '<span class="cc-warn">Nenhuma hora marcada — marque ao menos uma, ou volte para "Todo o horário".</span>';
-    savePref('ccSchedGrid', JSON.stringify(ccGrid));
+    const biz = box.querySelector('[data-cc-biz]'); if (biz) biz.checked = ccBizOnly;
+    const sum = document.getElementById('ccDpSum');
+    if (sum) sum.innerHTML = n ? '<b>' + n + ' h/semana</b> · ' + ccDpRangesText() : 'Nada marcado = roda 24h, todos os dias.';
+    savePref('ccSchedGridBrt', JSON.stringify(ccGrid));
   }
   function ccDpRender(){
     const box = document.getElementById('ccDpBox'); if (!box) return;
-    box.innerHTML = ccDpHtml(); ccDpSync();
+    document.getElementById('ccDpLink').textContent = 'Defina o horário e os dias. ' + (ccDpOpen ? '⌃' : '⌄');
+    box.innerHTML = ccDpOpen ? ccDpHtml() : '';
+    ccDpSync();
   }
   (function ccDpBind(){
     const box = document.getElementById('ccDpBox'); if (!box) return;
     let paint = null;
-    const setCell = (c, v) => { ccGrid[+c.dataset.gd][+c.dataset.gh] = v; c.classList.toggle('on', v); };
+    const setCell = (c, v) => { ccGrid[+c.dataset.gd][+c.dataset.gh] = v; ccBizOnly = false; c.classList.toggle('on', v); };
     box.addEventListener('mousedown', (e) => { const c = e.target.closest('.mgc-gc'); if (!c) return; e.preventDefault(); paint = !ccGrid[+c.dataset.gd][+c.dataset.gh]; setCell(c, paint); });
     box.addEventListener('mouseover', (e) => { if (paint === null) return; const c = e.target.closest('.mgc-gc'); if (c) setCell(c, paint); });
     document.addEventListener('mouseup', () => { if (paint !== null) { paint = null; ccDpSync(); } });
+    box.addEventListener('change', (e) => { const b = e.target.closest('[data-cc-biz]'); if (!b) return; ccGrid = ccEmptyGrid(); if (b.checked) for (let di = 1; di <= 5; di++) for (let h = 9; h < 18; h++) ccGrid[di][h] = true; ccBizOnly = b.checked; ccDpSync(); });
     box.addEventListener('click', (e) => {
-      const m = e.target.closest('[data-cc-dpm]');
-      if (m) { ccSchedMode = m.dataset.ccDpm === 'specific' ? 'specific' : 'all'; savePref('ccSchedMode', ccSchedMode); ccDpRender(); return; }
       const r = e.target.closest('[data-ccrow]');
-      if (r) { const di = +r.dataset.ccrow, all = ccGrid[di].every(Boolean); ccGrid[di].fill(!all); ccDpSync(); return; }
+      if (r) { const di = +r.dataset.ccrow, all = ccGrid[di].every(Boolean); ccGrid[di].fill(!all); ccBizOnly = false; ccDpSync(); return; }
       const c = e.target.closest('[data-cccol]');
-      if (c) { const hi = +c.dataset.cccol, all = ccGrid.every(x => x[hi]); ccGrid.forEach(x => { x[hi] = !all; }); ccDpSync(); return; }
-      if (e.target.closest('[data-cc-dpclear]')) { ccGrid.forEach(x => x.fill(false)); ccDpSync(); }
+      if (c) { const hi = +c.dataset.cccol, all = ccGrid.every(x => x[hi]); ccGrid.forEach(x => { x[hi] = !all; }); ccBizOnly = false; ccDpSync(); return; }
+      if (e.target.closest('[data-cc-dpclear]')) { ccGrid.forEach(x => x.fill(false)); ccBizOnly = false; ccDpSync(); }
     });
+    document.getElementById('ccDpLink').addEventListener('click', () => { ccDpOpen = !ccDpOpen; ccDpRender(); });
     ccDpRender();
   })();
 
-  function renderStartDayPills(){
-    const el = document.getElementById('ccStartDay');
-    const todayBR = todayKeyBR();
-    const labels = ['Hoje', 'Amanhã'];
-    el.innerHTML = Array.from({ length: 7 }).map((_, i) => {
-      const dk = shiftDateKey(todayBR, i);
-      const { wd, short } = fmtDate(dk);
-      const label = i < labels.length ? labels[i] : (wd + ' ' + short);
-      return '<button type="button" class="pill' + (startDayKey === dk ? ' active' : '') + '" data-day-key="' + dk + '">' + label + '</button>';
-    }).join('');
-    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
-      startDayKey = btn.dataset.dayKey;
-      if (endDayKey !== null && endDayKey < startDayKey) endDayKey = startDayKey;
-      renderStartDayPills();
-      renderEndDayPills();
-      renderCcSummary();
-    }));
+  // ---- Começar / Fim with the calendar pop-up (same model as the MGID form) ----
+  function ccCalHtml(kind){
+    const c = ccCal, today = todayKeyBR(), min = kind === 'start' ? today : (startDayKey > today ? startDayKey : today), sel = kind === 'start' ? startDayKey : endDayKey;
+    const lead = new Date(Date.UTC(c.y, c.m, 1)).getUTCDay(), days = new Date(Date.UTC(c.y, c.m + 1, 0)).getUTCDate();
+    let h = '<div class="mgc-cal" role="dialog"><div class="mgc-cal-head"><button type="button" data-cc-cnav="-1" aria-label="Mês anterior">‹</button><b>' + MONTHS_FULL[c.m] + ' ' + c.y + '</b><button type="button" data-cc-cnav="1" aria-label="Próximo mês">›</button></div><div class="mgc-cal-grid">' +
+      CC_DAYS.map(d => '<span class="mgc-cal-wd">' + d.replace('.', '') + '</span>').join('') + '<span></span>'.repeat(lead);
+    for (let d = 1; d <= days; d++) {
+      const k = c.y + '-' + ccPad2(c.m + 1) + '-' + ccPad2(d);
+      h += '<button type="button" class="mgc-cal-d' + (k === sel ? ' sel' : '') + (k === today ? ' today' : '') + '" data-cc-cday="' + k + '"' + (k < min ? ' disabled' : '') + '>' + d + '</button>';
+    }
+    return h + '</div></div>';
   }
-
-  function renderEndDayPills(){
-    const el = document.getElementById('ccEndDay');
-    const todayBR = todayKeyBR();
-    const labels = ['Hoje', 'Amanhã'];
-    const opts = [{ key: null, label: 'Sem término' }].concat(
-      Array.from({ length: 7 }).map((_, i) => {
-        const dk = shiftDateKey(todayBR, i);
-        const { wd, short } = fmtDate(dk);
-        return { key: dk, label: i < labels.length ? labels[i] : (wd + ' ' + short) };
-      })
-    );
-    el.innerHTML = opts.map(o => {
-      const before = o.key !== null && o.key < startDayKey;
-      return '<button type="button" class="pill' + (endDayKey === o.key ? ' active' : '') + '" data-day-key="' + (o.key === null ? '' : o.key) + '"' + (before ? ' disabled title="Antes do dia de início"' : '') + '>' + o.label + '</button>';
-    }).join('');
-    el.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
-      endDayKey = btn.dataset.dayKey === '' ? null : btn.dataset.dayKey;
-      document.getElementById('ccEndTime').disabled = endDayKey === null;
-      renderEndDayPills();
-      renderCcSummary();
-    }));
+  function ccDateField(kind){
+    const v = kind === 'start' ? startDayKey : endDayKey, open = ccCal && ccCal.kind === kind, today = todayKeyBR();
+    const rel = v === today ? ' (hoje)' : v === shiftDateKey(today, 1) ? ' (amanhã)' : '';
+    return '<div class="mgc-df' + (open ? ' open' : '') + '" data-cc-df="' + kind + '" tabindex="0"><span class="mgc-dfi">' + MGC_CAL_SVG + '</span><span class="mgc-dfv' + (v ? '' : ' ph') + '">' + (v ? mgcDateBR(v) + rel : 'Sem data de término') + '</span>' +
+      (v && kind === 'end' ? '<button type="button" class="mgc-dfx" data-cc-dfx title="Sem término" aria-label="Sem término">✕</button>' : '') + (open ? ccCalHtml(kind) : '') + '</div>';
   }
+  function ccRenderCrono(){
+    document.querySelectorAll('input[name="ccSched"]').forEach(r => { r.checked = r.value === ccSched; });
+    document.getElementById('ccDates').hidden = ccSched !== 'time';
+    document.getElementById('ccStartDate').innerHTML = ccDateField('start');
+    document.getElementById('ccEndDate').innerHTML = ccDateField('end');
+    document.getElementById('ccEndTime').hidden = endDayKey === null;
+  }
+  (function ccCronoBind(){
+    document.querySelectorAll('input[name="ccSched"]').forEach(r => r.addEventListener('change', () => { ccSched = r.value; ccCal = null; ccRenderCrono(); renderCcSummary(); }));
+    document.getElementById('ccDates').addEventListener('click', (e) => {
+      const nav = e.target.closest('[data-cc-cnav]');
+      if (nav) { const d = new Date(Date.UTC(ccCal.y, ccCal.m + Number(nav.dataset.ccCnav), 1)); ccCal.y = d.getUTCFullYear(); ccCal.m = d.getUTCMonth(); ccRenderCrono(); return; }
+      const day = e.target.closest('[data-cc-cday]');
+      if (day) {
+        if (ccCal.kind === 'start') { startDayKey = day.dataset.ccCday; if (endDayKey !== null && endDayKey < startDayKey) endDayKey = startDayKey; } else endDayKey = day.dataset.ccCday;
+        ccCal = null; ccRenderCrono(); renderCcSummary(); return;
+      }
+      if (e.target.closest('[data-cc-dfx]')) { endDayKey = null; ccCal = null; ccRenderCrono(); renderCcSummary(); return; }
+      if (e.target.closest('.mgc-cal')) return;
+      const df = e.target.closest('[data-cc-df]'); if (!df) return;
+      const kind = df.dataset.ccDf;
+      if (ccCal && ccCal.kind === kind) ccCal = null;
+      else { const base = (kind === 'start' ? startDayKey : endDayKey) || todayKeyBR(); ccCal = { kind, y: +base.slice(0, 4), m: +base.slice(5, 7) - 1 }; }
+      ccRenderCrono();
+    });
+    document.addEventListener('mousedown', (e) => { if (ccCal && !e.target.closest('[data-cc-df]')) { ccCal = null; ccRenderCrono(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ccCal) { ccCal = null; ccRenderCrono(); } });
+  })();
 
   // Headlines: "Um para todos" (the single field) or "Um por conjunto" (one line per ad set, same creative).
   let ccSetHeadlines = [], ccSetHeadlinesRendered = 0, ccHlMode = loadPref('ccHlMode', 'one'), ccHlFocus = null;
@@ -10102,8 +10083,9 @@ function ccPreviewLines(adsets, nameOf){
       sumName.title = '';
     } else {
       name = document.getElementById('ccName').value.trim();
-      sumName.textContent = name || '—';
-      sumName.title = name;
+      const fin = name ? ccFreeName(name) : '';
+      sumName.innerHTML = ccEsc(fin || '—') + (fin !== name ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : '');
+      sumName.title = fin;
     }
 
     const budget = document.getElementById('ccBudget').value || '200';
@@ -10140,9 +10122,9 @@ function ccPreviewLines(adsets, nameOf){
 
     const missing = [];
     if (platformProblem()) missing.push('plataforma: Newsletter sozinha não é suportada');
-    if (startDayKey < todayKeyBR()) missing.push('o dia de início escolhido (' + fmtDateShort(startDayKey) + ') já passou: escolha o dia de novo');
-    if (endDayKey !== null && laWallTimeToEpoch(endDayKey, document.getElementById('ccEndTime').value || '23:59') <= laWallTimeToEpoch(startDayKey, document.getElementById('ccStartTime').value || '05:00')) missing.push('o término precisa ser depois do início');
-    if (endDayKey !== null && laWallTimeToEpoch(endDayKey, document.getElementById('ccEndTime').value || '23:59') <= Math.floor(Date.now() / 1000)) missing.push('o término já passou (a campanha seria encerrada na hora)');
+    if (ccSched === 'time' && startDayKey < todayKeyBR()) missing.push('o dia de início escolhido (' + fmtDateShort(startDayKey) + ') já passou: escolha o dia de novo');
+    if (ccHasEnd() && ccEndEpoch() <= ccStartEpoch()) missing.push('o término precisa ser depois do início');
+    if (ccHasEnd() && ccEndEpoch() <= Math.floor(Date.now() / 1000)) missing.push('o término já passou (a campanha seria encerrada na hora)');
     if (!accounts.length) missing.push('marque pelo menos uma conta');
     if (ccHeadlineMissing()) missing.push(ccHeadlineMissing());
     if (!document.getElementById('ccBrandDefault').value.trim()) missing.push('marca padrão');
@@ -10232,8 +10214,7 @@ function ccPreviewLines(adsets, nameOf){
     niToggle.addEventListener('change', () => { savePref('ccNicheInName', niToggle.checked ? '1' : '0'); applyNicheToNames(); });
     renderStructureQuick();
     document.getElementById('criarSourceBack').addEventListener('click', () => { criarSource = null; savePref('criarSource', ''); renderPageTitle(); renderCriarSubNav(); });
-    renderStartDayPills();
-    renderEndDayPills();
+    ccRenderCrono();
     initTargetingPills();
     document.getElementById('accountSelectTrigger').addEventListener('click', () => toggleAccountSelect());
     document.getElementById('accountSelectOkBtn').addEventListener('click', () => toggleAccountSelect(false));
@@ -10370,6 +10351,7 @@ function ccPreviewLines(adsets, nameOf){
         const campResp = await post(NB_CAMPAIGN_API, { accountKey: acc.accountKey, adAccountId: acc.id, name: shared.name, objective: 'WEB_CONVERSION', status: 'ON' });
         if (campResp.error) { const er = new Error(campResp.detail || campResp.error); er.stage = 'campaign'; throw er; }
         run.campaignId = campResp.campaign.id;
+        rememberCampName('nb', shared.name);
         ccLog(prefix + 'Campanha criada (id ' + run.campaignId + ').', 'ok');
         step();
       } else {
@@ -10492,6 +10474,8 @@ function ccPreviewLines(adsets, nameOf){
     ccLog(failed ? 'Concluído — ' + failed + ' conta(s) com falha. Use "Reenviar" pra tentar só ' + (failed === 1 ? 'ela' : 'elas') + '.' : 'Concluído — tudo certo.', failed ? 'err' : 'ok');
     document.getElementById('ccLogSummary').textContent = failed ? failed + ' conta(s) com falha — ver detalhes' : 'ver detalhes';
     renderCcRuns();
+    ccBumpNames(); // the next launch already starts with a free name
+    renderCcSummary();
   }
 
   document.getElementById('ccRetryAllBtn').addEventListener('click', () => {
@@ -10513,12 +10497,9 @@ function ccPreviewLines(adsets, nameOf){
 
     const multi = selectedSubAccountIds.length > 1;
     const budgetCents = Math.round(parseFloat(document.getElementById('ccBudget').value || '200') * 100);
-    const dayKey = startDayKey;
-    const timeStr = document.getElementById('ccStartTime').value || '05:00';
-    const startTime = laWallTimeToEpoch(dayKey, timeStr);
-    const endTime = endDayKey === null
-      ? 2146878847
-      : laWallTimeToEpoch(endDayKey, document.getElementById('ccEndTime').value || '23:59');
+    const dayKey = ccSched === 'time' ? startDayKey : todayKeyBR();
+    const startTime = ccStartEpoch();
+    const endTime = ccHasEnd() ? ccEndEpoch() : 2146878847;
     const headline = ccCurrentHeadline();
     const brandName = document.getElementById('ccBrandDefault').value.trim();
     const description = document.getElementById('ccDescription').value.trim();
@@ -10527,8 +10508,7 @@ function ccPreviewLines(adsets, nameOf){
     if (ccHeadlineMissing() || !brandName || !description) { ccLog('Preenche título, marca padrão e descrição.', 'err'); btn.disabled = false; return; }
     if (endTime <= startTime) { ccLog('A hora de término precisa ser depois da hora de início.', 'err'); btn.disabled = false; return; }
     if (dayKey < todayKeyBR()) { ccLog('O dia de início escolhido (' + fmtDateShort(dayKey) + ') já passou. Escolha o dia de novo — não criei nada.', 'err'); btn.disabled = false; return; }
-    if (endDayKey !== null && endTime <= Math.floor(Date.now() / 1000)) { ccLog('O horário de término já passou — a campanha seria encerrada na hora. Ajuste o dia/hora de término.', 'err'); btn.disabled = false; return; }
-    if (ccSchedMode === 'specific' && !ccSchedPayload()) { ccLog('Horário específico: marque ao menos uma hora na grade (ou volte para "Todo o horário"). Não criei nada.', 'err'); btn.disabled = false; return; }
+    if (ccHasEnd() && endTime <= Math.floor(Date.now() / 1000)) { ccLog('O horário de término já passou — a campanha seria encerrada na hora. Ajuste o dia/hora de término.', 'err'); btn.disabled = false; return; }
     if (platformProblem()) { ccLog('Plataforma: ' + platformProblem() + '.', 'err'); btn.disabled = false; return; }
 
     const toCreative = (id) => {
@@ -10543,18 +10523,22 @@ function ccPreviewLines(adsets, nameOf){
     const problems = [];
     for (let ci = 0; ci < ccC(); ci++) if (!ccCardFor(ci).ads.length) problems.push('campanha ' + ccPad2(ci + 1) + ' sem anúncios');
     const accountList = selectedSubAccountIds.map(id => allSubAccounts.find(a => a.id === id)).filter(Boolean);
+    await loadLiveCampanhas(); // names created elsewhere since the page opened
     const baseNameFor = (acc) => multi ? ((accountCampaigns[acc.id] || {}).name || '').trim() : document.getElementById('ccName').value.trim();
     accountList.forEach(acc => { if (!baseNameFor(acc)) problems.push(subAccountLabel(acc) + ': falta nome'); });
     if (problems.length) { ccLog('Corrige antes de criar: ' + problems.join('; '), 'err'); btn.disabled = false; return; }
-    { const w1 = ccWhen(dayKey, timeStr, 'sobe'); const w2 = endDayKey === null ? null : ccWhen(endDayKey, document.getElementById('ccEndTime').value || '23:59', 'termina');
-      ccLog('Agendamento enviado: início ' + w1.text + ' (' + timeStr + ' ' + laTzAbbr(dayKey) + ')' + (w2 ? ' · fim ' + w2.text : ' · sem término') + '.'); }
+    ccLog('Agendamento enviado: início ' + (ccSched === 'approved' ? 'assim que aprovar' : ccWhen(startDayKey, ccStartStr(), 'sobe').text) + (ccHasEnd() ? ' · fim ' + ccWhen(endDayKey, ccEndStr(), 'termina').text : ' · sem término') + '.');
 
     const schedule = ccSchedPayload();
-    if (schedule) ccLog('Horário específico: ' + ccGridCount() + ' h/semana no fuso ' + laTzAbbr(dayKey) + ' (a hora de Brasília correspondente está na grade).');
+    if (schedule) ccLog('Horário específico: ' + ccGridCount() + ' h/semana (horário de Brasília).');
     const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, ...(schedule ? { schedule } : {}), headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
     const runs = [];
+    const taken = ccTakenNames();
     accountList.forEach(acc => {
-      ccPlanFor(baseNameFor(acc)).forEach(camp => {
+      const wanted = baseNameFor(acc), base = freeCampBase(wanted, taken, ccCampNames);
+      if (base !== wanted) ccLog('Já existe campanha chamada "' + wanted + '": vou criar como "' + base + '".');
+      ccCampNames(base).forEach(n => taken.push(n));
+      ccPlanFor(base).forEach(camp => {
         const plan = camp.adsets.map((as, j) => ({ name: as.name, idx: j, ads: as.ads.map(toCreative).filter(Boolean) })).filter(as => as.ads.length);
         if (plan.length) runs.push({ acc, shared: { ...common, name: camp.campName, plan } });
       });
