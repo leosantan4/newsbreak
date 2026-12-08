@@ -382,6 +382,15 @@
   .cc-selected-preview .media-item{border-width:1px; aspect-ratio:auto; height:auto; display:block;}
   .cc-selected-preview .media-item img, .cc-selected-preview .media-item video{width:100%; height:auto; max-height:200px; object-fit:contain; display:block;}
   .cc-selected-preview .media-name{display:none;}
+  #presetsTableWrap, #brandPresetsTableWrap{overflow-x:visible; margin:0 18px 20px; border:1px solid var(--line); border-radius:var(--radius-sm);}
+  #presetsTableWrap:empty, #brandPresetsTableWrap:empty{display:none;}
+  #presetsTableWrap table, #brandPresetsTableWrap table{min-width:0;}
+  #presetsTableWrap tbody td, #brandPresetsTableWrap tbody td{white-space:normal; overflow-wrap:anywhere; text-align:left; vertical-align:middle; line-height:1.5; padding:12px;}
+  #presetsTableWrap tbody td.num, #brandPresetsTableWrap tbody td.num{white-space:nowrap; overflow-wrap:normal; text-align:right; width:1%;}
+  .step-head.step-sub{margin-top:8px; border-top:1px solid var(--line); border-bottom:none; padding:22px 20px 6px; gap:6px;}
+  .step-head.step-sub .step-desc{text-align:left;}
+  .step-head.step-sub + .creative-search{padding:10px 18px 14px; gap:12px;}
+  .step-head.step-sub + .creative-search + .media-grid-note-row{padding-bottom:8px;}
   .use-btn{border:none; background:none; color:var(--accent); cursor:pointer; font-size:12px; font-weight:500; padding:2px 8px;}
   .cc-multi-preview-group{margin-bottom:12px; border:2px dashed var(--line); border-radius:var(--radius-sm); padding:10px; transition:border-color .12s, background-color .12s;}
   .cc-multi-preview-group:last-child{margin-bottom:0;}
@@ -410,7 +419,8 @@
   .mgc-pick{border:1px solid var(--line); border-radius:12px; padding:10px;}
   .mgc-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px; max-height:340px; overflow:auto;}
   .mgc-th{border:2px solid transparent; border-radius:10px; padding:0; background:var(--bg); cursor:pointer; text-align:left; overflow:hidden; color:var(--ink);}
-  .mgc-th img{width:100%; height:90px; object-fit:cover; display:block;}
+  .mgc-th img{width:100%; height:130px; object-fit:contain; display:block; background:var(--neutral-bg);}
+  .mgc-th span.media-play{position:absolute; top:4px; left:4px; width:26px; height:26px; line-height:26px; padding:0; text-align:center; font-size:12px;}
   .mgc-th span{display:block; font-size:11px; padding:4px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .mgc-th.on{border-color:var(--accent, #2e7d32); box-shadow:0 0 0 2px rgba(46,125,50,.25);}
   .mgc-hlrow{display:flex; gap:8px; align-items:center; margin-top:8px;} .mgc-hlrow input{flex:1;} .mgc-hlrow{position:relative;} .mgc-hlin{position:relative; flex:1; display:flex;} .mgc-hlin input{width:100%; padding-right:38px;} .mgc-hlarrow{position:absolute; right:4px; top:50%; transform:translateY(-50%); border:0; background:transparent; color:var(--muted,#888); font-size:15px; cursor:pointer; padding:6px 9px; border-radius:6px;} .mgc-hlarrow:hover{background:var(--hover,rgba(128,128,128,.15)); color:var(--ink);}
@@ -811,15 +821,19 @@
   .ccgal-head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 18px;}
   .ccgal-head .assign-sheet-title{margin:0;}
   .ccgal-x{border:none; background:none; color:var(--muted); font-size:20px; cursor:pointer; line-height:1;}
-  .ccgal-folders{display:flex; flex-wrap:wrap; gap:8px; padding:0 18px;}
-  .ccgal-folders button{border:1px solid var(--line); background:var(--surface-raised); color:var(--ink); border-radius:999px; font:inherit; font-size:13px; font-weight:500; padding:7px 14px; cursor:pointer;}
-  .ccgal-folders button.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
-  .ccgal-folders small{opacity:.65; margin-left:4px;}
+  .ccgal-body{flex:1; min-height:0; display:grid; grid-template-columns:210px minmax(0,1fr); border-top:1px solid var(--line);}
+  .ccgal-body .ccgal-tree{max-height:none; min-height:0; padding:10px 8px;}
+  .ccgal-main{display:flex; flex-direction:column; min-height:0; gap:10px; padding-top:12px;}
+  .ccgal-scroll{flex:1; min-height:0; overflow:auto; padding-bottom:12px;}
+  .ccgal-sec-h{display:flex; align-items:center; gap:8px; padding:8px 18px 6px; font-size:13px;}
+  .ccgal-sec-h small{color:var(--muted);}
+  .ccgal-sec-h button{margin-left:auto;}
+  @media (max-width:720px){ .ccgal-body{grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);} .ccgal-body .ccgal-tree{max-height:132px; border-right:none; border-bottom:1px solid var(--line);} }
   .ccgal-tools{display:flex; gap:10px; padding:0 18px;}
   .ccgal-tools input{flex:1; min-width:0; border:1px solid var(--line); border-radius:var(--radius-sm); padding:9px 10px; font:inherit; font-size:13px; background:var(--bg); color:var(--ink);}
-  .ccgal-grid{flex:1; min-height:0; overflow:auto; align-content:start; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); padding:4px 18px 12px;}
+  .ccgal-grid{align-content:start; align-items:start; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); padding:4px 18px 12px;}
   .ccgal-grid .media-item{aspect-ratio:auto; display:block; height:max-content;}
-  .ccgal-grid .media-item img, .ccgal-grid .media-item video{aspect-ratio:1; height:auto;}
+  .ccgal-grid .media-item img, .ccgal-grid .media-item video{width:100%; height:auto; object-fit:contain; min-height:90px;}
   .ccgal-grid .media-item .media-name{position:static; background:none; color:var(--ink); font-size:11.5px; line-height:1.35; white-space:normal; word-break:break-word; padding:6px 7px;}
   .ccgal-grid .media-count{position:absolute; top:3px; left:3px; right:auto; bottom:auto;}
   .ccgal-foot{display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap; padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line);}
@@ -829,7 +843,17 @@
   #ccGalCampWrap[hidden]{display:none;}
   #galleryGrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));}
   #galleryGrid .media-item{aspect-ratio:auto; display:block;}
-  #galleryGrid .media-item img, #galleryGrid .media-item video{aspect-ratio:1; height:auto;}
+  #galleryGrid{align-items:start;}
+  #galleryGrid .media-item img, #galleryGrid .media-item video{width:100%; height:auto; object-fit:contain; min-height:90px;}
+  .media-item video.wait{aspect-ratio:4/5; background:var(--neutral-bg);}
+  .media-play{position:absolute; top:6px; right:6px; z-index:2; width:30px; height:30px; border:none; border-radius:999px; background:rgba(0,0,0,.66); color:#fff; font-size:13px; line-height:30px; padding:0; cursor:pointer;}
+  .media-play:hover{background:rgba(0,0,0,.9);}
+  .media-item.selected .media-play{right:30px;}
+  #logoGrid .media-play{display:none;}
+  .cc-multi-thumb .media-play{top:auto; bottom:30px; right:4px; width:24px; height:24px; line-height:24px; font-size:11px;}
+  .adprev-bar{display:flex; gap:10px; align-items:center; justify-content:center; flex-wrap:wrap; width:100%;}
+  .adprev-bar[hidden]{display:none;} .adprev-bar button{border:1px solid var(--line); background:var(--surface-raised); color:var(--ink); border-radius:var(--radius-sm); font:inherit; font-size:13px; padding:8px 14px; cursor:pointer;}
+  .adprev-bar button.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
   #galleryGrid .media-item .media-name{position:static; background:none; color:var(--ink); font-size:11.5px; line-height:1.35; white-space:normal; word-break:break-word; padding:6px 7px;}
   .tree-edit{flex:none; width:22px; height:22px; border:none; background:none; color:var(--muted); cursor:pointer; border-radius:6px; font-size:14px; line-height:1; padding:0;}
   .tree-edit:hover{background:var(--line); color:var(--ink);}
@@ -1213,9 +1237,13 @@
   <div class="assign-sheet" id="ccGalSheet" hidden>
     <div class="assign-sheet-card ccgal-card" role="dialog" aria-modal="true">
       <div class="ccgal-head"><div class="assign-sheet-title" id="ccGalTitle">Galeria</div><button type="button" class="ccgal-x" id="ccGalClose" title="Fechar">✕</button></div>
-      <div class="ccgal-folders" id="ccGalFolders"></div>
-      <div class="ccgal-tools"><input type="text" id="ccGalSearch" placeholder="Filtrar pelo nome/número…"><button type="button" class="gallery-action-btn" id="ccGalAll"></button></div>
-      <div class="media-grid ccgal-grid" id="ccGalGrid"></div>
+      <div class="ccgal-body">
+        <div class="gallery-tree ccgal-tree" id="ccGalFolders"></div>
+        <div class="ccgal-main">
+          <div class="ccgal-tools"><input type="text" id="ccGalSearch" placeholder="Filtrar pelo nome/número…"><button type="button" class="gallery-action-btn" id="ccGalAll"></button></div>
+          <div class="ccgal-scroll" id="ccGalGrid"></div>
+        </div>
+      </div>
       <div class="ccgal-foot"><span class="cell-muted" id="ccGalCount"></span><label id="ccGalCampWrap">Colocar na <select id="ccGalCamp"></select></label><button type="button" class="gallery-action-btn accent" id="ccGalAdd">Adicionar</button></div>
     </div>
   </div>
@@ -2315,7 +2343,7 @@
                 <div class="mgc-ch">Selecione quando exibir anúncios <span class="cell-muted" style="font-weight:400;font-size:12.5px;">— horário de Brasília</span></div>
                 <div class="mgc-radios"><label><input type="radio" name="ccSched" value="approved"> Quando aprovado</label><label><input type="radio" name="ccSched" value="time" checked> No horário</label></div>
                 <div class="mgc-dates" id="ccDates">
-                  <span class="cc-dpair"><span class="mgc-dl">Começar</span><span id="ccStartDate"></span><input type="time" id="ccStartTime" value="09:00" aria-label="Hora de início, Brasília"></span>
+                  <span class="cc-dpair"><span class="mgc-dl">Começar</span><span id="ccStartDate"></span><input type="time" id="ccStartTime" value="00:00" aria-label="Hora de início, Brasília"></span>
                   <span class="cc-dpair"><span class="mgc-dl">Fim</span><span id="ccEndDate"></span><input type="time" id="ccEndTime" value="23:59" aria-label="Hora de término, Brasília"></span>
                 </div>
                 <button type="button" class="mgc-dplink" id="ccDpLink">Defina o horário e os dias.</button>
@@ -2430,7 +2458,7 @@
             </div>
             <div class="table-scroll" id="presetsTableWrap"></div>
 
-            <div class="step-head" style="margin-top:8px;">
+            <div class="step-head step-sub">
               <div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem / vídeo do anúncio</span></div>
               <span class="step-desc">clique ou arraste o anúncio pro cartão da campanha, na lateral — dá pra repetir o mesmo</span>
             </div>
@@ -3416,7 +3444,7 @@
   const MGC_UTM_DEFAULT = 'ref_id=${CLICK_ID}&src={geo}&referrer={referrer}&cpc={click_price}&c={click_id}&sub1={campaign_id}&sub2={teaser_id}&sub3={widget_id}&sub4={category_id}&sub5={geo}&sub6={source}&sub7={source_id}&sub8={user_id}&sub9={geo_region}&sub10={referrer}&sub11={ifa}&sub12={gdpr}&sub13={gdpr_consent}&sub14={client_id}&sub15={title}&cost={click_price}';
   const MGC_STRAT = { targetCpa: ['CPA alvo', 'CPA alvo (USD por venda)'], manualBidding: ['Lance manual', 'Lance por clique (USD)'], maxConversions: ['Máx. conversões', 'Valor de referência (USD)'] };
   const mgc = {
-    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: '', autoShow: '', sched: 'approved', startDate: '', endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
+    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: '', autoShow: '', sched: 'time', startDate: '', dayPicked: false, endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   mgc.srcOpt = true;
@@ -3497,7 +3525,7 @@
   // "Quando aprovado" (or a start date of today or earlier) = no start date: the campaign goes up as soon as it is approved
   function mgcStartISO(){ return mgc.sched === 'time' && mgc.startDate && mgc.startDate > todayKeyBR() ? mgc.startDate + 'T00:00:00' + MGC_OFF : null; }
   function mgcEndISO(){ return mgc.sched === 'time' && mgc.endDate ? mgc.endDate + 'T23:59:59' + MGC_OFF : null; }
-  function mgcStartLabel(){ return mgc.sched === 'time' && mgc.startDate ? mgcDateBR(mgc.startDate) + (mgc.startDate <= todayKeyBR() ? ' (hoje)' : '') : 'Quando aprovado'; }
+  function mgcStartLabel(){ return mgc.sched === 'time' && mgc.startDate ? mgcDateBR(mgc.startDate) + (mgc.startDate <= todayKeyBR() ? ' (hoje)' : ' · 00:00') : 'Quando aprovado'; }
   function mgcEndLabel(){ return mgc.sched === 'time' && mgc.endDate ? mgcDateBR(mgc.endDate) : 'Sem data de término'; }
   // ---- date fields with a calendar pop-up (like the MGID dashboard) ----
   const MGC_CAL_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
@@ -3646,6 +3674,7 @@
     if (!mgc.conn || !conns.some(c => c.id === mgc.conn)) mgc.conn = conns[0].id;
     mgcAutoName();
     mgcFillShowName();
+    if (!mgc.dayPicked) mgc.startDate = shiftDateKey(todayKeyBR(), 1); // default: tomorrow 00:00, no end
     const countries = mgcDict('countries'), langs = mgcDict('languages');
     const chips = (list, key) => list.map(x => '<span class="rule-chip">' + ccEsc(x.name) + ' <button type="button" class="tb-x" data-mgc-del="' + key + '" data-id="' + x.id + '" title="Tirar">✕</button></span>').join(' ');
     if (!niches.length && !mgc.nicheReq) { mgc.nicheReq = true; loadNiches().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
@@ -3675,7 +3704,7 @@
       const folders = Array.from(new Set(libraryItems.filter(i => /^image\//.test(i.contentType || '')).map(i => i.category))).sort();
       const imgs = mgcImages();
       picker = '<div class="mgc-pick"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Galeria</b><select data-mgc="pickFolder">' + (mgc.niche ? '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta ' + ccEsc(folderPathLabel(mgcNicheFolder())) + '</option>' : '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta MGID</option>') + '<option value=""' + (mgc.pickFolder === '' ? ' selected' : '') + '>Todas as pastas</option>' + folders.map(f => '<option value="' + ccEsc(f) + '"' + (mgc.pickFolder === f ? ' selected' : '') + '>' + ccEsc(folderPathLabel(f)) + '</option>').join('') + '</select><span class="cell-muted">' + mgc.pickSel.length + ' marcada(s)</span><button type="button" class="pill small" data-mgc-act="pickall" title="Marcar todas as que aparecem">Marcar todas (' + imgs.length + ')</button><button type="button" class="rej-edit-btn" data-mgc-act="pickadd"' + (mgc.pickSel.length ? '' : ' disabled') + '>Adicionar</button><button type="button" class="budget-cancel" data-mgc-act="pickclose">Fechar</button></div>' +
-        (imgs.length ? '<div class="mgc-grid">' + imgs.map(i => '<button type="button" class="mgc-th' + (mgc.pickSel.indexOf(i.id) !== -1 ? ' on' : '') + (mgc.ads.some(a => a.imageId === i.id) ? ' added' : '') + '" data-mgc-pick="' + ccEsc(i.id) + '" title="' + ccEsc(i.name) + (mgc.ads.some(a => a.imageId === i.id) ? ' — já está nos anúncios' : '') + '">' + (mgc.ads.some(a => a.imageId === i.id) ? '<b class="mgc-thc">✓ ×' + mgc.ads.filter(a => a.imageId === i.id).length + '</b>' : '') + '<img src="' + ccEsc(LIBRARY_API + '/' + i.id + '/file') + '" alt="" loading="lazy"><span>' + ccEsc(i.name) + '</span></button>').join('') + '</div>' : '<div class="empty-state">Nenhuma imagem nessa pasta' + (mgc.pickFolder === '__niche' ? ' (' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '). Suba as imagens dessa pasta na Galeria de ads, ou escolha outra pasta acima.' : '.') + '</div>') + '</div>';
+        (imgs.length ? '<div class="mgc-grid">' + imgs.map(i => '<button type="button" class="mgc-th' + (mgc.pickSel.indexOf(i.id) !== -1 ? ' on' : '') + (mgc.ads.some(a => a.imageId === i.id) ? ' added' : '') + '" data-mgc-pick="' + ccEsc(i.id) + '" title="' + ccEsc(i.name) + (mgc.ads.some(a => a.imageId === i.id) ? ' — já está nos anúncios' : '') + '">' + (mgc.ads.some(a => a.imageId === i.id) ? '<b class="mgc-thc">✓ ×' + mgc.ads.filter(a => a.imageId === i.id).length + '</b>' : '') + '<img src="' + ccEsc(LIBRARY_API + '/' + i.id + '/file') + '" alt="" loading="lazy"><span class="media-play" role="button" title="Ver grande">⤢</span><span>' + ccEsc(i.name) + '</span></button>').join('') + '</div>' : '<div class="empty-state">Nenhuma imagem nessa pasta' + (mgc.pickFolder === '__niche' ? ' (' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '). Suba as imagens dessa pasta na Galeria de ads, ou escolha outra pasta acima.' : '.') + '</div>') + '</div>';
     }
     let result = '';
     if (mgc.result) {
@@ -3717,7 +3746,7 @@
           hlLines.map((t, i) => '<div class="mgc-hlrow"><div class="mgc-hlin"><input type="text" data-mgc-hli="' + i + '" value="' + ccEsc(t) + '" maxlength="200" placeholder="' + (i === 0 ? 'Título do anúncio (ou escolha na setinha)' : 'Outro título') + '" autocomplete="off"><button type="button" class="mgc-hlarrow" data-mgc-hlarrow="' + i + '" title="Escolher entre os títulos salvos" aria-label="Títulos salvos">▾</button></div>' + (hlLines.length > 1 ? '<button type="button" class="budget-cancel" data-mgc-hlrm="' + i + '" title="Tirar este título">✕</button>' : '') + '</div>').join('') +
           '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'com mais de um, os títulos são distribuídos nos anúncios (ou combinados com cada imagem)' : 'este título vai em todos os anúncios — use "+ Adicionar título" para testar mais de um') + '</span></div></div>' +
           '<div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
-        '<div class="step-head" style="margin-top:8px;"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
+        '<div class="step-head step-sub"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
         '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
         '<div class="mgc-ads">' + picker + (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
     const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div id="mgcProg">' + mgcProgHtml() + '</div><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div>' + selCard + '</div></aside>';
@@ -4025,11 +4054,11 @@
       const v = (kind === 'start' ? mgc.startDate : mgc.endDate) || (kind === 'end' && mgc.startDate) || todayKeyBR(), [y, m] = v.split('-').map(Number);
       mgc.cal = { kind, y, m: m - 1 }; mgcPaint();
     }));
-    root.querySelectorAll('[data-mgc-dfx]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); if (b.dataset.mgcDfx === 'start') mgc.startDate = ''; else mgc.endDate = ''; mgc.cal = null; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-dfx]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); if (b.dataset.mgcDfx === 'start') { mgc.startDate = ''; mgc.dayPicked = true; } else mgc.endDate = ''; mgc.cal = null; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-cnav]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); const c = mgc.cal, n = c.m + (+b.dataset.mgcCnav); c.y += Math.floor(n / 12); c.m = ((n % 12) + 12) % 12; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-cday]').forEach(b => b.addEventListener('click', (e) => {
       e.stopPropagation(); const k = b.dataset.mgcCday;
-      if (mgc.cal.kind === 'start') { mgc.startDate = k; if (mgc.endDate && mgc.endDate < k) mgc.endDate = k; } else mgc.endDate = k;
+      if (mgc.cal.kind === 'start') { mgc.dayPicked = true; mgc.startDate = k; if (mgc.endDate && mgc.endDate < k) mgc.endDate = k; } else mgc.endDate = k;
       mgc.cal = null; mgcPaint();
     }));
     root.querySelectorAll('[data-mgc-dp]').forEach(b => b.addEventListener('click', () => { mgc.dpOpen = !mgc.dpOpen; mgcPaint(); }));
@@ -5125,15 +5154,32 @@
   }
 
   // click an ad's picture (Campanhas > Anúncios, MGID anúncios): see the image, or play the video, big
-  function adPreviewOpen(src, isVideo, title){
+  function adPreviewBar(box){
+    const o = box.apOpts, bar = box.querySelector('.adprev-bar');
+    bar.hidden = !o || !(o.prev || o.mark);
+    if (!o) return;
+    bar.querySelector('[data-ap="prev"]').hidden = !o.prev; bar.querySelector('[data-ap="next"]').hidden = !o.next;
+    const m = bar.querySelector('[data-ap="mark"]'); m.hidden = !o.mark;
+    if (o.mark) { m.textContent = o.mark.on() ? '✓ Marcado' : 'Marcar este'; m.classList.toggle('on', o.mark.on()); }
+  }
+  function adPreviewOpen(src, isVideo, title, opts){
     let box = document.getElementById('adPrev');
     if (!box) {
       box = document.createElement('div'); box.id = 'adPrev'; box.className = 'adprev'; box.hidden = true;
-      box.innerHTML = '<div class="adprev-card" role="dialog" aria-modal="true"><div class="adprev-title"></div><div class="adprev-media"></div><button type="button" class="assign-sheet-close adprev-close">Fechar</button></div>';
+      box.innerHTML = '<div class="adprev-card" role="dialog" aria-modal="true"><div class="adprev-title"></div><div class="adprev-media"></div><div class="adprev-bar" hidden><button type="button" data-ap="prev">‹ Anterior</button><button type="button" data-ap="mark"></button><button type="button" data-ap="next">Próximo ›</button></div><button type="button" class="assign-sheet-close adprev-close">Fechar</button></div>';
       document.body.appendChild(box);
-      box.addEventListener('click', (e) => { if (e.target === box || e.target.classList.contains('adprev-close')) adPreviewClose(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) adPreviewClose(); });
+      box.addEventListener('click', (e) => {
+        if (e.target === box || e.target.classList.contains('adprev-close')) { adPreviewClose(); return; }
+        const b = e.target.closest('[data-ap]'); if (!b || !box.apOpts) return;
+        if (b.dataset.ap === 'mark') { box.apOpts.mark.toggle(); adPreviewBar(box); } else box.apOpts[b.dataset.ap]();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (box.hidden) return;
+        if (e.key === 'Escape') adPreviewClose();
+        else if (box.apOpts && e.target.tagName !== 'VIDEO' && (e.key === 'ArrowLeft' && box.apOpts.prev || e.key === 'ArrowRight' && box.apOpts.next)) box.apOpts[e.key === 'ArrowLeft' ? 'prev' : 'next']();
+      });
     }
+    box.apOpts = opts || null; adPreviewBar(box);
     box.querySelector('.adprev-title').textContent = title || '';
     box.querySelector('.adprev-media').innerHTML = isVideo ? '<video src="' + ccEsc(src) + '" controls autoplay playsinline></video>' : '<img src="' + ccEsc(src) + '" alt="">';
     box.hidden = false;
@@ -7801,9 +7847,11 @@
   let languageSel = ['en_us'];
   let networkSel = ['all'];
   // The chosen days are stored as real dates (YYYY-MM-DD), never as "today + N": a form left open across midnight must not move the campaign by a day.
-  let startDayKey = todayKeyBR();
-  let endDayKey = todayKeyBR();   // null = no end
+  // default for every campaign: starts tomorrow 00:00 (Brasília), no end. Only a preset saved by the user changes it.
+  let startDayKey = shiftDateKey(todayKeyBR(), 1);
+  let endDayKey = null;   // null = no end
   let ccSched = 'time', ccCal = null; // 'approved' = start as soon as NewsBreak approves; ccCal = open calendar
+  let ccStartOffset = 1; // days from today, kept while the date is not hand-picked (page open across midnight)
 
   let mediaSearchQuery = '';
   let galleryOpenFolder = (function(){ const v = loadPref('galleryOpenFolder', '__root__'); return v === '__root__' ? null : v; })();
@@ -7916,8 +7964,8 @@
   let nichePresets = {};
   // Defaults used until the user saves their own preset for the niche.
   const DEFAULT_NICHE_PRESETS = {
-    ED: { gender: ['male'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['APP_AND_WEB_UNLIMITED'], budget: 200, startTime: '09:00', endTime: '23:59', tz: 'brt', brandName: 'USA DAY' },
-    HL: { gender: ['female'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['NEWSBREAK'], budget: 200, startTime: '09:00', noEnd: true, tz: 'brt', brandName: 'Hair Loss Institute' },
+    ED: { gender: ['male'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['APP_AND_WEB_UNLIMITED'], budget: 200, brandName: 'USA DAY' },
+    HL: { gender: ['female'], age: ['31-44', '45-64', '65+'], language: ['en_us'], network: ['all'], platforms: ['NEWSBREAK'], budget: 200, brandName: 'Hair Loss Institute' },
   };
 
   function loadNichePresets(){
@@ -7931,6 +7979,9 @@
   function applyNichePreset(niche){
     const p = nichePresetFor(niche);
     const note = document.getElementById('ccNicheNote');
+    ccDefaultSchedule();
+    if (p) ccPresetSchedule(p);
+    ccRenderCrono();
     if (!p) { note.textContent = 'Sem preset pra ' + niche + ' ainda — monte a configuração e use "Salvar como preset do nicho".'; return; }
     if (p.gender) setArr(genderSel, p.gender);
     if (p.age) setArr(ageSel, p.age);
@@ -7941,15 +7992,6 @@
     if (p.s) document.getElementById('ccS').value = String(p.s);
     if (typeof p.mirror === 'boolean') document.getElementById('ccMirror').checked = p.mirror;
     if (p.budget) document.getElementById('ccBudget').value = String(p.budget);
-    const brt = (t, isEnd) => p.tz === 'brt' ? t : ccPtToBrt(t, isEnd);
-    ccSched = p.sched === 'approved' ? 'approved' : 'time';
-    if (p.startTime) document.getElementById('ccStartTime').value = brt(p.startTime, false);
-    if (p.noEnd) {
-      endDayKey = null;
-    } else if (p.endTime) {
-      if (endDayKey === null) endDayKey = startDayKey > todayKeyBR() ? startDayKey : todayKeyBR();
-      document.getElementById('ccEndTime').value = brt(p.endTime, true);
-    }
     let brand = p.brandName || '';
     let logoId = p.logoLibraryId || null;
     if (p.brandName && !logoId) {
@@ -7976,7 +8018,8 @@
       platforms: platformSel.slice(), c: ccC(), s: ccS(), mirror: ccMirrorOn(),
       budget: parseFloat(g('ccBudget').value) || 200,
       startTime: g('ccStartTime').value || '00:00',
-      endTime: g('ccEndTime').value || '23:59', noEnd: endDayKey === null, sched: ccSched, tz: 'brt',
+      endTime: g('ccEndTime').value || '23:59', noEnd: endDayKey === null, sched: ccSched, schedV: 2,
+      startOffset: ccDaysFromToday(startDayKey), endOffset: endDayKey === null ? null : ccDaysFromToday(endDayKey),
       brandName: g('ccBrandDefault').value.trim(), logoLibraryId: selectedLogoLibraryId,
     };
   }
@@ -8487,10 +8530,32 @@
     el.textContent = item ? item.name : 'Nenhum selecionado';
   }
 
+  function mediaPlayBtn(isVideo){ return '<button type="button" class="media-play" draggable="false" title="' + (isVideo ? 'Tocar o vídeo' : 'Ver grande') + '" aria-label="' + (isVideo ? 'Tocar o vídeo' : 'Ver grande') + '">' + (isVideo ? '▶' : '⤢') + '</button>'; }
+  // videos only start downloading when their card is on screen (a folder can hold dozens of heavy files)
+  const mediaSeen = 'IntersectionObserver' in window ? new IntersectionObserver((list) => list.forEach(x => { if (x.isIntersecting) { mediaSeen.unobserve(x.target); mediaLoad(x.target); } }), { rootMargin: '200px' }) : null;
+  function mediaLoad(v){ v.addEventListener('loadeddata', () => v.classList.remove('wait'), { once: true }); v.src = v.dataset.src; v.removeAttribute('data-src'); }
+  new MutationObserver((muts) => muts.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; (n.matches('video[data-src]') ? [n] : Array.from(n.querySelectorAll('video[data-src]'))).forEach(v => { if (mediaSeen) mediaSeen.observe(v); else mediaLoad(v); }); }))).observe(document.body, { childList: true, subtree: true });
+  // ▶ / ⤢ on a card: the ad big, in its own format, with ‹ › to go through the ones on screen
+  function mediaPreview(ids, i, where){
+    const it = libraryItems.find(x => x.id === ids[i]); if (!it) return;
+    const isVideo = (it.contentType || '').indexOf('video') === 0, go = (d) => mediaPreview(ids, (i + d + ids.length) % ids.length, where);
+    adPreviewOpen(LIBRARY_API + '/' + it.id + '/file', isVideo, it.name + (ids.length > 1 ? '  ·  ' + (i + 1) + ' de ' + ids.length : ''), {
+      prev: ids.length > 1 ? () => go(-1) : null, next: ids.length > 1 ? () => go(1) : null,
+      mark: where === 'ccGalGrid' ? { on: () => ccGalSel.indexOf(it.id) !== -1, toggle: () => ccGalToggle(it.id) } : null,
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.media-play'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); // never selects / adds the card
+    const item = b.closest('.media-item, .mgc-th'), wrap = item.closest('#ccGalGrid, #galleryGrid, #mediaGrid, .mgc-grid') || item.parentNode;
+    const items = Array.from(wrap.querySelectorAll('.media-item, .mgc-th'));
+    mediaPreview(items.map(n => n.dataset.id || n.dataset.mgcPick), items.indexOf(item), wrap.id);
+  }, true);
+
   function mediaItemHtml(it, selectedId){
     const isVideo = (it.contentType || '').indexOf('video') === 0;
     const fileUrl = LIBRARY_API + '/' + it.id + '/file';
-    const media = isVideo ? '<video src="' + fileUrl + '" muted></video>' : '<img src="' + fileUrl + '" loading="lazy">';
+    const media = (isVideo ? '<video class="wait" data-src="' + fileUrl + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + fileUrl + '" loading="lazy">') + mediaPlayBtn(isVideo);
     const isSel = Array.isArray(selectedId) ? selectedId.indexOf(it.id) !== -1 : selectedId === it.id;
     const uploadedDate = it.uploadedAt ? new Date(it.uploadedAt).toLocaleDateString('pt-BR') : '';
     const badge = isSel ? '<div class="media-check">✓</div>' : '';
@@ -8875,32 +8940,60 @@
     const q = document.getElementById('ccGalSearch').value.trim().toLowerCase();
     return ccGalItems(ccGalFolder).filter(it => !q || it.name.toLowerCase().indexOf(q) !== -1).slice().reverse();
   }
+  const ccGalMulti = () => ccC() > 1 && !ccMirrorOn();
+  // check marks, counters and buttons only: the cards are not rebuilt, so videos keep playing / loaded
+  function ccGalMarks(){
+    const el = (id) => document.getElementById(id), shown = ccGalShown(), n = ccGalSel.length;
+    el('ccGalGrid').querySelectorAll('.media-item').forEach(node => {
+      const order = ccGalSel.indexOf(node.dataset.id);
+      let badge = node.querySelector('.media-check');
+      node.classList.toggle('selected', order !== -1);
+      if (order === -1) { if (badge) badge.remove(); return; }
+      if (!badge) { badge = document.createElement('div'); badge.className = 'media-check'; node.appendChild(badge); }
+      badge.textContent = String(order + 1); // the order they will go in
+    });
+    el('ccGalGrid').querySelectorAll('[data-gsec]').forEach(b => {
+      const ids = Array.from(b.closest('.ccgal-sec').querySelectorAll('.media-item')).map(x => x.dataset.id);
+      b.textContent = ids.every(id => ccGalSel.indexOf(id) !== -1) ? 'Desmarcar pasta' : 'Marcar pasta';
+    });
+    const allOn = shown.length && shown.every(it => ccGalSel.indexOf(it.id) !== -1);
+    el('ccGalAll').textContent = (allOn ? 'Desmarcar todos' : 'Marcar todos') + ' (' + shown.length + ')';
+    el('ccGalAll').disabled = !shown.length;
+    el('ccGalCount').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : 'clique nos anúncios pra marcar · ▶ pra ver';
+    el('ccGalAdd').disabled = !n;
+    el('ccGalAdd').textContent = n ? 'Adicionar ' + n + (ccGalMulti() ? '' : ' à campanha') : 'Adicionar';
+  }
+  function ccGalToggle(id){ const i = ccGalSel.indexOf(id); if (i === -1) ccGalSel.push(id); else ccGalSel.splice(i, 1); ccGalMarks(); }
   function renderCcGal(){
     const root = ccGalRoot(), el = (id) => document.getElementById(id);
     ccEnsureCards();
     const folders = [root].concat(folderList().filter(c => c !== 'logo' && c !== root && (!root || c.indexOf(root + '/') === 0)));
-    el('ccGalFolders').innerHTML = folders.map(c => '<button type="button" data-gf="' + c + '" class="' + (c === ccGalFolder ? 'on' : '') + '">' +
-      ccEsc(c === root ? 'Tudo' + (selectedNiche ? ' de ' + nicheLabel(selectedNiche) : '') : folderPathLabel(root ? c.slice(root.length + 1) : c)) + '<small>' + ccGalItems(c).length + '</small></button>').join('');
-    el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; renderCcGal(); }));
-    const multi = ccC() > 1 && !ccMirrorOn();
+    const depth = (c) => c === root ? 0 : (root ? c.slice(root.length + 1) : c).split('/').length;
+    el('ccGalFolders').innerHTML = folders.map(c => '<div class="tree-row' + (c === ccGalFolder ? ' active' : '') + '" data-gf="' + ccEsc(c) + '" style="padding-left:' + (8 + depth(c) * 16) + 'px">' + FOLDER_SVG +
+      '<span class="tree-name">' + ccEsc(c === root ? 'Tudo' + (selectedNiche ? ' de ' + nicheLabel(selectedNiche) : '') : folderLabel(c)) + '</span><span class="tree-count">' + ccGalItems(c).length + '</span></div>').join('');
+    el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
+    const multi = ccGalMulti();
     el('ccGalCampWrap').hidden = !multi;
     const target = multi ? Number(el('ccGalCamp').value || ccActiveCard) : ccActiveCard;
     const shown = ccGalShown(), grid = el('ccGalGrid'), scroll = grid.scrollTop;
-    grid.innerHTML = shown.length ? shown.map(it => mediaItemHtml(it, ccGalSel).replace('<video ', '<video preload="metadata" ')).join('') : '<div class="empty-state">Nenhum anúncio aqui.' + (selectedNiche ? ' Suba os arquivos na Galeria, na pasta ' + selectedNiche + '.' : '') + '</div>';
+    // one section per folder, in the same order as the tree
+    const groups = folders.concat(shown.map(it => itemCategory(it)).filter(c => folders.indexOf(c) === -1)).filter((c, i, a) => a.indexOf(c) === i)
+      .map(c => ({ c, items: shown.filter(it => itemCategory(it) === c) })).filter(g => g.items.length);
+    const name = (c) => c === root ? 'Fora de leva' : folderPathLabel(root && c.indexOf(root + '/') === 0 ? c.slice(root.length + 1) : c);
+    grid.innerHTML = shown.length ? groups.map(g => '<div class="ccgal-sec">' + (groups.length > 1 ? '<div class="ccgal-sec-h"><b>' + ccEsc(name(g.c)) + '</b><small>' + g.items.length + '</small><button type="button" class="select-all-btn" data-gsec></button></div>' : '') +
+      '<div class="media-grid ccgal-grid">' + g.items.map(it => mediaItemHtml(it, ccGalSel)).join('') + '</div></div>').join('') : '<div class="empty-state">Nenhum anúncio aqui.' + (selectedNiche ? ' Suba os arquivos na Galeria, na pasta ' + selectedNiche + '.' : '') + '</div>';
     grid.querySelectorAll('.media-item').forEach(node => {
-      const id = node.dataset.id, order = ccGalSel.indexOf(id), used = ccAdCount(id, target);
-      if (order !== -1) node.querySelector('.media-check').textContent = String(order + 1); // the order they will go in
+      const id = node.dataset.id, used = ccAdCount(id, target);
       if (used) { const b = document.createElement('div'); b.className = 'media-count'; b.textContent = 'já ×' + used; node.appendChild(b); }
-      node.addEventListener('click', () => { const i = ccGalSel.indexOf(id); if (i === -1) ccGalSel.push(id); else ccGalSel.splice(i, 1); renderCcGal(); });
+      node.addEventListener('click', () => ccGalToggle(id));
     });
+    grid.querySelectorAll('[data-gsec]').forEach(b => b.addEventListener('click', () => {
+      const ids = Array.from(b.closest('.ccgal-sec').querySelectorAll('.media-item')).map(x => x.dataset.id), allOn = ids.every(id => ccGalSel.indexOf(id) !== -1);
+      if (allOn) ccGalSel = ccGalSel.filter(id => ids.indexOf(id) === -1); else ids.forEach(id => { if (ccGalSel.indexOf(id) === -1) ccGalSel.push(id); });
+      ccGalMarks();
+    }));
     grid.scrollTop = scroll;
-    const allOn = shown.length && shown.every(it => ccGalSel.indexOf(it.id) !== -1);
-    el('ccGalAll').textContent = (allOn ? 'Desmarcar todos' : 'Marcar todos') + ' (' + shown.length + ')';
-    el('ccGalAll').disabled = !shown.length;
-    const n = ccGalSel.length;
-    el('ccGalCount').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : 'clique nos anúncios pra marcar';
-    el('ccGalAdd').disabled = !n;
-    el('ccGalAdd').textContent = n ? 'Adicionar ' + n + (multi ? '' : ' à campanha') : 'Adicionar';
+    ccGalMarks();
   }
   function ccGalOpen(){
     ccEnsureCards();
@@ -8915,13 +9008,13 @@
   document.getElementById('ccGalBtn').addEventListener('click', ccGalOpen);
   document.getElementById('ccGalClose').addEventListener('click', ccGalClose);
   document.getElementById('ccGalSheet').addEventListener('click', (e) => { if (e.target.id === 'ccGalSheet') ccGalClose(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('ccGalSheet').hidden) ccGalClose(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('ccGalSheet').hidden && !(document.getElementById('adPrev') && !document.getElementById('adPrev').hidden)) ccGalClose(); });
   document.getElementById('ccGalSearch').addEventListener('input', renderCcGal);
   document.getElementById('ccGalCamp').addEventListener('change', renderCcGal);
   document.getElementById('ccGalAll').addEventListener('click', () => {
     const ids = ccGalShown().map(it => it.id), allOn = ids.every(id => ccGalSel.indexOf(id) !== -1);
     if (allOn) ccGalSel = ccGalSel.filter(id => ids.indexOf(id) === -1); else ids.forEach(id => { if (ccGalSel.indexOf(id) === -1) ccGalSel.push(id); });
-    renderCcGal();
+    ccGalMarks();
   });
   document.getElementById('ccGalAdd').addEventListener('click', () => {
     if (!ccGalSel.length) return;
@@ -9401,7 +9494,7 @@ function ccPreviewLines(adsets, nameOf){
   function ccThumbHtml(it, id, ci, qty){
     const isVideo = (it.contentType || '').indexOf('video') === 0;
     const fileUrl = LIBRARY_API + '/' + it.id + '/file';
-    const media = isVideo ? '<video src="' + fileUrl + '" muted></video>' : '<img src="' + fileUrl + '" loading="lazy" draggable="false">';
+    const media = (isVideo ? '<video class="wait" data-src="' + fileUrl + '#t=0.1" muted playsinline preload="metadata"></video>' : '<img src="' + fileUrl + '" loading="lazy" draggable="false">') + mediaPlayBtn(isVideo);
     return '<div class="media-item cc-multi-thumb" draggable="true" data-id="' + it.id + '">' + media +
       '<div class="cc-thumb-num">' + ccEsc(it.name) + '</div>' +
       '<button type="button" class="cc-thumb-x" data-card="' + ci + '" data-gdel="' + id + '" title="Tirar este anúncio">×</button>' +
@@ -9837,13 +9930,22 @@ function ccPreviewLines(adsets, nameOf){
   function ccHasEnd(){ return ccSched === 'time' && endDayKey !== null; }
   function ccStartEpoch(){ return ccSched === 'approved' ? Math.floor(Date.now() / 1000) : brtEpoch(startDayKey, ccStartStr()); }
   function ccEndEpoch(){ return ccHasEnd() ? brtEpoch(endDayKey, ccEndStr()) : null; }
-  // presets saved before the form moved to Brasília time hold Pacific clocks: same instant, written in Brasília
-  function ccPtToBrt(t, isEnd){
-    if (!isEnd && t === '00:00') return '00:00'; // it meant "start of the day"
-    const [h, m] = t.split(':').map(Number);
-    let b = h + ccBrtShift();
-    if (b >= 24) { if (isEnd) return '23:59'; b -= 24; }
-    return ccPad2(b) + ':' + ccPad2(m);
+  function ccDaysFromToday(dayKey){ return Math.max(0, Math.round((Date.parse(dayKey) - Date.parse(todayKeyBR())) / 86400000)); }
+  function ccDefaultSchedule(){
+    ccSched = 'time'; ccCal = null; ccStartOffset = 1; startDayKey = shiftDateKey(todayKeyBR(), 1); endDayKey = null;
+    document.getElementById('ccStartTime').value = '00:00'; document.getElementById('ccEndTime').value = '23:59';
+  }
+  // only presets saved from this version on carry a schedule; older ones keep the default
+  function ccPresetSchedule(p){
+    if (p.schedV !== 2) return;
+    ccSched = p.sched === 'approved' ? 'approved' : 'time';
+    ccStartOffset = p.startOffset >= 0 ? p.startOffset : 1;
+    startDayKey = shiftDateKey(todayKeyBR(), ccStartOffset);
+    if (p.startTime) document.getElementById('ccStartTime').value = p.startTime;
+    if (!p.noEnd && p.endTime) {
+      endDayKey = shiftDateKey(todayKeyBR(), Math.max(ccStartOffset, p.endOffset >= 0 ? p.endOffset : ccStartOffset));
+      document.getElementById('ccEndTime').value = p.endTime;
+    }
   }
 
   // Spelled-out moment for the summary: weekday + date + Brasília clock, then the NewsBreak (Pacific) clock, relative day and countdown.
@@ -9861,7 +9963,7 @@ function ccPreviewLines(adsets, nameOf){
   }
   // a form left open across midnight: relabel Hoje/Amanhã and re-check the chosen days, never move them
   let ccSeenToday = todayKeyBR();
-  setInterval(() => { const t = todayKeyBR(); if (t !== ccSeenToday) { ccSeenToday = t; ccRenderCrono(); renderCcSummary(); } else ccRenderWhen(); }, 20000);
+  setInterval(() => { const t = todayKeyBR(); if (t !== ccSeenToday) { ccSeenToday = t; if (ccStartOffset !== null) { startDayKey = shiftDateKey(t, ccStartOffset); if (endDayKey !== null && endDayKey < startDayKey) endDayKey = startDayKey; } ccRenderCrono(); renderCcSummary(); } else ccRenderWhen(); }, 20000);
 
   // when it goes up and when it ends, spelled out (also refreshed on a timer so the countdown stays true)
   function ccRenderWhen(){
@@ -9985,7 +10087,7 @@ function ccPreviewLines(adsets, nameOf){
       if (nav) { const d = new Date(Date.UTC(ccCal.y, ccCal.m + Number(nav.dataset.ccCnav), 1)); ccCal.y = d.getUTCFullYear(); ccCal.m = d.getUTCMonth(); ccRenderCrono(); return; }
       const day = e.target.closest('[data-cc-cday]');
       if (day) {
-        if (ccCal.kind === 'start') { startDayKey = day.dataset.ccCday; if (endDayKey !== null && endDayKey < startDayKey) endDayKey = startDayKey; } else endDayKey = day.dataset.ccCday;
+        if (ccCal.kind === 'start') { ccStartOffset = null; startDayKey = day.dataset.ccCday; if (endDayKey !== null && endDayKey < startDayKey) endDayKey = startDayKey; } else endDayKey = day.dataset.ccCday;
         ccCal = null; ccRenderCrono(); renderCcSummary(); return;
       }
       if (e.target.closest('[data-cc-dfx]')) { endDayKey = null; ccCal = null; ccRenderCrono(); renderCcSummary(); return; }
