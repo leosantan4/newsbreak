@@ -5429,10 +5429,14 @@
     const detail = dayRows.map(d => byDay[d]).filter(r => r && moved(r)).map(r => Object.assign({}, r, { label: fmtDateShort(r.key), sub: WEEK[new Date(r.key + 'T12:00:00Z').getUTCDay()] }));
 
     const read = Object.keys(D.sales).filter(k => dashSrc === 'all' || dashSrc === k), rtOff = read.filter(k => D.sales[k].revenueSource !== 'redtrack');
-    const rtBroken = read.some(k => D.sales[k].rtConnected && D.sales[k].revenueSource !== 'redtrack');
+    const rtBroken = rtOff.filter(k => D.sales[k].rtConnected);
     const rtReading = rtOff.some(k => /ainda lendo/.test(D.sales[k].rtError || ''));
-    const origin = !read.length ? '' : rtReading ? '<div class="dash-note warn">Seu painel RedTrack ainda está lendo os dias anteriores. A tela se atualiza sozinha.</div>' : !rtOff.length ? '<div class="dash-note">Vendas e faturamento: RedTrack' + (read.some(k => D.sales[k].rtError) ? ' (última leitura; ele não respondeu agora)' : '') + '.</div>'
-      : '<div class="dash-note warn">Vendas e faturamento vindo do pixel (' + rtOff.map(DASH_SRC_NAME).join(' e ') + '), não do RedTrack: ' + (rtBroken ? 'ele não respondeu agora.' : 'ele não está ligado aqui. <button type="button" class="select-all-btn" data-dash-rt>Ligar o RedTrack</button>') + '</div>';
+    const from = k => D.sales[k].revenueSource === 'redtrack' ? 'pelo RedTrack' : k === 'mgid' ? 'pelo próprio MGID, sem valor' : 'pelo pixel';
+    const where = read.map(k => DASH_SRC_NAME(k) + ' ' + from(k)).join(' · ') + (read.some(k => D.sales[k].revenueSource === 'redtrack' && D.sales[k].rtError) ? ' (última leitura; o RedTrack não respondeu agora)' : '');
+    const origin = !read.length ? '' : rtReading ? '<div class="dash-note warn">Seu painel RedTrack ainda está lendo os dias anteriores. A tela se atualiza sozinha.</div>'
+      : rtBroken.length ? '<div class="dash-note warn">Vendas: ' + where + '. O RedTrack não respondeu agora.</div>'
+      : rtOff.indexOf('mgid') !== -1 ? '<div class="dash-note warn">Vendas: ' + where + '. <button type="button" class="select-all-btn" data-dash-rt>Ligar o meu painel RedTrack</button></div>'
+      : '<div class="dash-note">Vendas: ' + where + '.</div>';
     const html = origin + notes + miniHtml + goals + charts + hours + middle +
       dashPanel('Por fonte', dashTable('Fonte', srcRows)) +
       dashPanel('Por nicho', dashTable('Nicho', nicheRows)) +
@@ -7150,7 +7154,7 @@
         '<button type="button" data-integ-test="' + ccEsc(tool.integKey) + '"' + (i.source ? '' : ' disabled') + '>Testar</button>' +
         (i.source === 'app' ? '<button type="button" class="danger" data-integ-del="' + ccEsc(tool.integKey) + '">Remover</button>' : '') +
         '<span class="cell-muted integ-res" data-integ-res="' + ccEsc(tool.integKey) + '"></span></div></div>' +
-        '<div class="integ-note">' + (tool.integKey === 'RT_MIRROR_URL' ? 'O sistema só lê as vendas do seu painel, pelo ID da campanha (sub1). O link fica guardado no servidor e não aparece de novo na tela.' : 'Por enquanto o app usa uma conta de ' + ccEsc(tool.name) + '. Várias contas entram quando o painel precisar somar mais de uma.') + '</div>';
+        '<div class="integ-note">' + (tool.integKey === 'RT_MIRROR_URL' ? 'Usado só para o MGID, que manda a venda sem o valor: o sistema lê as vendas do seu painel pelo ID da campanha (sub1). O NewsBreak continua pelo pixel. O link fica guardado no servidor e não aparece de novo na tela.' : 'Por enquanto o app usa uma conta de ' + ccEsc(tool.name) + '. Várias contas entram quando o painel precisar somar mais de uma.') + '</div>';
     }
     el.innerHTML = head + '<div class="integ-status">' + '<span class="rule-chip ' + st.cls + '">' + ccEsc(st.txt) + '</span></div>' + body;
     const host = document.getElementById('integContasHost');
