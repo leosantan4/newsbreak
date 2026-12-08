@@ -9829,7 +9829,8 @@
   }
   function loadCcLinks(){
     return fetch(LINKS_API, { cache: 'no-store' }).then(r => r.json()).then(json => {
-      ccLinks = json.links || {};
+      if (!json || !json.links) return; // an error answer never empties what is on screen
+      ccLinks = json.links;
       renderAccountCards();
       renderLinksManager();
     }).catch(() => {});
@@ -9839,7 +9840,7 @@
     return fetch(LINKS_API, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY },
       body: JSON.stringify({ adAccountId: acc.id, accountKey: acc.accountKey, accountName: acc.name, url: urlVal }),
-    }).then(r => r.json()).then(json => { if (!json || !json.links) throw new Error((json && (json.detail || json.error)) || 'o servidor não respondeu'); ccLinks = json.links; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
+    }).then(r => r.text()).then(t => { let json = null; try { json = JSON.parse(t); } catch (e) {} if (!json || !json.links) throw new Error((json && (json.detail || json.error)) || t || 'o servidor não respondeu'); ccLinks = json.links; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
   }
 
   // ---- Sub-contas (multi-seleção pra espelhar campanha), cada card já traz o link ----
@@ -10291,7 +10292,7 @@ function ccPreviewLines(adsets, nameOf){
   const linkUrlOk = (u) => /^https?:\/\/\S+\.\S+/i.test(String(u || '').trim());
   function deleteLinkKey(key){
     return fetch(LINKS_API + '/' + encodeURIComponent(key), { method: 'DELETE', headers: { 'X-Access-Key': COSTS_API_KEY } })
-      .then(r => r.json()).then(json => { ccLinks = json.links || {}; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
+      .then(r => r.json()).then(json => { if (!json || !json.links) return; ccLinks = json.links; renderAccountCards(); renderLinksManager(); renderCcSummary(); });
   }
   // the Links screen lists the NewsBreak ad accounts plus the connected MGID accounts (their links live under "MGID:<connection id>")
   // Links das contas shows one traffic source at a time (the same source pills as the other screens)

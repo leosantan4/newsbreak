@@ -3349,7 +3349,12 @@ async function handleRequest(request, env) {
       if (!adAccountId || !linkUrl) return json({ error: "invalid_fields" }, 400, origin);
       // numeric keys are NewsBreak ad accounts (MGID links are "MGID:..." and have another shape)
       const linkBad = /^\d+(#.*)?$/.test(String(adAccountId)) ? nbLinkProblem(linkUrl) : "";
-      if (linkBad) return json({ error: "invalid_nb_link", detail: "Link recusado: " + linkBad }, 400, origin);
+      // plain text on purpose: a page opened before the lock reads the answer as JSON, so this makes it fail cleanly
+      // instead of emptying its list (or deleting the old key when the niche was changed in the same edit)
+      if (linkBad) {
+        const refused = json({}, 400, origin);
+        return new Response("Link recusado: " + linkBad, { status: 400, headers: { ...Object.fromEntries(refused.headers), "Content-Type": "text/plain; charset=utf-8" } });
+      }
       const links = await loadLinks(env);
       links[adAccountId] = { accountKey, accountName, url: linkUrl, updatedAt: new Date().toISOString() };
       await saveLinks(env, links);
