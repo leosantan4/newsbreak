@@ -8688,6 +8688,7 @@
     }).then(r => r.json()).then(json => {
       nichePresets = json.presets || nichePresets;
       note.textContent = 'Preset do nicho ' + nicheLabel(selectedNiche) + ' salvo.';
+      const shown = note.textContent; setTimeout(() => { if (note.textContent === shown) note.textContent = ''; }, 2500); // just a quick confirmation, it does not stay
     }).catch(() => { note.textContent = 'Falhou — tenta de novo.'; });
   });
 
