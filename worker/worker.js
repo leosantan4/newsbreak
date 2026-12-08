@@ -1494,7 +1494,9 @@ const PUSH_SOUND_DEFAULT = { sales: "jobDone", rejections: "problem", rules: "qu
 const PUSH_SOUND_OPTIONS = ["", "system", "jobDone", "problem", "question", "loud", "lasers", "subtle", "vibrateOnly"];
 function soundsOf(saved) {
   const out = {};
-  for (const t of PUSH_TYPES) out[t] = saved && PUSH_SOUND_OPTIONS.includes(saved[t]) ? saved[t] : PUSH_SOUND_DEFAULT[t];
+  // besides the ready-made ones, a sound imported in the Pushcut app is called by its name
+  const okName = (v) => typeof v === "string" && (PUSH_SOUND_OPTIONS.includes(v) || (v.trim().length > 0 && v.length <= 60));
+  for (const t of PUSH_TYPES) out[t] = saved && okName(saved[t]) ? saved[t] : PUSH_SOUND_DEFAULT[t];
   return out;
 }
 // The server default recipient (secret PUSHCUT_URL) has no entry in push_recipients, so its sounds live in their own key.

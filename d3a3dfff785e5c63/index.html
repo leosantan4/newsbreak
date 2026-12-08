@@ -7449,13 +7449,20 @@
   }
   const NOTIF_TYPES = [['sales', 'Vendas'], ['rejections', 'Anúncios recusados'], ['rules', 'Ações das regras'], ['balance', 'Saldo baixo'], ['session', 'Sessão do Ad Manager']];
   const NOTIF_SOUNDS = [['jobDone', 'Concluído'], ['problem', 'Problema'], ['question', 'Pergunta'], ['loud', 'Alto'], ['lasers', 'Laser'], ['subtle', 'Discreto'], ['system', 'Padrão do iPhone'], ['vibrateOnly', 'Só vibrar'], ['', 'O do app Pushcut']];
+  // A sound the person imported in the Pushcut app is picked by typing its name.
+  function notifSoundOptions(cur){
+    const custom = cur && !NOTIF_SOUNDS.some(([v]) => v === cur);
+    return (custom ? '<option value="' + ccEsc(cur) + '" selected>Meu som: ' + ccEsc(cur) + '</option>' : '') +
+      NOTIF_SOUNDS.map(([v, n]) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + n + '</option>').join('') +
+      '<option value="__custom">Meu som (digitar o nome)…</option>';
+  }
   // One line per type: receive it (not for the server default, which gets everything), its sound, and hear it on the phone.
   function notifTypeRows(id, types, sounds){
     return '<div class="notif-grid">' + NOTIF_TYPES.map(([t, label]) =>
       '<div class="notif-line">' + (types
         ? '<label class="notif-type"><input type="checkbox" data-notif-type="' + t + '" data-id="' + ccEsc(id) + '"' + (types[t] !== false ? ' checked' : '') + '> ' + label + '</label>'
         : '<span class="notif-type">' + label + '</span>') +
-      '<select data-notif-sound="' + t + '" data-id="' + ccEsc(id) + '" aria-label="Som: ' + label + '">' + NOTIF_SOUNDS.map(([v, n]) => '<option value="' + v + '"' + ((sounds || {})[t] === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+      '<select data-notif-sound="' + t + '" data-id="' + ccEsc(id) + '" aria-label="Som: ' + label + '">' + notifSoundOptions((sounds || {})[t]) + '</select>' +
       '<button type="button" class="notif-play" data-notif-test="' + ccEsc(id) + '" data-sound="' + t + '" title="Tocar no celular">▶</button></div>').join('') + '</div>';
   }
   function renderNotifs(){
@@ -7477,10 +7484,15 @@
       const r = notifData.recipients.find(x => x.id === c.dataset.id); const types = { ...r.types, [c.dataset.notifType]: c.checked };
       save(c.dataset.id, { types }).catch(() => { c.checked = !c.checked; });
     }));
-    el.querySelectorAll('[data-notif-sound]').forEach(c => c.addEventListener('change', () => {
+    el.querySelectorAll('[data-notif-sound]').forEach(c => c.addEventListener('change', async () => {
+      let value = c.value;
+      if (value === '__custom') {
+        value = String((await uiPrompt('Nome do som, igual aparece no app Pushcut', '')) || '').trim().slice(0, 60);
+        if (!value) { renderNotifs(); return; }
+      }
       const id = c.dataset.id, r = id === 'default' ? null : notifData.recipients.find(x => x.id === id);
       const before = (r ? r.sounds : notifData.defaultSounds) || {};
-      const sounds = { ...before, [c.dataset.notifSound]: c.value };
+      const sounds = { ...before, [c.dataset.notifSound]: value };
       (r ? save(id, { sounds }) : notifApi('/recipients', 'POST', { id, sounds }).then(loadNotifs)).catch(() => { c.value = before[c.dataset.notifSound]; });
     }));
     el.querySelectorAll('[data-notif-del]').forEach(b => b.addEventListener('click', async () => {
