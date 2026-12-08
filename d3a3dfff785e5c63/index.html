@@ -8711,6 +8711,7 @@
       renderMediaGrid();
       renderMediaDatalist();
       renderPresetsTable();
+      ccHeadlineFollowNiche();
       renderAccountCards();
       if (selectedNiche) applyNichePreset(selectedNiche);
       else document.getElementById('ccNicheNote').textContent = '';
@@ -9864,7 +9865,23 @@
     mgc.hlNote = ''; mgcPaint();
   }
 
+  // Switching niche must not leave the previous niche's title in the field (it would be launched / saved under the new niche).
+  // A title that is a saved one (any niche) or an empty field takes the best saved title of the new niche; a title typed by hand stays.
+  function ccHeadlineFollowNiche(){
+    if (ccHlEach()) return;
+    const hl = document.getElementById('ccHeadline'), ds = document.getElementById('ccDescription');
+    const cur = hlNorm(hl.value);
+    const savedElsewhere = cur && copyPresets.some(c => c.headline && hlNorm(c.headline) === cur && String(c.niche || '').toUpperCase() !== String(selectedNiche || '').toUpperCase());
+    const savedHere = cur && copyPresets.some(c => c.headline && hlNorm(c.headline) === cur && String(c.niche || '').toUpperCase() === String(selectedNiche || '').toUpperCase());
+    if (savedHere || (cur && !savedElsewhere)) return;
+    const best = selectedNiche ? hlRanked(copyPresets.filter(c => c.headline && String(c.niche || '').toUpperCase() === String(selectedNiche).toUpperCase()))[0] : null;
+    if (best) { hl.value = best.headline; if (best.description) ds.value = best.description; }
+    else if (savedElsewhere) hl.value = '';
+    renderCcSummary();
+  }
   function renderPresetsTable(){
+    const saveBtn = document.getElementById('presetSaveBtn');
+    if (saveBtn) saveBtn.textContent = selectedNiche ? '+ salvar título/descrição no nicho ' + nicheLabel(selectedNiche) : '+ salvar título/descrição como preset';
     mgcSoftPaint(); // the MGID form shows the same list
     const wrap = document.getElementById('presetsTableWrap');
     if (!selectedNiche){ wrap.innerHTML = '<div class="empty-state">Selecione um nicho pra ver as headlines salvas.</div>'; return; }
@@ -9947,7 +9964,8 @@
     }).then(r => r.json()).then(json => {
       copyPresets = json.items || [];
       renderPresetsTable();
-      note.textContent = '';
+      note.textContent = 'Salvo no nicho ' + nicheLabel(selectedNiche) + '.';
+      const shown = note.textContent; setTimeout(() => { if (note.textContent === shown) note.textContent = ''; }, 2500);
     }).catch(() => { note.textContent = 'Falhou — tenta de novo.'; });
   });
 
