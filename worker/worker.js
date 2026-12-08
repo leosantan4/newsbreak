@@ -515,6 +515,7 @@ async function rtFetchReport(env, dateFrom, dateTo, group) {
     date_to: dateTo,
     timezone: "America/Sao_Paulo",
   });
+  if (String(group || "").indexOf("sub1") !== -1) qs.set("per", "1000"); // one line per campaign and day: do not let the page size cut it
   const resp = await fetch(`https://api.redtrack.io/report?${qs}`);
   if (!resp.ok) throw new Error(`redtrack report -> ${resp.status}`);
   return resp.json();
@@ -531,6 +532,48 @@ async function rtFetchRegionReport(env, dateFrom, dateTo) {
   const resp = await fetch(`https://api.redtrack.io/report?${qs}`);
   if (!resp.ok) throw new Error(`redtrack region report -> ${resp.status}`);
   return resp.json();
+}
+
+// Sales as RedTrack sees them, matched to the campaign that made them: both tracking links carry sub1 = campaign id
+// (NewsBreak __CAMPAIGN_ID__, MGID {campaign_id}). Cached and shared so RedTrack is asked as little as possible.
+// null = RedTrack not connected here. map null = connected but not answering and nothing kept.
+async function rtCampaignDays(env, from, to) {
+  const ke = await keyedEnv(env);
+  if (!ke.REDTRACK_API_KEY) return null;
+  const ck = "rtcd:" + from + ":" + to;
+  let hit = null;
+  try { hit = JSON.parse((await env.COSTS_KV.get(ck)) || "null"); } catch { /* ignore a broken entry */ }
+  if (hit && Date.now() - hit.ts < 120000) return { map: hit.map };
+  try {
+    const map = {};
+    for (const r of await rtFetchReport(ke, from, to, "sub1,date")) {
+      const id = String(r.sub1 != null ? r.sub1 : "").trim(), day = String(r.date || "").slice(0, 10);
+      if (!/^\d{3,25}$/.test(id) || !day) continue;
+      const x = map[id + "|" + day] || (map[id + "|" + day] = { venda: 0, fat: 0 });
+      x.venda += Number(r.convtype1) || 0; x.fat += Number(r.revenuetype1) || 0;
+    }
+    await env.COSTS_KV.put(ck, JSON.stringify({ ts: Date.now(), map }), { expirationTtl: 86400 });
+    return { map };
+  } catch (e) {
+    return hit ? { map: hit.map, stale: true } : { map: null, error: String((e && e.message) || e).slice(0, 80) };
+  }
+}
+// NewsBreak accounts that RedTrack does not tell apart by source name (PARETO's): their sales come campaign by campaign.
+async function rtByCampaignOwner(env, from, to) {
+  const rt = await rtCampaignDays(env, from, to);
+  if (!rt || !rt.map) return null;
+  const owner = {};
+  try { for (const m of Object.values(JSON.parse((await env.COSTS_KV.get("rk_meta")) || "{}"))) if (m.c && m.k) owner[m.c] = m.k; } catch { /* no ad index yet */ }
+  try { const j = JSON.parse((await env.COSTS_KV.get("live_campanhas")) || "{}"); for (const c of (j.data || j).campaigns || []) owner[c.id] = c.accountKey; } catch { /* no snapshot */ }
+  const sums = {};
+  for (const [k, x] of Object.entries(rt.map)) {
+    const [id, day] = k.split("|"), acc = owner[id];
+    if (!acc) continue;
+    const o = sums[acc + "|" + day] || (sums[acc + "|" + day] = { venda: 0, faturamento: 0 });
+    o.venda += x.venda; o.faturamento = round2(o.faturamento + x.fat);
+  }
+  const known = new Set(Object.values(owner)), named = new Set(Object.values(REDTRACK_SOURCE_MAP));
+  return (accountKey, day) => (named.has(accountKey) || !known.has(accountKey)) ? null : (sums[accountKey + "|" + day] || { venda: 0, faturamento: 0 });
 }
 
 // Daily history per account (the shape of data.json's "accounts"), straight from NewsBreak (+ RedTrack when a key exists), so accounts that the
@@ -551,6 +594,7 @@ async function computeHistory(env) {
       }
     } catch { /* RedTrack down: NewsBreak's own sales numbers stay */ }
   }
+  const byCampaign = await rtByCampaignOwner(env, new Date(Date.now() - 31 * 86400000).toISOString().slice(0, 10), today);
   const accounts = {};
   const tokens = await getAllTokens(env, { visibleOnly: true });
   await Promise.all(tokens.map(async ([key, token]) => {
@@ -563,7 +607,7 @@ async function computeHistory(env) {
         const doc = nbRowToDoc(r);
         doc.date = day;
         if (day < today) delete doc.partial;
-        const x = rt[key + "|" + day];
+        const x = rt[key + "|" + day] || (byCampaign && byCampaign(key, day));
         if (x) {
           doc.venda = x.venda; doc.faturamento = round2(x.faturamento);
           doc.cpa = x.venda ? round2(doc.cost / x.venda) : null;
@@ -626,11 +670,23 @@ async function computeDashNb(env, from, to) {
       if (old) { staleAccounts.push(key); old.forEach(([day, r]) => add(key, r, day)); } else failedAccounts.push(key);
     }
   }));
+  // sales and revenue: RedTrack when it is connected
+  const rt = await rtCampaignDays(env, from, to);
+  if (rt && rt.map) {
+    const seen = new Set();
+    for (const d of days) { const k = d.c + "|" + d.date, x = rt.map[k]; seen.add(k); d.venda = x ? x.venda : 0; d.faturamento = x ? round2(x.fat) : 0; }
+    for (const [k, x] of Object.entries(rt.map)) { // a sale on a day the campaign had no delivery still counts
+      const [c, date] = k.split("|");
+      if (!seen.has(k) && camps[c]) days.push({ c, date, cost: 0, click: 0, impression: 0, ic: 0, venda: x.venda, faturamento: round2(x.fat) });
+    }
+    for (const c of Object.values(camps)) { c.venda = 0; c.faturamento = 0; }
+    for (const d of days) { const c = camps[d.c]; if (c) { c.venda += d.venda; c.faturamento = round2(c.faturamento + d.faturamento); } }
+  }
   const campaigns = Object.values(camps).map((c) => {
     const byName = String(c.name || "").split(" - ")[0].trim().toUpperCase();
     return { ...c, niche: codes.has(byName) ? byName : (nicheMap[c.id] || defNiche) };
   });
-  return { from, to, campaigns, days, failedAccounts, staleAccounts, generatedAt: new Date().toISOString() };
+  return { from, to, campaigns, days, failedAccounts, staleAccounts, revenueSource: rt && rt.map ? "redtrack" : "pixel", rtConnected: !!rt, rtError: rt ? rt.error || (rt.stale ? "stale" : null) : null, generatedAt: new Date().toISOString() };
 }
 
 const dashDayList = (from, to) => { const out = []; for (let d = from; d <= to && out.length < 62; d = shiftDayKeySP(d, 1)) out.push(d); return out; };
@@ -638,18 +694,7 @@ const dashDayList = (from, to) => { const out = []; for (let d = from; d <= to &
 // Dashboard > Tudo: MGID per campaign and per day.
 async function computeDashMgid(env, from, to) {
   const conns = await mgidConns(env);
-  let rt = null;
-  try {
-    const ke = await keyedEnv(env);
-    if (ke.REDTRACK_API_KEY) {
-      rt = {};
-      for (const r of await rtFetchReport(ke, from, to, "sub1,date")) {
-        const k = String(r.sub1 != null ? r.sub1 : "").trim() + "|" + String(r.date || "").slice(0, 10);
-        const x = rt[k] || (rt[k] = { venda: 0, fat: 0 });
-        x.venda += Number(r.convtype1) || 0; x.fat += Number(r.revenuetype1) || 0;
-      }
-    }
-  } catch { rt = null; }
+  const rtc = await rtCampaignDays(env, from, to), rt = rtc && rtc.map;
   const campaigns = [], days = [], accounts = [];
   const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
   await Promise.all(conns.map(async (conn) => {
@@ -692,7 +737,7 @@ async function computeDashMgid(env, from, to) {
       if (old) { campaigns.push(...old.campaigns); days.push(...old.days); }
     }
   }));
-  return { from, to, revenueSource: rt ? "redtrack" : "mgid", accounts, campaigns, days, generatedAt: new Date().toISOString() };
+  return { from, to, revenueSource: rt ? "redtrack" : "mgid", rtConnected: !!rtc, rtError: rtc ? rtc.error || (rtc.stale ? "stale" : null) : null, accounts, campaigns, days, generatedAt: new Date().toISOString() };
 }
 
 // Dashboard > Tudo, hour by hour (Brasília). `sample` lists the field names of one report row, to diagnose an unreadable hour.
@@ -745,7 +790,22 @@ async function computeDashHours(env, from, to) {
     }
     for (const r of rep || []) { const m = mgMetrics(r); push("mgid", r.campaignId, r, { cost: m.spent, ic: m.ic, venda: m.conversions, faturamento: m.revenue }); }
   }));
-  return { from, to, rows, failed: [...new Set(failed)], unread, sample, generatedAt: new Date().toISOString() };
+  // sales by hour from RedTrack when it is connected and answers with the hour; otherwise the sources' own numbers stay
+  let salesFrom = "pixel";
+  const ke = await keyedEnv(env);
+  if (ke.REDTRACK_API_KEY && rows.length) {
+    try {
+      const bySrc = {};
+      for (const r of rows) bySrc[r.c] = r.src;
+      const sales = [];
+      for (const r of await rtFetchReport(ke, days[0], to, "sub1,hour_of_day")) {
+        const id = String(r.sub1 != null ? r.sub1 : "").trim(), h = Number(r.hour_of_day != null ? r.hour_of_day : r.hour);
+        if (bySrc[id] && h >= 0 && h <= 23 && (r.hour_of_day != null || r.hour != null)) sales.push({ src: bySrc[id], c: id, hour: h, cost: 0, ic: 0, venda: Number(r.convtype1) || 0, faturamento: Number(r.revenuetype1) || 0 });
+      }
+      if (sales.length) { for (const r of rows) { r.venda = 0; r.faturamento = 0; } rows.push(...sales); salesFrom = "redtrack"; }
+    } catch { /* keep the sources' numbers */ }
+  }
+  return { from, to, rows, salesFrom, failed: [...new Set(failed)], unread, sample, generatedAt: new Date().toISOString() };
 }
 
 async function computeVendasPorEstado(env, dateFrom, dateTo) {
@@ -773,6 +833,7 @@ async function computeLivePainel(env) {
     // RedTrack down: fall back to NB's own venda/faturamento below instead of failing the whole response.
   }
 
+  const byCampaign = await rtByCampaignOwner(env, today, today);
   const accounts = {};
   const subAccountCosts = {};
   const failedAccounts = [];
@@ -788,7 +849,7 @@ async function computeLivePainel(env) {
         const doc = r
           ? nbRowToDoc(r)
           : { date: today, cost: 0, click: 0, cpc: 0, ic: 0, custoIc: null, venda: 0, faturamento: 0, cpa: null, roas: null, partial: true };
-        const rt = rtByAccount[key];
+        const rt = rtByAccount[key] || (byCampaign && byCampaign(key, today));
         if (rt) {
           doc.venda = rt.venda;
           doc.faturamento = rt.faturamento;

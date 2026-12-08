@@ -5127,7 +5127,7 @@
     const from = dates[0], to = dates[dates.length - 1];
     const chartFrom = [from, shiftDateKey(to, -13)].sort()[0];
     const q = '?from=' + chartFrom + '&to=' + to;
-    const camps = [], days = [], missing = [], waiting = [], stale = [], campMeta = {};
+    const camps = [], days = [], missing = [], waiting = [], stale = [], campMeta = {}, sales = {};
     const wanted = k => dashSrc === 'all' || dashSrc === k;
     const inNiche = n => dashNiche === 'all' || (dashNiche === 'none' ? !n : n === dashNiche);
     const use = (c, label) => { if (!c.data) { (c.error ? missing : waiting).push(label); return null; } if (c.error) missing.push(label + ' (mostrando o último valor lido)'); return c.data; };
@@ -5138,6 +5138,7 @@
     const nb = use(dashGet('dash/nb' + q), 'NewsBreak'), nbAccts = activeAccounts();
     nbAccts.forEach(a => accounts.push({ src: 'newsbreak', acc: a.key, name: a.label }));
     if (nb) {
+      sales.newsbreak = nb;
       const nbName = k => 'NewsBreak ' + ((nbAccts.find(a => a.key === k) || {}).label || k);
       (nb.failedAccounts || []).forEach(k => missing.push(nbName(k) + (dashNiche === 'all' ? ' (só no detalhe por campanha)' : '')));
       (nb.staleAccounts || []).forEach(k => stale.push(nbName(k)));
@@ -5148,6 +5149,7 @@
     if (mgidState.configured) {
       const mg = mgidState.ok ? use(dashGet('dash/mgid' + q), 'MGID') : (missing.push('MGID'), null);
       if (mg) {
+        sales.mgid = mg;
         mg.accounts.forEach(a => { accounts.push({ src: 'mgid', acc: a.id, name: a.name }); if (a.ok) return; const why = /429/.test(a.error || '') ? 'o MGID pediu uma pausa nas consultas' : a.error; if (a.stale) stale.push('MGID ' + a.name + ' (' + why + ')'); else missing.push('MGID ' + a.name + (why ? ' (' + why + ')' : '')); });
         document.getElementById('dashAllBox').dataset.mgcut = mg.accounts.map(a => a.cut || '').join(' | ');
         mg.campaigns.forEach(c => { campMeta['mgid|' + c.id] = { src: 'mgid', acc: c.accountId, camp: c.id, name: c.name, niche: mgNicheOfName(c.name) }; });
@@ -5170,7 +5172,7 @@
       camps.forEach(r => { if (r.src !== 'newsbreak') days.push(r); });
     } else camps.forEach(r => { if (inNiche(r.niche)) days.push(r); });
     const pass = r => wanted(r.src) && (dashAcc === 'all' || dashAcc === r.src + '|' + r.acc);
-    return { from, to, chartFrom, accounts, missing, waiting, stale, campMeta, inNiche, pass,
+    return { from, to, chartFrom, accounts, missing, waiting, stale, sales, campMeta, inNiche, pass,
       days: days.filter(pass), camps: camps.filter(r => pass(r) && inNiche(r.niche)), allDays: days };
   }
   function dateSpan(a, b){ const out = []; for (let d = a; d <= b && out.length < 120; d = shiftDateKey(d, 1)) out.push(d); return out; }
@@ -5344,7 +5346,7 @@
         let acc = 0; const cum = hr.map((x, i) => { acc += x.fat - x.cost; return i <= last ? acc : 0; });
         hours = '<div class="dash-two">' +
           dashPanel('Faturamento e gasto por hora', dashLegend([['Faturamento', 'bar-fat'], ['Gasto', 'bar-cost']]) + '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Faturamento', cls: 'bar-fat', values: hr.map(x => x.fat) }, { label: 'Gasto', cls: 'bar-cost', values: hr.map(x => x.cost) }]) + '</div>', 'horário de Brasília' + (hFrom > D.from ? ' · últimos 14 dias' : '') + lost) +
-          dashPanel('Vendas por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Vendas', cls: 'bar-fat', values: hr.map(x => x.venda), fmt: dashInt }]).replace(/>\$/g, '>') + '</div>', 'quantidade') +
+          dashPanel('Vendas por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Vendas', cls: 'bar-fat', values: hr.map(x => x.venda), fmt: dashInt }]).replace(/>\$/g, '>') + '</div>', 'quantidade' + (hq.data.salesFrom === 'redtrack' ? ' · RedTrack' : ' · pixel')) +
           dashPanel('Lucro por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Lucro', values: hr.map(x => x.fat - x.cost) }], { signed: true }) + '</div>') +
           dashPanel('Lucro acumulado ao longo do dia', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Acumulado', values: cum }], { signed: true }) + '</div>') +
           '</div>';
@@ -5375,7 +5377,11 @@
     const dayRows = dates.length >= 2 ? dates.slice().reverse() : chartDays.slice().reverse();
     const detail = dayRows.map(d => byDay[d]).filter(r => r && moved(r)).map(r => Object.assign({}, r, { label: fmtDateShort(r.key), sub: WEEK[new Date(r.key + 'T12:00:00Z').getUTCDay()] }));
 
-    const html = notes + miniHtml + goals + charts + hours + middle +
+    const read = Object.keys(D.sales).filter(k => dashSrc === 'all' || dashSrc === k), rtOff = read.filter(k => D.sales[k].revenueSource !== 'redtrack');
+    const rtBroken = read.some(k => D.sales[k].rtConnected && D.sales[k].revenueSource !== 'redtrack');
+    const origin = !read.length ? '' : !rtOff.length ? '<div class="dash-note">Vendas e faturamento: RedTrack' + (read.some(k => D.sales[k].rtError) ? ' (última leitura; ele não respondeu agora)' : '') + '.</div>'
+      : '<div class="dash-note warn">Vendas e faturamento vindo do pixel (' + rtOff.map(DASH_SRC_NAME).join(' e ') + '), não do RedTrack: ' + (rtBroken ? 'ele não respondeu agora.' : 'ele não está ligado aqui. <button type="button" class="select-all-btn" data-dash-rt>Ligar o RedTrack</button>') + '</div>';
+    const html = origin + notes + miniHtml + goals + charts + hours + middle +
       dashPanel('Por fonte', dashTable('Fonte', srcRows)) +
       dashPanel('Por nicho', dashTable('Nicho', nicheRows)) +
       dashPanel('Por conta', dashTable('Conta', accRows.filter(moved).sort(byCost))) +
@@ -5388,6 +5394,7 @@
     box.innerHTML = dashBoxHtml = html;
     box.querySelectorAll('.table-scroll').forEach((e, i) => { e.scrollLeft = scrolls[i] || 0; });
     box.querySelectorAll('[data-dash-sort]').forEach(th => th.addEventListener('click', () => { dashSort = th.dataset.dashSort; renderDashAll(); }));
+    const rtb = box.querySelector('[data-dash-rt]'); if (rtb) rtb.addEventListener('click', () => document.querySelector('.nav-item[data-view="integracoes"]').click());
     const more = box.querySelector('[data-dash-more]'); if (more) more.addEventListener('click', () => { dashAllCamps = !dashAllCamps; renderDashAll(); });
     box.querySelectorAll('[data-dash-goal]').forEach(inp => inp.addEventListener('change', () => { savePref(inp.dataset.dashGoal, inp.value); inp.blur(); renderDashAll(); }));
   }
