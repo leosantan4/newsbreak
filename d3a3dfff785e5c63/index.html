@@ -790,7 +790,7 @@
     .account-card .lk-item .acc-link-url{flex:1 1 100%; order:5; text-align:left;} /* the address gets its own line on phones */
   }
   .account-card .acc-link-form button.acc-link-edit{background:none; border:1px solid var(--line); color:var(--ink); text-decoration:none; padding:7px 12px;}
-  .account-card .acc-niche-tag{min-width:44px; text-align:center;flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
+  .account-card .acc-niche-tag{min-width:62px; white-space:nowrap; text-align:center;flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .account-card .acc-niche-actions{display:flex; gap:10px; flex:none;}
   .account-card .acc-niche-add{align-self:flex-start;}
   .account-card .acc-link-form select{border:1px solid var(--line); border-radius:var(--radius-xs); padding:8px 6px; font:inherit; font-size:12.5px; background:var(--bg); color:var(--ink);}
@@ -2625,7 +2625,7 @@
         <section class="panel">
           <div class="step-head">
             <div class="step-head-left"><span class="step-title">Links das contas</span></div>
-            <span class="step-desc">cadastre o link de cada sub-conta aqui — na criação de campanha só aparece o nome, o link já vem junto sozinho. Todo link é de um nicho, e cada conta tem um link por nicho. Salvar de novo no mesmo nicho substitui o anterior.</span>
+            <span class="step-desc">cadastre o link de cada sub-conta aqui — na criação de campanha só aparece o nome, o link já vem junto sozinho. Todo link é de um nicho. Pra ter outro no mesmo nicho, adicione e dê um nome: na criação você escolhe qual usar.</span>
           </div>
           <div class="source-pills" style="padding:14px 18px 0;"></div>
           <div class="links-utm" id="linksUtmBox" hidden>
@@ -3798,7 +3798,7 @@
     const nicheSel = '<select data-mgc="niche"><option value="">(sem nicho)</option>' + topN.map(n => '<option value="' + ccEsc(n) + '"' + (mgc.niche === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '</select>';
     const connList = conns.map(c => ({ id: c.id, name: c.name, has: hasNicheLink('MGID:' + c.id, mgc.niche) })).sort((x, y) => y.has - x.has);
     const connSel = nicheAccountsHtml(connList, mgc.niche, 'data-mgc-na', id => mgc.conn === id) + '<select data-mgc="conn">' + connList.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + (c.has ? ' — ✓ link ' + ccEsc(mgc.niche) : '') + '</option>').join('') + '</select>';
-    const connPick = linkPickHtml('MGID:' + mgc.conn, mgc.niche, mgc.linkPick[mgc.conn + '#' + mgc.niche] || '', 'data-mgc-lk', false, 'Link de ' + mgc.niche + ' nesta campanha');
+    const connPick = linkPickHtml('MGID:' + mgc.conn, mgc.niche, mgc.linkPick[mgc.conn + '#' + mgc.niche] || '', 'data-mgc-lk', false, 'Link de ' + nicheLabel(mgc.niche) + ' nesta campanha');
     const lk = linkFor('MGID:' + mgc.conn, mgc.niche);
     if (!mgc.linksReq) { mgc.linksReq = true; loadCcLinks().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     mgcDict('operating-systems');
@@ -10459,10 +10459,10 @@ function ccPreviewLines(adsets, nameOf){
       const form = (cur) => {
         // niches that already have a main link (other than the one being edited): a link added there needs a name
         const mains = entries.map(x => x.key).filter(k => k !== cur && k !== '*' && k.indexOf('#') === -1);
-        const opts = topNiches().map(n => ({ v: n.toUpperCase(), t: n })); // a link always belongs to a niche
+        const opts = topNiches().map(n => ({ v: n.toUpperCase(), t: nicheLabel(n.toUpperCase()) })); // a link always belongs to a niche
         const parts = cur && cur !== '+' && cur !== '*' ? cur.split('#') : [''];
         const sel = parts[0], name = parts.slice(1).join(' ');
-        if (sel && !opts.some(o => o.v === sel)) opts.push({ v: sel, t: sel });
+        if (sel && !opts.some(o => o.v === sel)) opts.push({ v: sel, t: nicheLabel(sel) });
         opts.unshift({ v: '', t: 'escolha o nicho' });
         const link = cur && cur !== '+' ? (cur === '*' ? ccLinks[a.id] : ccLinks[nicheLinkKey(a.id, cur)]) : null;
         return '<div class="acc-link-form acc-entry"><select data-link-niche data-mains="' + ccEsc(mains.join(',')) + '">' + opts.map(o => '<option value="' + ccEsc(o.v) + '"' + (o.v === sel ? ' selected' : '') + '>' + ccEsc(o.t) + '</option>').join('') + '</select>' +
@@ -10477,7 +10477,7 @@ function ccPreviewLines(adsets, nameOf){
         const [nicheTag, ...nameParts] = x.key.split('#'), linkName = nameParts.join(' ');
         const several = !linkName && entries.some(y => y.key.indexOf(x.key + '#') === 0);
         const why = a.mgid ? '' : nbLinkProblem(x.link.url);
-        return '<div class="acc-link-status lk-item' + (why ? ' bad' : '') + '"><span class="acc-niche-tag' + (x.key === '*' ? ' all' : '') + '">' + (x.key === '*' ? 'Todos' : ccEsc(nicheTag)) + '</span>' +
+        return '<div class="acc-link-status lk-item' + (why ? ' bad' : '') + '"><span class="acc-niche-tag' + (x.key === '*' ? ' all' : '') + '">' + (x.key === '*' ? 'Todos' : ccEsc(nicheLabel(nicheTag))) + '</span>' +
           (linkName || several ? '<span class="lk-name">' + ccEsc(linkName || 'principal') + '</span>' : '') +
           '<span class="acc-link-url" title="' + ccEsc(x.link.url) + '">' + ccEsc(String(x.link.url).replace(/^https?:\/\//i, '').split(/[?#]/)[0]) + '</span>' +
           (a.mgid ? '' : '<span class="lk-state ' + (why ? 'no">⚠ com erro' : 'ok">✓ completo') + '</span>') +
@@ -10501,7 +10501,7 @@ function ccPreviewLines(adsets, nameOf){
     }));
     // niche choices of the bulk bar (keeps what was picked)
     const bn = document.getElementById('linksBulkNiche'), prev = bn.value;
-    bn.innerHTML = '<option value="">escolha o nicho</option>' + topNiches().map(n => '<option value="' + ccEsc(n.toUpperCase()) + '">' + ccEsc(n) + '</option>').join('');
+    bn.innerHTML = '<option value="">escolha o nicho</option>' + topNiches().map(n => '<option value="' + ccEsc(n.toUpperCase()) + '">' + ccEsc(nicheLabel(n.toUpperCase())) + '</option>').join('');
     bn.value = [...bn.options].some(o => o.value === prev) ? prev : '';
     linksBulkRefresh();
     const cardAcc = (node) => linksAccts().find(x => x.id === node.closest('[data-account-card]').dataset.accountCard);
@@ -11043,7 +11043,7 @@ function ccPreviewLines(adsets, nameOf){
         '<span style="display:block;">' + ccEsc(subAccountLabel(r.a)) + ': ' + (r.text ? '<b>' + ccEsc(r.text) + '</b>' : '<b style="color:var(--bad);">sem link</b>') + '</span>').join('');
       linkEl.title = rows.map(r => subAccountLabel(r.a) + ': ' + (r.ls.map(x => x.link.url).join('  +  ') || 'sem link')).join('\n');
     }
-    document.getElementById('ccLinkPick').innerHTML = accounts.map(a => linkPickHtml(a.id, selectedNiche, ccLinkPick[a.id + '#' + selectedNiche] || '', 'data-lkp', true, 'Link de ' + selectedNiche + ' — ' + subAccountLabel(a))).join('');
+    document.getElementById('ccLinkPick').innerHTML = accounts.map(a => linkPickHtml(a.id, selectedNiche, ccLinkPick[a.id + '#' + selectedNiche] || '', 'data-lkp', true, 'Link de ' + nicheLabel(selectedNiche) + ' — ' + subAccountLabel(a))).join('');
     renderCcCards();
 
     const missing = [];
