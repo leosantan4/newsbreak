@@ -2799,6 +2799,18 @@ async function withActionLog(request, env, ctx, handler) {
   return resp;
 }
 
+// Gallery files: answer "Range: bytes=a-b" with only that piece, so a video shows its first frame and seeks without
+// downloading the whole file (most of the MP4s keep their index at the end). No range, or one we don't understand = whole file.
+function fileResponse(range, bytes, headers) {
+  const size = bytes.byteLength, h = { ...headers, "Accept-Ranges": "bytes" };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(range || "").trim());
+  if (!m || (!m[1] && !m[2])) return new Response(bytes, { status: 200, headers: h });
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { ...h, "Content-Range": `bytes */${size}` } });
+  return new Response(bytes.slice(start, end + 1), { status: 206, headers: { ...h, "Content-Range": `bytes ${start}-${end}/${size}` } });
+}
+
 export default {
   // Cron (every minute): keeps the live campaigns snapshot warm, so the page never waits on a cold read.
   async scheduled(event, env, ctx) {
@@ -3019,10 +3031,7 @@ async function handleRequest(request, env) {
       const meta = items.find((i) => i.id === id);
       const bytes = await env.COSTS_KV.get(`library-blob:${id}`, { type: "arrayBuffer" });
       if (!bytes || !meta) return json({ error: "not_found" }, 404, origin);
-      return new Response(bytes, {
-        status: 200,
-        headers: { "Content-Type": meta.contentType, "Cache-Control": "public, max-age=86400", ...corsHeaders(origin) },
-      });
+      return fileResponse(request.headers.get("Range"), bytes, { "Content-Type": meta.contentType, "Cache-Control": "public, max-age=86400", ...corsHeaders(origin) });
     }
 
     if (url.pathname === "/library/rename" && request.method === "POST") {
