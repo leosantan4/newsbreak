@@ -753,6 +753,12 @@
   .account-card .acc-entry .acc-link-url{flex:1; min-width:0; text-align:left;}
   .account-card .acc-niche-tag.all{background:none; border:1px solid var(--line); color:var(--muted); font-weight:500;}
   .account-card .acc-link-err{color:var(--bad); font-size:12px; margin-top:4px;}
+  .nb-model{margin-top:6px; width:100%; font-size:12px;}
+  .nb-model b{display:block; font-weight:500; color:var(--muted); margin-bottom:3px;}
+  .nb-model div{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; line-height:1.9; color:var(--muted); word-break:break-all;}
+  .nb-model span{display:inline-block; max-width:100%; padding:0 3px; margin-right:2px; border-radius:4px;}
+  .nb-model span.ok{color:var(--good);}
+  .nb-model span.no{color:var(--bad); background:var(--bad-bg); font-weight:600;}
   .account-card .acc-niche-tag{min-width:44px; text-align:center;flex:none; font-size:11px; font-weight:600; letter-spacing:.04em; padding:2px 8px; border-radius:999px; background:var(--neutral-bg); color:var(--ink);}
   .account-card .acc-niche-actions{display:flex; gap:10px; flex:none;}
   .account-card .acc-niche-add{align-self:flex-start;}
@@ -2587,7 +2593,7 @@
         <section class="panel">
           <div class="step-head">
             <div class="step-head-left"><span class="step-title">Links das contas</span></div>
-            <span class="step-desc">cadastre o link de cada sub-conta aqui — na criação de campanha só aparece o nome, o link já vem junto sozinho. Conta que roda mais de um nicho: use "+ link de outro nicho" (vale o link do nicho escolhido; sem ele, o padrão)</span>
+            <span class="step-desc">cadastre o link de cada sub-conta aqui — na criação de campanha só aparece o nome, o link já vem junto sozinho. Todo link é de um nicho, e cada conta tem um link por nicho. Salvar de novo no mesmo nicho substitui o anterior.</span>
           </div>
           <div class="source-pills" style="padding:14px 18px 0;"></div>
           <div class="links-utm" id="linksUtmBox" hidden>
@@ -2602,6 +2608,7 @@
             <input type="text" id="linksBulkUrl" placeholder="https://... (link pras contas marcadas)">
             <button type="button" id="linksBulkApply" disabled>Aplicar nas marcadas</button>
             <div class="cell-muted links-bulk-note" id="linksBulkNote"></div>
+            <div id="linksBulkModel" style="flex-basis:100%;"></div>
           </div>
           <div class="account-picker" id="linksManagerList"></div>
         </section>
@@ -9805,23 +9812,57 @@
   // an account that runs several niches uses the niche's link when it has one, else the account's default.
   // NewsBreak link lock: a cut or incomplete parameter sends traffic with no conversion coming back (it happened on 2026-12-08),
   // so nothing is saved, created or edited with one. The same rule runs in the Worker.
-  function nbLinkProblem(url){
+  function nbLinkPairs(url){
+    return String(url || '').trim().split('#')[0].split('?').slice(1).join('?').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]; });
+  }
+  function nbLinkNeed(extra){
+    const base = ['sub1=__CAMPAIGN_ID__', 'sub2=__CAMPAIGN_NAME__', 'sub3=__FLIGHT_ID__', 'sub4=__FLIGHT_NAME__', 'sub5=__CREATIVE_ID__', 'sub6=__CREATIVE_NAME__', 'sub7=__OS__', 'sub8=__IS_LAT__', 'ref_id=__CALLBACK_PARAM__'];
+    return (extra || []).filter(x => base.indexOf(x) === -1).concat(base);
+  }
+  function nbLinkCheck(url, extra){
     const u = String(url || '').trim();
     if (!/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+/i.test(u)) return 'o link precisa começar com https:// e ter o domínio';
     if (/\s/.test(u)) return 'o link tem espaço ou quebra de linha no meio';
-    const pairs = u.split('#')[0].split('?').slice(1).join('?').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]; });
+    const pairs = nbLinkPairs(u);
     for (const [k, v] of pairs) if (v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') !== -1) return 'o parâmetro "' + k + '" está cortado: "' + v + '"';
-    const need = [['ref_id', '__CALLBACK_PARAM__'], ['sub1', '__CAMPAIGN_ID__'], ['sub3', '__FLIGHT_ID__'], ['sub5', '__CREATIVE_ID__']];
-    for (const [k, v] of need) {
-      const got = pairs.filter(p => p[0] === k);
-      if (!got.length) return 'falta "' + k + '=' + v + '"';
-      if (got.some(p => p[1] !== v)) return '"' + k + '" está errado: o certo é "' + k + '=' + v + '"';
+    const missing = [];
+    for (const item of nbLinkNeed(extra)) {
+      const k = item.slice(0, item.indexOf('=')), got = pairs.filter(p => p[0] === k);
+      if (!got.length) missing.push(item);
+      else if (got.some(p => k + '=' + p[1] !== item)) return '"' + k + '" está errado: o certo é "' + item + '"';
     }
+    if (missing.length === 1) return 'falta "' + missing[0] + '"';
+    if (missing.length) return 'faltam ' + missing.length + ' parâmetros: ' + missing.map(x => x.split('=')[0]).join(', ');
     for (const [k, v] of pairs) {
       if (k === 'cmpid' && !/^[0-9a-f]{24}$/i.test(v)) return 'o "cmpid" está incompleto';
       if (k === 'hpid' && !/^[0-9a-f]{32}$/i.test(v)) return 'o "hpid" está incompleto';
     }
     return '';
+  }
+  // what "complete" means in this console: the list above plus the macro parameters every good saved NewsBreak link has
+  function nbLinkExtras(){
+    let common = null;
+    Object.keys(ccLinks).filter(k => /^\d/.test(k)).forEach(k => {
+      const u = ccLinks[k] && ccLinks[k].url;
+      if (!u || nbLinkCheck(u)) return;
+      const has = nbLinkPairs(u).filter(p => /^__[A-Z_]+__$/.test(p[1])).map(p => p[0] + '=' + p[1]);
+      common = common ? common.filter(x => has.indexOf(x) !== -1) : has;
+    });
+    return common || [];
+  }
+  function nbLinkProblem(url){ return nbLinkCheck(url, nbLinkExtras()); }
+  // the complete link, piece by piece, under the field: green = already there, red = missing or wrong (grey while empty)
+  function nbLinkModelHtml(url){
+    const u = String(url || '').trim(), pairs = nbLinkPairs(u);
+    const dom = u.match(/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+[^\s?#]*/i);
+    const part = (ok, text) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '">' + ccEsc(text) + '</span>';
+    let html = part(!!dom, dom ? dom[0] : 'https://seudominio.com/pagina/');
+    nbLinkNeed(nbLinkExtras()).forEach((item, i) => {
+      const k = item.slice(0, item.indexOf('=')), got = pairs.filter(p => p[0] === k);
+      html += part(got.length > 0 && got.every(p => k + '=' + p[1] === item), (i ? '&' : '?') + item);
+    });
+    const all = u && !nbLinkProblem(u);
+    return '<div class="nb-model"><b>' + (all ? '✓ Link completo' : u ? 'Link completo — em vermelho o que falta:' : 'Um link completo é assim:') + '</b><div>' + html + '</div></div>';
   }
   const nicheLinkKey = (accId, niche) => accId + '#' + String(niche || '').toUpperCase();
   function linkFor(accId, niche){
@@ -10328,14 +10369,16 @@ function ccPreviewLines(adsets, nameOf){
       // niche choices: "Todos" plus the niches this account has no link for yet (the one being edited stays available)
       const form = (cur) => {
         const taken = entries.map(x => x.key).filter(k => k !== cur);
-        const opts = (taken.indexOf('*') === -1 ? [{ v: '*', t: 'Todos os nichos (padrão)' }] : []).concat(topNiches().filter(n => taken.indexOf(n.toUpperCase()) === -1).map(n => ({ v: n.toUpperCase(), t: n })));
+        const opts = topNiches().filter(n => taken.indexOf(n.toUpperCase()) === -1).map(n => ({ v: n.toUpperCase(), t: n })); // a link always belongs to a niche
         if (cur && cur !== '+' && cur !== '*' && !opts.some(o => o.v === cur)) opts.push({ v: cur, t: cur });
-        const sel = cur && cur !== '+' ? cur : (opts[0] ? opts[0].v : '*');
+        const sel = cur && cur !== '+' && cur !== '*' ? cur : '';
+        opts.unshift({ v: '', t: 'escolha o nicho' });
         const link = cur && cur !== '+' ? (cur === '*' ? ccLinks[a.id] : ccLinks[nicheLinkKey(a.id, cur)]) : null;
         return '<div class="acc-link-form acc-entry"><select data-link-niche>' + opts.map(o => '<option value="' + ccEsc(o.v) + '"' + (o.v === sel ? ' selected' : '') + '>' + ccEsc(o.t) + '</option>').join('') + '</select>' +
           '<input type="text" data-link-input value="' + ccEsc(link ? link.url : '') + '" placeholder="https://...">' +
           '<button type="button" data-link-save>salvar</button><button type="button" class="acc-link-edit" data-link-cancel>cancelar</button></div>' +
-          (linksEditErr ? '<div class="acc-link-err">' + ccEsc(linksEditErr) + '</div>' : '');
+          (linksEditErr ? '<div class="acc-link-err">' + ccEsc(linksEditErr) + '</div>' : '') +
+          (a.mgid ? '' : '<div data-link-model>' + nbLinkModelHtml(link ? link.url : '') + '</div>');
       };
       const rows = entries.map(x => editing === x.key ? form(x.key) :
         '<div class="acc-link-status acc-entry"><span class="acc-niche-tag' + (x.key === '*' ? ' all' : '') + '">' + (x.key === '*' ? 'Todos' : ccEsc(x.key)) + '</span>' +
@@ -10357,28 +10400,33 @@ function ccPreviewLines(adsets, nameOf){
       linksBulkRefresh();
     }));
     // niche choices of the bulk bar (keeps what was picked)
-    const bn = document.getElementById('linksBulkNiche'), prev = bn.value || '*';
-    bn.innerHTML = '<option value="*">Todos os nichos (padrão)</option>' + topNiches().map(n => '<option value="' + ccEsc(n.toUpperCase()) + '">' + ccEsc(n) + '</option>').join('');
-    bn.value = [...bn.options].some(o => o.value === prev) ? prev : '*';
+    const bn = document.getElementById('linksBulkNiche'), prev = bn.value;
+    bn.innerHTML = '<option value="">escolha o nicho</option>' + topNiches().map(n => '<option value="' + ccEsc(n.toUpperCase()) + '">' + ccEsc(n) + '</option>').join('');
+    bn.value = [...bn.options].some(o => o.value === prev) ? prev : '';
     linksBulkRefresh();
     const cardAcc = (node) => linksAccts().find(x => x.id === node.closest('[data-account-card]').dataset.accountCard);
     const open = (id, key) => { linksEdit = { id, key }; linksEditErr = ''; renderLinksManager(); const i = el.querySelector('[data-link-input]'); if (i) i.focus(); };
     el.querySelectorAll('[data-link-add]').forEach(btn => btn.addEventListener('click', () => open(cardAcc(btn).id, '+')));
     el.querySelectorAll('[data-link-edit]').forEach(btn => btn.addEventListener('click', () => open(cardAcc(btn).id, btn.dataset.linkEdit)));
+    el.querySelectorAll('[data-link-input]').forEach(i => i.addEventListener('input', () => {
+      const box = i.closest('[data-account-card]').querySelector('[data-link-model]'); if (box) box.innerHTML = nbLinkModelHtml(i.value);
+      const old = i.closest('.acc-link-form').nextElementSibling; if (old && old.classList.contains('acc-link-err')) { old.remove(); linksEditErr = ''; } // the refusal is about the previous text
+    }));
     el.querySelectorAll('[data-link-cancel]').forEach(btn => btn.addEventListener('click', () => { linksEdit = null; linksEditErr = ''; renderLinksManager(); }));
     el.querySelectorAll('[data-link-save]').forEach(btn => btn.addEventListener('click', () => {
       const acc = cardAcc(btn), form = btn.closest('.acc-link-form');
       const niche = form.querySelector('[data-link-niche]').value, urlVal = form.querySelector('[data-link-input]').value.trim();
       if (!acc) return;
-      const refuse = (msg) => { linksEditErr = msg; renderLinksManager(); const i = el.querySelector('[data-link-input]'); if (i) { i.value = urlVal; i.focus(); } };
+      const refuse = (msg) => { linksEditErr = msg; renderLinksManager(); const i = el.querySelector('[data-link-input]'); if (!i) return; const s = i.closest('.acc-link-form').querySelector('[data-link-niche]'); s.value = niche; i.value = urlVal; const box = i.closest('[data-account-card]').querySelector('[data-link-model]'); if (box) box.innerHTML = nbLinkModelHtml(urlVal); i.focus(); };
+      if (!niche) { refuse('NÃO SALVEI: escolha o nicho.'); return; }
       if (!linkUrlOk(urlVal)) { refuse('Digite o link completo, começando com https://'); return; }
       const bad = acc.mgid ? '' : nbLinkProblem(urlVal);
       if (bad) { refuse('NÃO SALVEI: ' + bad + '. Copie o link inteiro de novo.'); return; }
       const oldKey = linksEdit && linksEdit.key !== '+' ? (linksEdit.key === '*' ? acc.id : nicheLinkKey(acc.id, linksEdit.key)) : null;
-      const newKey = niche === '*' ? acc.id : nicheLinkKey(acc.id, niche);
+      const newKey = nicheLinkKey(acc.id, niche);
       linksEdit = null; linksEditErr = '';
       // saved under its new key first; the old one (when the niche changed) is removed only after that worked
-      saveAccountLink({ id: newKey, accountKey: acc.accountKey, name: acc.name + (niche === '*' ? '' : ' · ' + niche) }, urlVal)
+      saveAccountLink({ id: newKey, accountKey: acc.accountKey, name: acc.name + ' · ' + niche }, urlVal)
         .then(() => (oldKey && oldKey !== newKey) ? deleteLinkKey(oldKey) : null).catch(e => { uiAlert('Não salvei o link: ' + e.message); });
     }));
     el.querySelectorAll('[data-link-del]').forEach(btn => btn.addEventListener('click', async () => {
@@ -10389,9 +10437,9 @@ function ccPreviewLines(adsets, nameOf){
   }
 
   // Bulk: tick several ad accounts, pick the niche, paste the link, one click.
-  function linksBulkKey(a, niche){ return niche === '*' ? a.id : nicheLinkKey(a.id, niche); }
+  function linksBulkKey(a, niche){ return nicheLinkKey(a.id, niche); }
   function linksBulkRefresh(){
-    const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
+    const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value;
     const url = document.getElementById('linksBulkUrl').value.trim();
     const all = document.getElementById('linksBulkAll');
     all.checked = !!linksAccts().length && accs.length === linksAccts().length;
@@ -10401,14 +10449,15 @@ function ccPreviewLines(adsets, nameOf){
     const note = document.getElementById('linksBulkNote');
     const bad = campSource === 'newsbreak' && url ? nbLinkProblem(url) : '';
     note.classList.toggle('acc-link-err', !!bad);
-    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + bad : !accs.length ? '' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link ' + (niche === '*' ? 'padrão (todos os nichos)' : 'do nicho ' + niche) + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
-    document.getElementById('linksBulkApply').disabled = linksBulkBusy || !accs.length || !linkUrlOk(url) || !!bad;
+    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + bad : !accs.length ? '' : !niche ? 'Escolha o nicho.' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link do nicho ' + niche + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
+    document.getElementById('linksBulkApply').disabled = linksBulkBusy || !accs.length || !niche || !linkUrlOk(url) || !!bad;
+    document.getElementById('linksBulkModel').innerHTML = campSource === 'newsbreak' && url ? nbLinkModelHtml(url) : '';
   }
   let linksBulkBusy = false;
   async function linksBulkApply(){
-    const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value || '*';
+    const accs = linksAccts().filter(a => linksBulkSel.has(a.id)), niche = document.getElementById('linksBulkNiche').value;
     const urlEl = document.getElementById('linksBulkUrl'), url = urlEl.value.trim(), note = document.getElementById('linksBulkNote');
-    if (linksBulkBusy || !accs.length || !linkUrlOk(url) || (campSource === 'newsbreak' && nbLinkProblem(url))) return;
+    if (linksBulkBusy || !accs.length || !niche || !linkUrlOk(url) || (campSource === 'newsbreak' && nbLinkProblem(url))) return;
     linksBulkBusy = true; linksBulkRefresh();
     let ok = 0, fail = [];
     // one after the other: the server saves the whole list on every call, so parallel saves could overwrite each other
@@ -10417,7 +10466,7 @@ function ccPreviewLines(adsets, nameOf){
       try {
         const json = await fetch(LINKS_API, {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY },
-          body: JSON.stringify({ adAccountId: linksBulkKey(a, niche), accountKey: a.accountKey, accountName: a.name + (niche === '*' ? '' : ' · ' + niche), url }),
+          body: JSON.stringify({ adAccountId: linksBulkKey(a, niche), accountKey: a.accountKey, accountName: a.name + ' · ' + niche, url }),
         }).then(r => r.json());
         if (!json || !json.links) throw new Error('resposta inesperada');
         ccLinks = json.links; ok++;
@@ -10425,7 +10474,7 @@ function ccPreviewLines(adsets, nameOf){
     }
     linksBulkBusy = false;
     renderAccountCards(); renderLinksManager(); renderCcSummary();
-    note.textContent = fail.length ? ok + ' salvas; falhou em: ' + fail.map(subAccountLabel).join(', ') + '. As que falharam continuam marcadas — tente de novo.' : '✓ Link ' + (niche === '*' ? 'padrão' : 'do nicho ' + niche) + ' salvo em ' + ok + (ok === 1 ? ' conta.' : ' contas.');
+    note.textContent = fail.length ? ok + ' salvas; falhou em: ' + fail.map(subAccountLabel).join(', ') + '. As que falharam continuam marcadas — tente de novo.' : '✓ Link do nicho ' + niche + ' salvo em ' + ok + (ok === 1 ? ' conta.' : ' contas.');
     if (!fail.length) urlEl.value = ''; else { linksBulkSel.clear(); fail.forEach(a => linksBulkSel.add(a.id)); renderLinksManager(); }
     document.getElementById('linksBulkApply').disabled = true;
   }

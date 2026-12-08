@@ -1030,24 +1030,34 @@ async function pushNovaExpiry(env) {
 }
 
 // NewsBreak link lock (same rule as the front): never save or publish a link with a cut or missing tracking parameter.
-function nbLinkProblem(url){
+function nbLinkPairs(url){
+  return String(url || '').trim().split('#')[0].split('?').slice(1).join('?').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]; });
+}
+function nbLinkNeed(extra){
+  const base = ['sub1=__CAMPAIGN_ID__', 'sub2=__CAMPAIGN_NAME__', 'sub3=__FLIGHT_ID__', 'sub4=__FLIGHT_NAME__', 'sub5=__CREATIVE_ID__', 'sub6=__CREATIVE_NAME__', 'sub7=__OS__', 'sub8=__IS_LAT__', 'ref_id=__CALLBACK_PARAM__'];
+  return (extra || []).filter(x => base.indexOf(x) === -1).concat(base);
+}
+function nbLinkCheck(url, extra){
   const u = String(url || '').trim();
   if (!/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+/i.test(u)) return 'o link precisa começar com https:// e ter o domínio';
   if (/\s/.test(u)) return 'o link tem espaço ou quebra de linha no meio';
-  const pairs = u.split('#')[0].split('?').slice(1).join('?').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]; });
+  const pairs = nbLinkPairs(u);
   for (const [k, v] of pairs) if (v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') !== -1) return 'o parâmetro "' + k + '" está cortado: "' + v + '"';
-  const need = [['ref_id', '__CALLBACK_PARAM__'], ['sub1', '__CAMPAIGN_ID__'], ['sub3', '__FLIGHT_ID__'], ['sub5', '__CREATIVE_ID__']];
-  for (const [k, v] of need) {
-    const got = pairs.filter(p => p[0] === k);
-    if (!got.length) return 'falta "' + k + '=' + v + '"';
-    if (got.some(p => p[1] !== v)) return '"' + k + '" está errado: o certo é "' + k + '=' + v + '"';
+  const missing = [];
+  for (const item of nbLinkNeed(extra)) {
+    const k = item.slice(0, item.indexOf('=')), got = pairs.filter(p => p[0] === k);
+    if (!got.length) missing.push(item);
+    else if (got.some(p => k + '=' + p[1] !== item)) return '"' + k + '" está errado: o certo é "' + item + '"';
   }
+  if (missing.length === 1) return 'falta "' + missing[0] + '"';
+  if (missing.length) return 'faltam ' + missing.length + ' parâmetros: ' + missing.map(x => x.split('=')[0]).join(', ');
   for (const [k, v] of pairs) {
     if (k === 'cmpid' && !/^[0-9a-f]{24}$/i.test(v)) return 'o "cmpid" está incompleto';
     if (k === 'hpid' && !/^[0-9a-f]{32}$/i.test(v)) return 'o "hpid" está incompleto';
   }
   return '';
 }
+function nbLinkProblem(url){ return nbLinkCheck(url); }
 
 async function nbCreateAd(token, fields) {
   return nbApi(token, "ad/create", { method: "POST", body: JSON.stringify(fields) });
@@ -3389,7 +3399,7 @@ async function handleRequest(request, env) {
       const { adAccountId, accountKey, accountName, url: linkUrl } = body || {};
       if (!adAccountId || !linkUrl) return json({ error: "invalid_fields" }, 400, origin);
       // numeric keys are NewsBreak ad accounts (MGID links are "MGID:..." and have another shape)
-      const linkBad = /^\d+(#.*)?$/.test(String(adAccountId)) ? nbLinkProblem(linkUrl) : "";
+      const linkBad = !/#./.test(String(adAccountId)) ? "escolha o nicho do link" : /^\d+#/.test(String(adAccountId)) ? nbLinkProblem(linkUrl) : "";
       // plain text on purpose: a page opened before the lock reads the answer as JSON, so this makes it fail cleanly
       // instead of emptying its list (or deleting the old key when the niche was changed in the same edit)
       if (linkBad) {
