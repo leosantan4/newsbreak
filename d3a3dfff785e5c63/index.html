@@ -1886,6 +1886,12 @@
   .notif-type{display:inline-flex; align-items:center; gap:6px; margin-right:14px; font-size:12.5px; color:var(--ink); cursor:pointer;}
   .notif-type input{accent-color:var(--accent);}
   .notif-res{font-size:12px; margin-right:6px;}
+  .notif-grid{grid-column:1/-1; display:grid; gap:6px; max-width:480px;}
+  .notif-line{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,170px) auto; gap:8px; align-items:center;}
+  .notif-line .notif-type{margin-right:0;}
+  .notif-line select{width:100%; min-width:0; font-family:inherit; font-size:12.5px; padding:5px 8px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink);}
+  .notif-play{font-family:inherit; font-size:11px; line-height:1; padding:7px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink); cursor:pointer;}
+  @media (max-width:560px){ .notif-row{grid-template-columns:minmax(0,1fr);} .notif-row .rule-actions{flex-wrap:wrap; justify-content:flex-start;} .notif-line{grid-template-columns:minmax(0,1fr) minmax(0,140px) auto;} }
   .notif-add{display:grid; gap:12px; padding:14px 18px 18px; max-width:560px;}
   .notif-add label:not(.rule-notify){display:flex; flex-direction:column; gap:4px; font-size:11px; font-weight:500; letter-spacing:.05em; text-transform:uppercase; color:var(--muted);}
   .notif-add input[type=text], .notif-add input[type=password]{width:100%; text-transform:none; letter-spacing:0; font-size:14px; padding:9px 10px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink); font-family:inherit;}
@@ -2854,7 +2860,7 @@
         <section class="panel">
           <div class="step-head">
             <div class="step-head-left"><span class="step-title">Notificações</span></div>
-            <span class="step-desc">Quem recebe os avisos no celular. Cada pessoa escolhe o que quer receber: anúncio recusado, ações das regras e saldo baixo. Cada pessoa cola aqui o endereço (webhook) da <b>própria</b> notificação do Pushcut, sem precisar de acesso à Cloudflare. O endereço fica guardado no servidor e <b>nunca mais aparece inteiro</b>.</span>
+            <span class="step-desc">Quem recebe os avisos no celular. Cada pessoa escolhe o que quer receber e o som de cada aviso (▶ toca no celular). Cada pessoa cola aqui o endereço (webhook) da <b>própria</b> notificação do Pushcut, sem precisar de acesso à Cloudflare. O endereço fica guardado no servidor e <b>nunca mais aparece inteiro</b>.</span>
           </div>
           <div id="notifList"></div>
         </section>
@@ -7436,24 +7442,41 @@
       if (!notifLoaded) document.getElementById('notifList').innerHTML = '<div class="empty-state">Não consegui carregar agora. Tente de novo.</div>';
     });
   }
+  const NOTIF_TYPES = [['sales', 'Vendas'], ['rejections', 'Anúncios recusados'], ['rules', 'Ações das regras'], ['balance', 'Saldo baixo'], ['session', 'Sessão do Ad Manager']];
+  const NOTIF_SOUNDS = [['jobDone', 'Concluído'], ['problem', 'Problema'], ['question', 'Pergunta'], ['loud', 'Alto'], ['lasers', 'Laser'], ['subtle', 'Discreto'], ['system', 'Padrão do iPhone'], ['vibrateOnly', 'Só vibrar'], ['', 'O do app Pushcut']];
+  // One line per type: receive it (not for the server default, which gets everything), its sound, and hear it on the phone.
+  function notifTypeRows(id, types, sounds){
+    return '<div class="notif-grid">' + NOTIF_TYPES.map(([t, label]) =>
+      '<div class="notif-line">' + (types
+        ? '<label class="notif-type"><input type="checkbox" data-notif-type="' + t + '" data-id="' + ccEsc(id) + '"' + (types[t] !== false ? ' checked' : '') + '> ' + label + '</label>'
+        : '<span class="notif-type">' + label + '</span>') +
+      '<select data-notif-sound="' + t + '" data-id="' + ccEsc(id) + '" aria-label="Som: ' + label + '">' + NOTIF_SOUNDS.map(([v, n]) => '<option value="' + v + '"' + ((sounds || {})[t] === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>' +
+      '<button type="button" class="notif-play" data-notif-test="' + ccEsc(id) + '" data-sound="' + t + '" title="Tocar no celular">▶</button></div>').join('') + '</div>';
+  }
   function renderNotifs(){
     const el = document.getElementById('notifList');
     if (!el) return;
     const rows = [];
-    if (notifData.serverDefault) rows.push('<div class="notif-row"><div><div class="rule-name">Aviso padrão do servidor</div><div class="rule-line">Configurado na Cloudflare (recebe tudo).</div></div><div class="rule-actions"><span class="cell-muted notif-res" data-res="default"></span><button type="button" data-notif-test="default">Enviar teste</button></div></div>');
+    if (notifData.serverDefault) rows.push('<div class="notif-row"><div><div class="rule-name">Aviso padrão do servidor</div><div class="rule-line">Configurado na Cloudflare (recebe tudo).</div></div><div class="rule-actions"><span class="cell-muted notif-res" data-res="default"></span><button type="button" data-notif-test="default">Enviar teste</button></div>' + (notifData.defaultSounds ? notifTypeRows('default', null, notifData.defaultSounds) : '') + '</div>');
     notifData.recipients.forEach(r => rows.push(
       '<div class="notif-row' + (r.enabled ? '' : ' off') + '"><div>' +
       '<div class="rule-name">' + ccEsc(r.name) + '</div>' +
-      '<div class="rule-line notif-url">' + ccEsc(r.urlMasked) + '</div>' +
-      '<div class="rule-line"><label class="notif-type"><input type="checkbox" data-notif-type="rejections" data-id="' + ccEsc(r.id) + '"' + (r.types.rejections ? ' checked' : '') + '> Anúncios recusados</label><label class="notif-type"><input type="checkbox" data-notif-type="rules" data-id="' + ccEsc(r.id) + '"' + (r.types.rules ? ' checked' : '') + '> Ações das regras</label><label class="notif-type"><input type="checkbox" data-notif-type="balance" data-id="' + ccEsc(r.id) + '"' + (r.types.balance !== false ? ' checked' : '') + '> Saldo baixo</label><label class="notif-type"><input type="checkbox" data-notif-type="sales" data-id="' + ccEsc(r.id) + '"' + (r.types.sales !== false ? ' checked' : '') + '> Vendas</label><label class="notif-type"><input type="checkbox" data-notif-type="session" data-id="' + ccEsc(r.id) + '"' + (r.types.session !== false ? ' checked' : '') + '> Sessão do Ad Manager</label></div></div>' +
+      '<div class="rule-line notif-url">' + ccEsc(r.urlMasked) + '</div></div>' +
       '<div class="rule-actions"><span class="cell-muted notif-res" data-res="' + ccEsc(r.id) + '"></span><label class="switch" title="' + (r.enabled ? 'Recebendo' : 'Pausado') + '"><input type="checkbox" data-notif-on="' + ccEsc(r.id) + '"' + (r.enabled ? ' checked' : '') + '><span class="switch-track"></span></label>' +
-      '<button type="button" data-notif-test="' + ccEsc(r.id) + '">Teste</button><button type="button" class="danger" data-notif-del="' + ccEsc(r.id) + '">Excluir</button></div></div>'));
+      '<button type="button" data-notif-test="' + ccEsc(r.id) + '">Teste</button><button type="button" class="danger" data-notif-del="' + ccEsc(r.id) + '">Excluir</button></div>' +
+      notifTypeRows(r.id, r.types, r.sounds) + '</div>'));
     el.innerHTML = rows.length ? rows.join('') : '<div class="empty-state">Ninguém cadastrado ainda. Adicione abaixo.</div>';
     const save = (id, patch) => { const r = notifData.recipients.find(x => x.id === id); return notifApi('/recipients', 'POST', { id, name: r.name, enabled: r.enabled, types: r.types, ...patch }).then(loadNotifs); };
     el.querySelectorAll('[data-notif-on]').forEach(c => c.addEventListener('change', () => save(c.dataset.notifOn, { enabled: c.checked }).catch(() => { c.checked = !c.checked; })));
     el.querySelectorAll('[data-notif-type]').forEach(c => c.addEventListener('change', () => {
       const r = notifData.recipients.find(x => x.id === c.dataset.id); const types = { ...r.types, [c.dataset.notifType]: c.checked };
       save(c.dataset.id, { types }).catch(() => { c.checked = !c.checked; });
+    }));
+    el.querySelectorAll('[data-notif-sound]').forEach(c => c.addEventListener('change', () => {
+      const id = c.dataset.id, r = id === 'default' ? null : notifData.recipients.find(x => x.id === id);
+      const before = (r ? r.sounds : notifData.defaultSounds) || {};
+      const sounds = { ...before, [c.dataset.notifSound]: c.value };
+      (r ? save(id, { sounds }) : notifApi('/recipients', 'POST', { id, sounds }).then(loadNotifs)).catch(() => { c.value = before[c.dataset.notifSound]; });
     }));
     el.querySelectorAll('[data-notif-del]').forEach(b => b.addEventListener('click', async () => {
       const r = notifData.recipients.find(x => x.id === b.dataset.notifDel);
@@ -7462,7 +7485,7 @@
     el.querySelectorAll('[data-notif-test]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.notifTest, out = el.querySelector('[data-res="' + id + '"]');
       out.textContent = 'Enviando…';
-      notifApi('/test', 'POST', { id }).then(j => { out.textContent = j.ok ? 'Enviado! Confira o celular.' : (j.error === 'not_configured' ? 'Não encontrado.' : 'O Pushcut recusou (status ' + (j.status || '?') + '). Confira o endereço.'); })
+      notifApi('/test', 'POST', { id, sound: b.dataset.sound }).then(j => { out.textContent = j.ok ? 'Enviado! Confira o celular.' : (j.error === 'not_configured' ? 'Não encontrado.' : 'O Pushcut recusou (status ' + (j.status || '?') + '). Confira o endereço.'); })
         .catch(() => { out.textContent = 'Sem conexão com o servidor.'; });
     }));
   }
