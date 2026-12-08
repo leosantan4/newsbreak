@@ -281,13 +281,17 @@ async function getAllTokens(env, opts) {
 // hours on a fresh account, which is why spend showed "–" while the money was already being spent. Other ranges only exist as HOURLY.
 async function nbFetchReport(token, dateRange, dimensions, extraMetrics) {
   // dateRange may be { fixed: "YYYY-MM-DD" } = one specific day (today's date is served as TODAY, in real time)
-  let fixed = null;
-  if (dateRange && typeof dateRange === "object") { fixed = dateRange.fixed; dateRange = fixed === todayKeySaoPaulo() ? "TODAY" : "FIXED"; }
+  // ...or { from, to } = a closed span of past days
+  let fixed = null, span = null;
+  if (dateRange && typeof dateRange === "object") {
+    if (dateRange.from) { span = dateRange; dateRange = "FIXED"; }
+    else { fixed = dateRange.fixed; dateRange = fixed === todayKeySaoPaulo() ? "TODAY" : "FIXED"; }
+  }
   const body = {
     name: "live worker",
     timezone: "America/Sao_Paulo",
     dateRange,
-    ...(dateRange === "FIXED" ? { startDate: fixed, endDate: fixed } : {}),
+    ...(dateRange === "FIXED" ? { startDate: span ? span.from : fixed, endDate: span ? span.to : fixed } : {}),
     dimensions: dimensions || ["DATE"],
     metrics: ["COST", "CLICK", "CPC", ...(extraMetrics || [])],
     eventMetrics: [
@@ -572,6 +576,37 @@ async function computeHistory(env) {
     } catch { /* this account unreadable now: it just adds nothing */ }
   }));
   return { generatedAt: new Date().toISOString(), accounts };
+}
+
+// Dashboard > Tudo, niche filter: NewsBreak spend and sales per campaign between two days, each with its niche
+// (same order as the ranking: niche in the campaign name -> marked by hand -> the system's default niche).
+async function computeDashNbCampaigns(env, from, to) {
+  const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
+  const names = {};
+  try { for (const m of Object.values(JSON.parse((await env.COSTS_KV.get("rk_meta")) || "{}"))) if (m.c && m.cn) names[m.c] = m.cn; } catch { /* no ad index yet */ }
+  try { for (const c of JSON.parse((await env.COSTS_KV.get("live_campanhas")) || "{}").campaigns || []) names[c.id] = c.name; } catch { /* no snapshot */ }
+  const codes = await rkNicheCodes(env), nicheMap = await rkLoadNicheMap(env);
+  let defNiche = String((await env.COSTS_KV.get("rk_default_niche")) || "").toUpperCase();
+  if (!codes.has(defNiche)) defNiche = "";
+  const out = {}, failedAccounts = [];
+  const add = (accountKey, r) => {
+    if (!r.campaignId) return;
+    const d = nbRowToDoc(r), name = r.campaign || r.campaignName || names[r.campaignId] || "";
+    const x = out[r.campaignId] = out[r.campaignId] || { accountKey, id: String(r.campaignId), name, cost: 0, click: 0, ic: 0, venda: 0, faturamento: 0 };
+    x.cost = round2(x.cost + d.cost); x.click += d.click || 0; x.ic += d.ic; x.venda += d.venda; x.faturamento = round2(x.faturamento + d.faturamento);
+  };
+  await Promise.all((await getAllTokens(env, { visibleOnly: true })).map(async ([key, token]) => {
+    try {
+      const past = from < today ? await nbFetchReport(token, { from, to: to < today ? to : yesterday }, ["CAMPAIGN"]) : [];
+      const live = to >= today ? await nbFetchReport(token, "TODAY", ["CAMPAIGN"]) : [];
+      past.concat(live).forEach((r) => add(key, r));
+    } catch { failedAccounts.push(key); }
+  }));
+  const campaigns = Object.values(out).map((c) => {
+    const byName = String(c.name || "").split(" - ")[0].trim().toUpperCase();
+    return { ...c, niche: codes.has(byName) ? byName : (nicheMap[c.id] || defNiche) };
+  });
+  return { from, to, campaigns, failedAccounts, generatedAt: new Date().toISOString() };
 }
 
 async function computeVendasPorEstado(env, dateFrom, dateTo) {
@@ -3850,6 +3885,19 @@ async function handleRequest(request, env) {
       await env.COSTS_KV.put("rk_niche_map", JSON.stringify(map));
       for (const k of ["7", "30", "all"]) await env.COSTS_KV.delete("rank:" + k);
       return json({ ok: true, count: ids.length }, 200, origin);
+    }
+
+    if (url.pathname === "/dash/nb" && request.method === "GET") {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      const from = url.searchParams.get("from") || "", to = url.searchParams.get("to") || "", today = todayKeySaoPaulo();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to || to > today) return json({ error: "invalid_range" }, 400, origin);
+      try {
+        const data = await getCached(env, "dashnb:" + from + ":" + to, to === today ? 45 : 300, () => computeDashNbCampaigns(env, from, to), (d) => !d.failedAccounts.length); // never keep a partial answer
+        return json(data, 200, origin);
+      } catch (e) {
+        return json({ error: "dash_nb_failed", detail: String((e && e.message) || e) }, 502, origin);
+      }
     }
 
     if (url.pathname === "/metrics" && request.method === "GET") {

@@ -1353,6 +1353,10 @@
       <section class="panel src-other-panel"><div class="step-head"><div class="step-head-left"><span class="step-title" data-src-title></span></div></div><div class="empty-state" data-src-body></div></section>
       <div class="period-row"><div class="tabs period" id="periodTabs"></div><div id="dashDrp"></div></div>
 
+      <div class="dash-filters" id="dashFilters" hidden></div>
+      <section class="kpi-grid" id="dashKpis"></section>
+      <div id="dashAllBox"></div>
+
       <section class="summary-grid" id="summaryGrid"></section>
 
       <div class="tabs" id="scopeTabs"></div>
@@ -1697,6 +1701,19 @@
   body[data-source-other="1"] #rejeicoesView > *:not(.source-pills):not(.src-other-panel),
   body[data-source-other="1"] #regrasView > *:not(.source-pills):not(.src-other-panel){display:none !important;}
   body[data-source-other="1"] .src-other-panel{display:block;}
+  body[data-dash-all="1"] #painelView > *:not(.source-pills):not(.period-row):not(#dashFilters):not(#dashKpis):not(#dashAllBox){display:none !important;}
+  body:not([data-dash-all="1"]) #dashAllBox{display:none;}
+  .kpi-grid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:0 0 14px;}
+  .kpi{background:var(--surface-raised); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px 18px; min-width:0;}
+  .kpi-label{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:500;}
+  .kpi-value{font-size:30px; font-weight:600; letter-spacing:-.025em; margin:6px 0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .kpi-value.good{color:var(--good);} .kpi-value.bad{color:var(--bad);}
+  .kpi-sub{font-size:12.5px; color:var(--muted); min-height:17px;}
+  .dash-filters{display:flex; gap:10px; flex-wrap:wrap; margin:0 0 14px;}
+  .dash-note{font-size:12.5px; color:var(--muted); margin:0 0 12px;}
+  .dash-note.warn{color:var(--bad);}
+  @media (max-width:1100px){ .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  @media (max-width:720px){ .kpi-grid{grid-template-columns:1fr 1fr; gap:10px;} .kpi{padding:12px 14px;} .kpi-value{font-size:22px;} .kpi:last-child{grid-column:1 / -1;} .dash-filters .camp-search{width:100%;} }
   #criarSourceChooser, #criarSourceBar{display:none !important;}
   .pill .src-dot{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--line); margin-right:7px; vertical-align:middle;}
   .pill .src-dot.on{background:var(--good);}
@@ -2936,6 +2953,7 @@
   let criarSource = null;
   let scope = loadPref('scope', 'geral');
   let period = loadPref('period', 'today');
+  let dashAll = loadPref('dashAll', '1') === '1', dashSrc = loadPref('dashSrc', 'all'), dashAcc = 'all', dashNiche = loadPref('dashNiche', 'all');
   let metric = loadPref('metric', 'faturamento');
   let campFilter = loadPref('campFilter', 'active');
   const TRAFFIC_SOURCES = [
@@ -4532,8 +4550,8 @@
       const panel = document.querySelector('#' + id + ' .src-other-panel'); if (!panel) return;
       panel.querySelector('[data-src-title]').textContent = x.label;
       const body = panel.querySelector('[data-src-body]');
-      if (mgReady() && id === 'painelView') { if (view === 'painel') mgMount(body, 'dash'); return; }
-      if (tbReady() && id === 'painelView') { if (view === 'painel') tbMount(body, 'dash'); return; }
+      if (mgReady() && id === 'painelView') { if (view === 'painel' && !dashAll) mgMount(body, 'dash'); return; }
+      if (tbReady() && id === 'painelView') { if (view === 'painel' && !dashAll) tbMount(body, 'dash'); return; }
       if (mgReady() && id === 'regrasView') { if (view === 'regras') mgrMount(body); return; }
       if (tbReady() && id === 'regrasView') { if (view === 'regras') tbrMount(body); return; }
       tbUnmount(body); body.textContent = sourcePanelText(campSource, WHAT[id]);
@@ -4556,13 +4574,13 @@
   }
   function loadMgidState(){
     return fetch(MGID_STATUS_API, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json())
-      .then(j => { mgidState = { configured: !!j.configured, ok: !!j.ok, status: j.status, accounts: j.accounts || [], connections: j.connections || [] }; renderCampSourcePills(); renderSourcePanels(); try { renderLinksManager(); } catch (e) {} if (view === 'integracoes' && integOpen === 'mgid' && !document.activeElement.matches('#integList input')) renderIntegrations(); })
-      .catch(() => {});
+      .then(j => { mgidState = { loaded: true, configured: !!j.configured, ok: !!j.ok, status: j.status, accounts: j.accounts || [], connections: j.connections || [] }; renderCampSourcePills(); renderSourcePanels(); renderDashAll(); try { renderLinksManager(); } catch (e) {} if (view === 'integracoes' && integOpen === 'mgid' && !document.activeElement.matches('#integList input')) renderIntegrations(); })
+      .catch(() => { if (!mgidState.loaded) { mgidState.failed = true; renderDashAll(); } });
   }
   function loadTaboolaState(){
     return fetch(TABOOLA_STATUS_API, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => r.json())
-      .then(j => { taboolaState = { configured: !!j.configured, ok: !!j.ok, status: j.status, accounts: j.accounts || [], connections: j.connections || [] }; renderCampSourcePills(); renderSourcePanels(); if (view === 'integracoes' && integOpen === 'taboola' && !document.activeElement.matches('#integList input')) renderIntegrations(); })
-      .catch(() => {});
+      .then(j => { taboolaState = { loaded: true, configured: !!j.configured, ok: !!j.ok, status: j.status, accounts: j.accounts || [], connections: j.connections || [] }; renderCampSourcePills(); renderSourcePanels(); renderDashAll(); if (view === 'integracoes' && integOpen === 'taboola' && !document.activeElement.matches('#integList input')) renderIntegrations(); })
+      .catch(() => { if (!taboolaState.loaded) { taboolaState.failed = true; renderDashAll(); } });
   }
 
   let mapaPeriod = loadPref('mapaPeriod', 'month');
@@ -5007,21 +5025,19 @@
     const spentIn = (a) => aggregate(data[a.key] || {}, dates).cost > 0;
     const shownAccts = activeAccounts().filter(a => !hideZero || spentIn(a));
     const hiddenN = activeAccounts().length - shownAccts.length;
-    const cards = [{key:'geral', label:'Total (' + activeAccounts().length + ' contas)', total:true}, ...shownAccts];
+    const cards = shownAccts;
+    if (!dashAll) { const g = aggregate(geralDocs(), dates); dashKpis({ fat: g.faturamento, cost: g.cost, ic: g.ic, venda: g.venda }, g.faturamento - g.cost - g.net); }
     grid.innerHTML = cards.map(c => {
-      const docs = c.total ? geralDocs() : (data[c.key] || {});
-      const agg = aggregate(docs, dates);
+      const agg = aggregate(data[c.key] || {}, dates);
       const rc = roasClass(agg.roas);
       const roasTxt = agg.roas != null ? agg.roas.toFixed(2)+'x' : '–';
       const cpaTxt = agg.cpa != null ? fmtUSD(agg.cpa) : '–';
-      let netLine = '';
-      if (c.total){
-        const netClass = agg.net >= 0 ? 'good' : 'bad';
-        netLine = '<div class="card-stats" style="margin-top:8px;">' +
-          '<span>Lucro líq. <b class="num" style="color:var(--' + netClass + ')">' + fmtUSD(agg.net) + '</b></span>' +
-        '</div>';
-      }
-      return '<div class="card' + (c.total?' total':'') + '">' +
+      const profit = agg.faturamento - agg.cost;
+      const netLine = '<div class="card-stats" style="margin-top:8px;">' +
+        '<span>Faturamento <b class="num">' + fmtUSD(agg.faturamento) + '</b></span>' +
+        '<span>Lucro <b class="num"' + (profit ? ' style="color:var(--' + (profit > 0 ? 'good' : 'bad') + ')"' : '') + '>' + fmtUSD(profit) + '</b></span>' +
+      '</div>';
+      return '<div class="card">' +
         '<div class="card-label"><span>' + c.label + '</span><span class="period-badge">' + periodLabel + '</span></div>' +
         '<div class="card-spend num">' + fmtUSD(agg.cost) + '</div>' +
         '<div class="card-stats">' +
@@ -5034,6 +5050,125 @@
     }).join('') + (hiddenN || (period !== 'today' && dashShowZero) ? '<div class="cell-muted" style="grid-column:1/-1; font-size:12.5px;">' + (hiddenN ? hiddenN + ' conta' + (hiddenN === 1 ? '' : 's') + ' sem gasto neste período ' + (hiddenN === 1 ? 'oculta' : 'ocultas') + '. ' : '') + '<a href="#" id="dashZeroToggle">' + (dashShowZero ? 'Ocultar as sem gasto' : 'Mostrar') + '</a></div>' : '');
     const zt = document.getElementById('dashZeroToggle');
     if (zt) zt.addEventListener('click', (e) => { e.preventDefault(); dashShowZero = !dashShowZero; renderSummary(); });
+  }
+
+  // ---------- Dashboard: big result cards and "Tudo" (every traffic source added up) ----------
+  function dashKpis(t, fixed){
+    const profit = t.fat - t.cost - fixed, roas = t.cost ? t.fat / t.cost : null;
+    const card = (label, value, sub, cls) => '<div class="kpi"><div class="kpi-label">' + label + '</div><div class="kpi-value num' + (cls ? ' ' + cls : '') + '">' + value + '</div><div class="kpi-sub num">' + sub + '</div></div>';
+    document.getElementById('dashKpis').innerHTML =
+      card('Faturamento', fmtUSD(t.fat), t.venda + (t.venda === 1 ? ' venda' : ' vendas')) +
+      card('Gasto', fmtUSD(t.cost), 'IC ' + t.ic + (t.ic ? ' · ' + fmtUSD(t.cost / t.ic) + ' cada' : '')) +
+      card('Lucro', fmtUSD(profit), (fixed ? 'já tirando ' + fmtUSD(fixed) + ' de custos fixos' : t.fat ? 'margem ' + (profit / t.fat * 100).toFixed(0) + '%' : ''), profit > 0.004 ? 'good' : profit < -0.004 ? 'bad' : '') +
+      card('ROAS', roas === null ? '–' : roas.toFixed(2) + 'x', periodLabelOf(period), roas === null ? '' : roas >= 1 ? 'good' : 'bad') +
+      card('CPA', t.venda ? fmtUSD(t.cost / t.venda) : '–', 'por venda');
+  }
+  const DASH_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/';
+  const dashCache = {};
+  function dashGet(path){
+    const c = dashCache[path] = dashCache[path] || {};
+    if (!c.loading && !(c.at && Date.now() - c.at < 60000)) {
+      c.loading = true;
+      fetch(DASH_API + path, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
+        .then(x => x.json().then(j => { if (!x.ok || j.error) throw new Error(j.error || 'falhou'); return j; }))
+        .then(j => { c.data = j; c.error = false; })
+        .catch(() => { c.error = true; })
+        .finally(() => { c.loading = false; c.at = Date.now(); renderDashAll(); });
+    }
+    return c;
+  }
+  // one line per account per source for the chosen period and niche; `missing` says what could not be counted
+  function dashRows(dates){
+    const q = '?from=' + dates[0] + '&to=' + dates[dates.length - 1];
+    const rows = [], missing = [], waiting = [];
+    const line = (src, acc, name) => { const r = { src, acc, name, cost: 0, fat: 0, ic: 0, venda: 0 }; rows.push(r); return r; };
+    const add = (r, cost, fat, ic, venda) => { r.cost += cost || 0; r.fat += fat || 0; r.ic += ic || 0; r.venda += venda || 0; };
+    const inNiche = n => dashNiche === 'all' || (dashNiche === 'none' ? !n : n === dashNiche);
+    const wanted = k => dashSrc === 'all' || dashSrc === k;
+    const use = (c, label) => { if (!c.data) { (c.error ? missing : waiting).push(label); return null; } if (c.error) missing.push(label + ' (mostrando o último valor lido)'); return c.data; };
+    if (wanted('newsbreak')) {
+      const accts = activeAccounts();
+      if (dashNiche === 'all') accts.forEach(a => { const g = aggregate(data[a.key] || {}, dates); add(line('newsbreak', a.key, a.label), g.cost, g.faturamento, g.ic, g.venda); });
+      else {
+        const d = use(dashGet('dash/nb' + q), 'NewsBreak');
+        if (d) {
+          (d.failedAccounts || []).forEach(k => missing.push('NewsBreak ' + ((accts.find(a => a.key === k) || {}).label || k)));
+          accts.forEach(a => { const r = line('newsbreak', a.key, a.label); d.campaigns.filter(c => c.accountKey === a.key && inNiche(c.niche)).forEach(c => add(r, c.cost, c.faturamento, c.ic, c.venda)); });
+        }
+      }
+    }
+    [['mgid', mgidState, 'MGID'], ['taboola', taboolaState, 'Taboola']].forEach(([k, st, label]) => { if (wanted(k) && !st.loaded) (st.failed ? missing : waiting).push(label); });
+    if (wanted('mgid') && mgidState.configured) {
+      const d = mgidState.ok ? use(dashGet('mgid/overview' + q), 'MGID') : (missing.push('MGID'), null);
+      if (d) d.accounts.forEach(a => {
+        if (a.ok === false) { missing.push('MGID ' + a.name); return; }
+        const r = line('mgid', a.id, a.name);
+        a.campaigns.filter(c => inNiche(mgNicheOfName(c.name))).forEach(c => add(r, c.spent, c.revenue, c.ic, d.revenueSource === 'redtrack' ? c.rtVenda : c.conversions));
+        if (r.venda && !r.fat) r.noValue = r.venda;
+      });
+    }
+    if (wanted('taboola') && taboolaState.configured) {
+      const d = taboolaState.ok ? use(dashGet('taboola/overview' + q), 'Taboola') : (missing.push('Taboola'), null);
+      if (d) d.accounts.forEach(a => {
+        if (a.ok === false) { missing.push('Taboola ' + a.name); return; }
+        const r = line('taboola', a.id, a.name);
+        a.campaigns.filter(c => inNiche(ctNicheOf(c.name))).forEach(c => add(r, c.spent, c.revenue, 0, c.conversions));
+        if (r.venda && !r.fat) r.noValue = r.venda;
+      });
+    }
+    return { rows, missing, waiting };
+  }
+  function renderDashAll(){
+    const filters = document.getElementById('dashFilters'), box = document.getElementById('dashAllBox');
+    filters.hidden = !dashAll;
+    if (!dashAll || view !== 'painel') return;
+    const dates = periodDates(period);
+    if (!dates.length) return;
+    const srcLabel = k => (TRAFFIC_SOURCES.find(x => x.key === k) || {}).label || k;
+    const srcKeys = ['newsbreak'].concat(mgidState.configured ? ['mgid'] : [], taboolaState.configured ? ['taboola'] : []);
+    if (dashSrc !== 'all' && srcKeys.indexOf(dashSrc) === -1) dashSrc = 'all';
+    const R = dashRows(dates);
+    const key = r => r.src + '|' + r.acc;
+    if (dashAcc !== 'all' && !R.waiting.length && !R.rows.some(r => key(r) === dashAcc)) dashAcc = 'all';
+    const rows = R.rows.filter(r => dashAcc === 'all' || key(r) === dashAcc);
+    const t = { cost: 0, fat: 0, ic: 0, venda: 0 };
+    rows.forEach(r => { t.cost += r.cost; t.fat += r.fat; t.ic += r.ic; t.venda += r.venda; });
+    const whole = dashSrc === 'all' && dashAcc === 'all' && dashNiche === 'all';
+    const fixed = whole ? dates.reduce((a, d) => a + costsByDate(d), 0) : 0;
+    // filters (never rebuilt while one of them is open)
+    if (!(document.activeElement && filters.contains(document.activeElement))) {
+      const opt = (v, label, cur) => '<option value="' + ccEsc(v) + '"' + (v === cur ? ' selected' : '') + '>' + ccEsc(label) + '</option>';
+      const accs = R.rows.slice();
+      const niches = topNiches().slice(); if (dashNiche !== 'all' && dashNiche !== 'none' && niches.indexOf(dashNiche) === -1) niches.push(dashNiche);
+      filters.innerHTML =
+        '<select class="camp-search" data-dash="src" title="Fonte">' + opt('all', 'Todas as fontes', dashSrc) + srcKeys.map(k => opt(k, srcLabel(k), dashSrc)).join('') + '</select>' +
+        '<select class="camp-search" data-dash="acc" title="Conta">' + opt('all', 'Todas as contas', dashAcc) + accs.map(r => opt(key(r), r.name + ' · ' + srcLabel(r.src), dashAcc)).join('') + '</select>' +
+        '<select class="camp-search" data-dash="niche" title="Nicho">' + opt('all', 'Todos os nichos', dashNiche) + niches.map(n => opt(n, n, dashNiche)).join('') + opt('none', 'Sem nicho', dashNiche) + '</select>';
+      filters.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
+        const k = sel.dataset.dash;
+        if (k === 'src') { dashSrc = sel.value; dashAcc = 'all'; savePref('dashSrc', dashSrc); } else if (k === 'acc') dashAcc = sel.value; else { dashNiche = sel.value; savePref('dashNiche', dashNiche); }
+        sel.blur(); renderDashAll();
+      }));
+    }
+    if (R.waiting.length) document.getElementById('dashKpis').innerHTML = '<div class="kpi" style="grid-column:1 / -1;"><div class="kpi-sub">Somando ' + R.waiting.join(' e ') + '…</div></div>';
+    else dashKpis(t, fixed);
+    const blind = rows.filter(r => r.noValue);
+    const blindText = blind.map(r => r.noValue + (r.noValue === 1 ? ' venda' : ' vendas') + ' do ' + srcLabel(r.src) + ' (' + r.name + ')').join(' e ');
+    const shown = rows.filter(r => r.cost > 0 || r.fat > 0 || r.venda > 0).sort((a, b) => b.cost - a.cost);
+    const cells = r => {
+      const profit = r.noValue ? 0 : r.fat - r.cost, unknown = '<span class="cell-muted" title="As vendas chegaram sem valor">sem valor</span>';
+      return '<td class="r num">' + fmtUSD(r.cost) + '</td><td class="r num">' + (r.noValue ? unknown : fmtUSD(r.fat)) + '</td>' +
+        '<td class="r num"' + (profit ? ' style="color:var(--' + (profit > 0 ? 'good' : 'bad') + ')"' : '') + '>' + (r.noValue ? '–' : fmtUSD(profit)) + '</td>' +
+        '<td class="r num">' + (r.cost && !r.noValue ? (r.fat / r.cost).toFixed(2) + 'x' : '–') + '</td><td class="r num">' + r.ic + '</td><td class="r num">' + r.venda + '</td><td class="r num">' + (r.venda ? fmtUSD(r.cost / r.venda) : '–') + '</td>';
+    };
+    const idle = rows.length - shown.length;
+    box.innerHTML = (R.missing.length ? '<div class="dash-note warn">Fora da soma agora: ' + ccEsc(R.missing.join(', ')) + '.</div>' : '') +
+      (blind.length && !R.waiting.length ? '<div class="dash-note warn">Atenção: ' + ccEsc(blindText) + ' chegaram sem valor. Faturamento, lucro e ROAS estão menores que o real.</div>' : '') +
+      (R.waiting.length ? '' : '<section class="panel"><div class="panel-head"><h2>Por conta — ' + ccEsc(periodLabelOf(period)) + '</h2><span>valores em USD</span></div>' +
+        (shown.length ? '<div class="table-scroll"><table class="ctable" style="min-width:860px"><thead><tr><th class="l" style="width:24%">Conta</th><th>Gasto</th><th>Faturamento</th><th>Lucro</th><th>ROAS</th><th>IC</th><th>Vendas</th><th>CPA</th></tr></thead><tbody>' +
+          shown.map(r => '<tr><td class="l"><div class="ctable-name">' + ccEsc(r.name) + '</div><div class="ctable-sub">' + ccEsc(srcLabel(r.src)) + '</div></td>' + cells(r) + '</tr>').join('') +
+          '</tbody>' + (shown.length > 1 ? '<tfoot><tr><td class="l">Total</td>' + cells(t) + '</tr></tfoot>' : '') + '</table></div>' : '<div class="empty-state">Nada gasto neste período com esse filtro.</div>') +
+        '</section>' + (idle ? '<div class="dash-note">' + idle + (idle === 1 ? ' conta sem movimento fica oculta.' : ' contas sem movimento ficam ocultas.') + '</div>' : ''));
   }
 
   function renderTabs(){
@@ -6210,10 +6345,13 @@
 
   function renderCampSourcePills(){
     document.querySelectorAll('.source-pills').forEach(el => {
-      el.innerHTML = TRAFFIC_SOURCES.map(x =>
-        '<button type="button" class="pill' + (x.key === campSource ? ' active' : '') + '" data-source="' + x.key + '"><span class="src-dot ' + sourceDot(x) + '"></span>' + x.label + '</button>'
+      const dash = !!el.closest('#painelView');
+      el.innerHTML = (dash ? '<button type="button" class="pill' + (dashAll ? ' active' : '') + '" data-dash-all>Tudo</button>' : '') + TRAFFIC_SOURCES.map(x =>
+        '<button type="button" class="pill' + (x.key === campSource && !(dash && dashAll) ? ' active' : '') + '" data-source="' + x.key + '"><span class="src-dot ' + sourceDot(x) + '"></span>' + x.label + '</button>'
       ).join('');
-      el.querySelectorAll('[data-source]').forEach(btn => btn.addEventListener('click', () => setSource(btn.dataset.source)));
+      el.querySelectorAll('[data-source]').forEach(btn => btn.addEventListener('click', () => { if (dash) { dashAll = false; savePref('dashAll', '0'); } setSource(btn.dataset.source); }));
+      const all = el.querySelector('[data-dash-all]');
+      if (all) all.addEventListener('click', () => { dashAll = true; savePref('dashAll', '1'); renderAll(); });
     });
   }
 
@@ -6551,8 +6689,10 @@
   function renderPageTitle(){
     const scoped = SOURCE_SCOPED_VIEWS.indexOf(view) !== -1;
     const src = TRAFFIC_SOURCES.find(x => x.key === campSource) || TRAFFIC_SOURCES[0];
-    document.body.dataset.sourceOther = (scoped && campSource !== 'newsbreak') ? '1' : '';
-    document.getElementById('pageTitle').textContent = scoped ? src.label : (VIEW_TITLES[view] || 'RASTRO');
+    const all = view === 'painel' && dashAll;
+    document.body.dataset.dashAll = all ? '1' : '';
+    document.body.dataset.sourceOther = (scoped && !all && campSource !== 'newsbreak') ? '1' : '';
+    document.getElementById('pageTitle').textContent = all ? 'Dashboard' : scoped ? src.label : (VIEW_TITLES[view] || 'RASTRO');
   }
 
   function renderAll(){
@@ -6563,6 +6703,7 @@
     renderTabs();
     renderMetricToggle();
     renderSummary();
+    renderDashAll();
     renderChart();
     renderTable();
     renderCustosView();
