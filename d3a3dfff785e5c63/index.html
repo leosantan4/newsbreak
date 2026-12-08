@@ -10463,7 +10463,6 @@ function ccPreviewLines(adsets, nameOf){
         const parts = cur && cur !== '+' && cur !== '*' ? cur.split('#') : [''];
         const sel = parts[0], name = parts.slice(1).join(' ');
         if (sel && !opts.some(o => o.v === sel)) opts.push({ v: sel, t: sel });
-        opts.forEach(o => { if (mains.indexOf(o.v) !== -1) o.t += ' (já tem: outro link)'; });
         opts.unshift({ v: '', t: 'escolha o nicho' });
         const link = cur && cur !== '+' ? (cur === '*' ? ccLinks[a.id] : ccLinks[nicheLinkKey(a.id, cur)]) : null;
         return '<div class="acc-link-form acc-entry"><select data-link-niche data-mains="' + ccEsc(mains.join(',')) + '">' + opts.map(o => '<option value="' + ccEsc(o.v) + '"' + (o.v === sel ? ' selected' : '') + '>' + ccEsc(o.t) + '</option>').join('') + '</select>' +
