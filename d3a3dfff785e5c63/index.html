@@ -389,6 +389,17 @@
   .hl-sub{display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; margin-top:4px; font-size:12px; color:var(--muted);} .hl-sub:empty{display:none;}
   .hl-sales{border:1px solid var(--line); border-radius:999px; padding:0 8px; white-space:nowrap; font-size:11.5px;} .hl-sales.on{color:var(--ink); font-weight:600; border-color:color-mix(in srgb, var(--accent) 60%, var(--line)); background:color-mix(in srgb, var(--accent) 16%, transparent);}
   .hl-more{padding:10px 12px; border-top:1px solid var(--line);}
+  .hl-box{border:1px solid var(--line); border-radius:var(--radius-sm); margin-top:6px;} .hl-box table{width:100%; min-width:0; border-collapse:collapse;}
+  .hl-box tbody td{white-space:normal; overflow-wrap:anywhere; text-align:left; vertical-align:middle; line-height:1.5; padding:12px;}
+  .hl-box tbody td.num{white-space:nowrap; overflow-wrap:normal; text-align:right; width:1%;} .hl-box tbody td.hl-pos{width:1%; white-space:nowrap; font-weight:700; color:var(--muted); padding-right:0;}
+  .niche-accs{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px;} #ccNicheAccounts .niche-accs{margin:16px 18px 0;}
+  .niche-accs .na-t{font-size:12.5px; color:var(--muted);}
+  .na-chip{font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; color:var(--ink); padding:6px 12px; border-radius:999px; border:1px solid color-mix(in srgb, var(--good) 55%, var(--line)); background:color-mix(in srgb, var(--good) 12%, transparent);}
+  .na-chip.on{border-color:var(--accent); background:var(--accent); color:var(--accent-ink);}
+  .account-card.haslink{border-color:color-mix(in srgb, var(--good) 55%, var(--line));}
+  .acc-haslink{flex:none; margin-left:auto; font-size:11px; font-weight:600; color:var(--good); border:1px solid color-mix(in srgb, var(--good) 55%, var(--line)); border-radius:999px; padding:2px 8px;}
+  [data-mgc-see]{cursor:zoom-in;}
+  .ccgal-wide{color:var(--muted); border-top:1px solid var(--line); margin-top:6px;} .ccgal-note{font-size:12.5px; color:var(--muted); padding:0 0 10px;}
   #presetsTableWrap tbody td, #brandPresetsTableWrap tbody td{white-space:normal; overflow-wrap:anywhere; text-align:left; vertical-align:middle; line-height:1.5; padding:12px;}
   #presetsTableWrap tbody td.num, #brandPresetsTableWrap tbody td.num{white-space:nowrap; overflow-wrap:normal; text-align:right; width:1%;}
   .step-head.step-sub{margin-top:8px; border-top:1px solid var(--line); border-bottom:none; padding:22px 20px 6px; gap:6px;}
@@ -1568,7 +1579,6 @@
   }
 
   /* ===== Regras: switch on/off, checkbox de aviso ===== */
-  .name-niche-row{display:flex; align-items:center; gap:10px; margin-top:8px; font-size:12.5px; color:var(--muted);}
   .switch{position:relative; display:inline-block; width:36px; height:20px; flex:none; cursor:pointer;}
   .switch input{position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; z-index:1;}
   .switch-track{position:absolute; inset:0; border-radius:999px; background:var(--line); transition:background .15s;}
@@ -2321,6 +2331,7 @@
               <div class="step-head-left"><span class="step-num">2</span><span class="step-title">Conta</span></div>
               <span class="step-desc">escolha a conta que vai rodar essa campanha</span>
             </div>
+            <div id="ccNicheAccounts"></div>
             <div class="account-select" id="accountSelectWrap">
               <button type="button" class="account-select-trigger" id="accountSelectTrigger">
                 <span id="accountSelectLabel">Selecione a conta</span>
@@ -2344,7 +2355,7 @@
                 <input type="number" id="ccBudget" step="1" min="1" value="200">
               </div>
               <div class="form-field span2 mgc-crono cc-crono">
-                <div class="mgc-ch">Selecione quando exibir anúncios <span class="cell-muted" style="font-weight:400;font-size:12.5px;">— horário de Brasília</span></div>
+                <div class="mgc-ch">Selecione quando exibir anúncios <span class="cell-muted" style="font-weight:400;font-size:12.5px;">— início e fim no horário de Brasília</span></div>
                 <div class="mgc-radios"><label><input type="radio" name="ccSched" value="approved"> Quando aprovado</label><label><input type="radio" name="ccSched" value="time" checked> No horário</label></div>
                 <div class="mgc-dates" id="ccDates">
                   <span class="cc-dpair"><span class="mgc-dl">Começar</span><span id="ccStartDate"></span><input type="time" id="ccStartTime" value="00:00" aria-label="Hora de início, Brasília"></span>
@@ -2405,7 +2416,6 @@
               <div class="form-field span2" id="ccNameFieldWrap">
                 <label for="ccName">Nome da campanha</label>
                 <input type="text" id="ccName" placeholder="Ex: TROYA-177 - 28/09 - 1-3-1">
-                <div class="name-niche-row"><label class="switch" title="Coloca o código do nicho no começo do nome"><input type="checkbox" id="ccNicheInName" checked><span class="switch-track"></span></label><span>Incluir o nicho no nome</span></div>
               </div>
               <div class="form-field span2 cell-muted" id="ccMultiAccountNote" hidden>Várias contas marcadas — o nome de cada campanha é editado no bloco de cada conta, logo abaixo.</div>
               <div class="form-field span2" id="ccAccountBlocksWrap" hidden>
@@ -3448,7 +3458,7 @@
   const MGC_UTM_DEFAULT = 'ref_id=${CLICK_ID}&src={geo}&referrer={referrer}&cpc={click_price}&c={click_id}&sub1={campaign_id}&sub2={teaser_id}&sub3={widget_id}&sub4={category_id}&sub5={geo}&sub6={source}&sub7={source_id}&sub8={user_id}&sub9={geo_region}&sub10={referrer}&sub11={ifa}&sub12={gdpr}&sub13={gdpr_consent}&sub14={client_id}&sub15={title}&cost={click_price}';
   const MGC_STRAT = { targetCpa: ['CPA alvo', 'CPA alvo (USD por venda)'], manualBidding: ['Lance manual', 'Lance por clique (USD)'], maxConversions: ['Máx. conversões', 'Valor de referência (USD)'] };
   const mgc = {
-    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: '', autoShow: '', sched: 'time', startDate: '', dayPicked: false, endDate: '', cronoOpen: true, dpOpen: true, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
+    conn: '', name: '', niche: loadPref('mgcNiche', ''), countries: [], languages: [], budget: loadPref('mgcBudget2', '600'), strategy: loadPref('mgcStrategy', 'targetCpa'), price: loadPref('mgcPrice', '170'), showName: '', autoShow: '', sched: 'time', startDate: '', dayPicked: false, endDate: '', cronoOpen: true, dpOpen: false, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   mgc.srcOpt = true;
@@ -3621,7 +3631,13 @@
     return freeCampBase(base, mgcTakenNames());
   }
   function mgcAutoName(){ if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; } }
-  function mgcFinalName(){ return freeCampBase(mgc.name.trim(), mgcTakenNames()); }
+  function mgcNamed(){ // the niche tag is mandatory, even on a name typed by hand
+    const code = String(mgc.niche || '').toUpperCase(); let n = mgc.name.trim();
+    if (!n || !code) return n;
+    n = n.replace(/^\[([A-Z0-9]+)\]\s*/i, (m, c) => c.toUpperCase() !== code && topNiches().indexOf(c.toUpperCase()) !== -1 ? '' : m);
+    return n.toUpperCase().indexOf('[' + code + ']') === -1 ? '[' + code + '] ' + n : n;
+  }
+  function mgcFinalName(){ return freeCampBase(mgcNamed(), mgcTakenNames()); }
   function mgcImages(){
     return libraryItems.filter(i => {
       if (!/^image\//.test(i.contentType || '')) return false;
@@ -3684,7 +3700,8 @@
     if (!niches.length && !mgc.nicheReq) { mgc.nicheReq = true; loadNiches().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     const topN = topNiches();
     const nicheSel = '<select data-mgc="niche"><option value="">(sem nicho)</option>' + topN.map(n => '<option value="' + ccEsc(n) + '"' + (mgc.niche === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '</select>';
-    const connSel = '<select data-mgc="conn">' + conns.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') + '</select>';
+    const connList = conns.map(c => ({ id: c.id, name: c.name, has: hasNicheLink('MGID:' + c.id, mgc.niche) })).sort((x, y) => y.has - x.has);
+    const connSel = nicheAccountsHtml(connList, mgc.niche, 'data-mgc-na', id => mgc.conn === id) + '<select data-mgc="conn">' + connList.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + (c.has ? ' — ✓ link ' + ccEsc(mgc.niche) : '') + '</option>').join('') + '</select>';
     const lk = linkFor('MGID:' + mgc.conn, mgc.niche);
     if (!mgc.linksReq) { mgc.linksReq = true; loadCcLinks().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     mgcDict('operating-systems');
@@ -3699,17 +3716,10 @@
     mgc.ads.forEach((a, i) => { if (gIdx[a.imageId] === undefined) { gIdx[a.imageId] = groups.length; groups.push({ id: a.imageId, idx: [] }); } groups[gIdx[a.imageId]].idx.push(i); });
     const imgName = (id) => { const it = libraryItems.find(x => x.id === id); return it ? it.name : id; };
     const imgSrc = (id) => ccEsc(LIBRARY_API + '/' + id + '/file');
-    const ads = groups.map(g => '<div class="mgc-ag"><div class="mgc-agh"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy"><div class="mgc-agn"><b>' + ccEsc(imgName(g.id)) + '</b><span class="cell-muted">' + g.idx.length + ' anúncio(s)</span></div>' +
+    const ads = groups.map(g => '<div class="mgc-ag"><div class="mgc-agh"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy" data-mgc-see="' + ccEsc(g.id) + '" title="Ver grande"><div class="mgc-agn"><b>' + ccEsc(imgName(g.id)) + '</b><span class="cell-muted">' + g.idx.length + ' anúncio(s)</span></div>' +
       '<button type="button" class="pill small" data-mgc-dup="' + ccEsc(g.id) + '" title="Mais um anúncio com esta imagem (outro título)">+ variação</button><button type="button" class="budget-cancel" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem e todos os anúncios dela">✕</button></div>' +
       g.idx.map(i => '<div class="mgc-agrow"><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(mgc.ads[i].title) + '" placeholder="Título deste anúncio" maxlength="200"><button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Tirar este anúncio">✕</button></div>').join('') + '</div>').join('');
-    const selCard = '<div class="cc-card"><h3>Anúncios selecionados</h3>' + (groups.length ? '<div class="mgc-sthumbs">' + groups.map(g => '<div class="mgc-sthumb" title="' + ccEsc(imgName(g.id)) + '"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy">' + (g.idx.length > 1 ? '<b>×' + g.idx.length + '</b>' : '') + '<button type="button" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem">✕</button></div>').join('') + '</div><div class="cell-muted" style="font-size:12.5px;">' + mgc.ads.length + ' anúncio(s) · ' + groups.length + ' imagem(ns)</div>' : '<div class="cell-muted" style="font-size:12.5px;">Nenhum anúncio ainda — abra a galeria ou digite o número do anúncio.</div>') + '</div>';
-    let picker = '';
-    if (mgc.pick) {
-      const folders = Array.from(new Set(libraryItems.filter(i => /^image\//.test(i.contentType || '')).map(i => i.category))).sort();
-      const imgs = mgcImages();
-      picker = '<div class="mgc-pick"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Galeria</b><select data-mgc="pickFolder">' + (mgc.niche ? '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta ' + ccEsc(folderPathLabel(mgcNicheFolder())) + '</option>' : '<option value="__niche"' + (mgc.pickFolder === '__niche' ? ' selected' : '') + '>Pasta MGID</option>') + '<option value=""' + (mgc.pickFolder === '' ? ' selected' : '') + '>Todas as pastas</option>' + folders.map(f => '<option value="' + ccEsc(f) + '"' + (mgc.pickFolder === f ? ' selected' : '') + '>' + ccEsc(folderPathLabel(f)) + '</option>').join('') + '</select><span class="cell-muted">' + mgc.pickSel.length + ' marcada(s)</span><button type="button" class="pill small" data-mgc-act="pickall" title="Marcar todas as que aparecem">Marcar todas (' + imgs.length + ')</button><button type="button" class="rej-edit-btn" data-mgc-act="pickadd"' + (mgc.pickSel.length ? '' : ' disabled') + '>Adicionar</button><button type="button" class="budget-cancel" data-mgc-act="pickclose">Fechar</button></div>' +
-        (imgs.length ? '<div class="mgc-grid">' + imgs.map(i => '<button type="button" class="mgc-th' + (mgc.pickSel.indexOf(i.id) !== -1 ? ' on' : '') + (mgc.ads.some(a => a.imageId === i.id) ? ' added' : '') + '" data-mgc-pick="' + ccEsc(i.id) + '" title="' + ccEsc(i.name) + (mgc.ads.some(a => a.imageId === i.id) ? ' — já está nos anúncios' : '') + '">' + (mgc.ads.some(a => a.imageId === i.id) ? '<b class="mgc-thc">✓ ×' + mgc.ads.filter(a => a.imageId === i.id).length + '</b>' : '') + '<img src="' + ccEsc(LIBRARY_API + '/' + i.id + '/file') + '" alt="" loading="lazy"><span class="media-play" role="button" title="Ver grande">⤢</span><span>' + ccEsc(i.name) + '</span></button>').join('') + '</div>' : '<div class="empty-state">Nenhuma imagem nessa pasta' + (mgc.pickFolder === '__niche' ? ' (' + ccEsc(mgcNicheFolder().replace('/', ' / ')) + '). Suba as imagens dessa pasta na Galeria de ads, ou escolha outra pasta acima.' : '.') + '</div>') + '</div>';
-    }
+    const selCard = '<div class="cc-card"><h3>Anúncios selecionados</h3>' + (groups.length ? '<div class="mgc-sthumbs">' + groups.map(g => '<div class="mgc-sthumb" title="' + ccEsc(imgName(g.id)) + '"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy" data-mgc-see="' + ccEsc(g.id) + '">' + (g.idx.length > 1 ? '<b>×' + g.idx.length + '</b>' : '') + '<button type="button" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem">✕</button></div>').join('') + '</div><div class="cell-muted" style="font-size:12.5px;">' + mgc.ads.length + ' anúncio(s) · ' + groups.length + ' imagem(ns)</div>' : '<div class="cell-muted" style="font-size:12.5px;">Nenhum anúncio ainda — abra a galeria ou digite o número do anúncio.</div>') + '</div>';
     let result = '';
     if (mgc.result) {
       const r = mgc.result;
@@ -3719,12 +3729,14 @@
     }
     const step = (num, title, desc, body) => '<section class="panel"><div class="step-head"><div class="step-head-left"><span class="step-num">' + num + '</span><span class="step-title">' + title + '</span></div><span class="step-desc">' + (desc || '') + '</span></div>' + body + '</section>';
     const nichePills = '<div class="form-grid"><div class="form-field span2"><div class="pill-row">' + topN.map(n => '<button type="button" class="pill' + (mgc.niche === n ? ' active' : '') + '" data-mgc-niche="' + ccEsc(n) + '">' + ccEsc(nicheLabel(n)) + '</button>').join('') + '</div></div></div>';
-    const linkLine = lk ? '<div class="mgc-link"><span class="mgc-tag">' + (lk.viaNiche ? ccEsc(lk.viaNiche) : 'Todos') + '</span><span title="' + ccEsc(lk.url) + '">' + ccEsc(shortLinkForDisplay(lk.url)) + '</span></div>' : '<div class="mgc-link bad">Sem link para esta conta' + (mgc.niche ? ' / nicho ' + ccEsc(mgc.niche) : '') + '. <button type="button" class="pill small" data-mgc-act="gotolinks">Cadastrar em Links das contas</button></div>';
+    // the link itself is in the summary; here it only shows up when it is missing
+    const linkLine = lk ? '' : '<div class="form-field span2"><div class="mgc-link bad">Sem link para esta conta' + (mgc.niche ? ' / nicho ' + ccEsc(mgc.niche) : '') + '. <button type="button" class="pill small" data-mgc-act="gotolinks">Cadastrar em Links das contas</button></div></div>';
+    hlRankLoad();
     const cp = mgcNicheCopy();
     const main =
       result +
       step(1, 'Nicho', 'escolha o nicho — define o link e as imagens da galeria', nichePills) +
-      step(2, 'Conta', 'conta do MGID que vai rodar a campanha', '<div class="form-grid"><div class="form-field span2">' + connSel + '</div><div class="form-field span2"><label>Link de destino</label>' + linkLine + '<span class="cell-muted" style="font-size:12px;">Vem de Links das contas (por conta e nicho). Os parâmetros de rastreio já vão definidos.</span></div></div>') +
+      step(2, 'Conta', 'conta do MGID que vai rodar a campanha', '<div class="form-grid"><div class="form-field span2">' + connSel + '</div>' + linkLine + '</div>') +
       step(3, 'Orçamento', 'quanto gastar por dia', '<div class="form-grid">' +
         '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"></div><div></div>' +
         '</div>') +
@@ -3743,16 +3755,16 @@
       step(7, 'Rastreamento', 'o evento de conversão que o MGID otimiza e conta', trkBody) +
       step(8, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
       step(9, 'Anúncio', 'título, descrição e as imagens — cada imagem vira um anúncio', '<div class="form-grid"><div class="form-field span2 mgc-hlbox"><div class="cc-hl-top"><label>Título</label><div class="mgc-hlbtns">' +
-          '<button type="button" class="pill small" data-mgc-act="hlsaved" title="Abrir a janela com todos os títulos salvos">Títulos salvos' + (copyPresets.filter(c => c.headline).length ? ' (' + copyPresets.filter(c => c.headline).length + ')' : '') + '</button>' +
           (cp.length ? '<button type="button" class="pill small" data-mgc-act="usecopy" title="Usa de uma vez todos os títulos salvos deste nicho">' + (cp.length === 1 ? 'Usar o título salvo do nicho ' : 'Usar os ' + cp.length + ' títulos salvos do nicho ') + ccEsc(mgc.niche) + '</button>' : '') +
           (mgc.ads.length > 1 && hlLines.length > 1 ? '<button type="button" class="pill small" data-mgc-act="distribute" title="Um título por anúncio, em ordem">Distribuir nos anúncios</button>' : '') +
           (mgc.ads.length && hlLines.length > 1 ? '<button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada título">Todas as combinações</button>' : '') + '</div></div>' +
           hlLines.map((t, i) => '<div class="mgc-hlrow"><div class="mgc-hlin"><input type="text" data-mgc-hli="' + i + '" value="' + ccEsc(t) + '" maxlength="200" placeholder="' + (i === 0 ? 'Título do anúncio (ou escolha na setinha)' : 'Outro título') + '" autocomplete="off"><button type="button" class="mgc-hlarrow" data-mgc-hlarrow="' + i + '" title="Escolher entre os títulos salvos" aria-label="Títulos salvos">▾</button></div>' + (hlLines.length > 1 ? '<button type="button" class="budget-cancel" data-mgc-hlrm="' + i + '" title="Tirar este título">✕</button>' : '') + '</div>').join('') +
-          '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'com mais de um, os títulos são distribuídos nos anúncios (ou combinados com cada imagem)' : 'este título vai em todos os anúncios — use "+ Adicionar título" para testar mais de um') + '</span></div></div>' +
+          '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'com mais de um, os títulos são distribuídos nos anúncios (ou combinados com cada imagem)' : 'este título vai em todos os anúncios — use "+ Adicionar título" para testar mais de um') + '</span></div>' +
+          (mgc.niche ? '<div class="hl-box">' + hlTopHtml(mgc.niche, 'data-mgc-usehl', 'data-mgc-rmhl', 'data-mgc-act="hlsaved"') + '</div>' : (copyPresets.some(c => c.headline) ? '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hlsaved">Ver todos os títulos salvos</button></div>' : '')) + '</div>' +
           '<div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
         '<div class="step-head step-sub"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
-        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
-        '<div class="mgc-ads">' + picker + (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
+        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q list="mgcMediaList" value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><datalist id="mgcMediaList">' + libraryItems.filter(i => ccGalType(i) === 'image' && inFolder(itemCategory(i), mgcNicheFolder())).map(i => '<option value="' + ccEsc(i.name) + '">').join('') + '</datalist><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
+        '<div class="mgc-ads">' + (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
     const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div id="mgcProg">' + mgcProgHtml() + '</div><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div>' + selCard + '</div></aside>';
     return '<div class="mgc-root criar-layout"><div class="criar-main">' + main + '</div>' + aside + '</div>';
   }
@@ -3762,7 +3774,7 @@
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '—', lkx = mgcLinkUrl(), bad = mgcValidate();
     const budget = parseFloat(mgc.budget) || 0;
     const fin = mgcFinalName();
-    el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(fin || '—') + (fin !== mgc.name.trim() ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : ''), fin) +
+    el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(fin || '—') + (fin !== mgcNamed() ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : ''), fin) +
       row('Estratégia', ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' · $' + ccEsc(mgc.price || '—')) + row('Orçamento/dia', '$' + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
       row('Rastreamento', mgcTrkLabel()) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
@@ -3779,6 +3791,7 @@
   }
   function mgcSay(t, bad){ mgc.msg = t || ''; mgc.msgBad = !!bad; const m = document.getElementById('mgcMsg'); if (m) { m.textContent = mgc.msg; m.style.color = bad ? 'var(--bad)' : ''; } }
   function mgcValidate(){
+    if (!mgc.niche) return 'Escolha o nicho (passo 1).';
     if (!mgc.name.trim()) return 'Dê um nome à campanha.';
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
@@ -3851,6 +3864,11 @@
     back.querySelector('[data-sv-q]').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); paint(); });
     document.body.appendChild(back); paint(); back.querySelector('[data-sv-q]').focus();
     hlRankLoad().then(() => { if (back.isConnected) paint(); });
+  }
+  function mgcAddImages(ids){
+    const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean);
+    ids.forEach(id => mgc.ads.push({ imageId: id, title: line.length ? line[mgc.ads.length % line.length] : '' }));
+    mgc.pickQ = ''; mgcAutoName(); mgcPaint();
   }
   function mgcLinkUrl(){ const l = linkFor('MGID:' + mgc.conn, mgc.niche); return l && l.url ? l.url.trim() : ''; }
   function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: mgc.desc.trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
@@ -4051,6 +4069,7 @@
       q.focus();
     }
     root.querySelectorAll('[data-mgc-title]').forEach(el => el.addEventListener('input', () => { mgc.ads[+el.dataset.mgcTitle].title = el.value; mgcSumPaint(); }));
+    root.querySelectorAll('[data-mgc-na]').forEach(b => b.addEventListener('click', () => { if (mgc.conn !== b.dataset.mgcNa) { mgc.conn = b.dataset.mgcNa; mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; mgcPaint(); } }));
     root.querySelectorAll('[data-mgc-niche]').forEach(b => b.addEventListener('click', () => { mgcSetNiche(mgc.niche === b.dataset.mgcNiche ? '' : b.dataset.mgcNiche); mgc.pickSel = []; mgcPaint(); }));
     root.querySelectorAll('input[name="mgcSched"]').forEach(r => r.addEventListener('change', () => { mgc.sched = r.value; if (r.value === 'time' && !mgc.startDate) mgc.startDate = todayKeyBR(); mgc.cal = null; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-df]').forEach(f => f.addEventListener('click', (e) => {
@@ -4072,23 +4091,25 @@
     root.querySelectorAll('[data-mgc-dup]').forEach(b => b.addEventListener('click', () => { const at = mgc.ads.map(a => a.imageId).lastIndexOf(b.dataset.mgcDup); mgc.ads.splice(at + 1, 0, { imageId: b.dataset.mgcDup, title: '' }); mgcPaint(); }));
     const qi = root.querySelector('[data-mgc-q]');
     if (qi) {
-      const refocus = () => { const n = document.querySelector('[data-mgc-q]'); if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) {} } };
-      qi.addEventListener('input', () => { mgc.pickQ = qi.value; if (!mgc.pick) { mgc.pick = true; mgc.pickSel = []; } mgcPaint(); refocus(); });
+      const refocus = () => { const n = document.querySelector('[data-mgc-q]'); if (n) n.focus(); };
+      qi.addEventListener('input', () => { mgc.pickQ = qi.value; });
       qi.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return; e.preventDefault();
-        const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean), found = mgcImages();
-        if (found.length === 1) { mgc.ads.push({ imageId: found[0].id, title: line.length ? line[mgc.ads.length % line.length] : '' }); mgc.pickQ = ''; mgcPaint(); refocus(); }
-        else if (mgc.pickSel.length) { mgc.pickSel.forEach(id => mgc.ads.push({ imageId: id, title: line.length ? line[mgc.ads.length % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgc.pickQ = ''; mgcPaint(); }
+        mgc.pickQ = qi.value; const q = qi.value.trim(); if (!q) return;
+        const found = mgcImages(), exact = found.filter(i => String(i.name || '').toLowerCase() === q.toLowerCase());
+        const one = exact.length === 1 ? exact[0] : found.length === 1 ? found[0] : null;
+        if (one) { mgcAddImages([one.id]); refocus(); }
+        else if (found.length) ccGalOpen('mgid', q);
+        else mgcSay('Nenhuma imagem com "' + q + '" na pasta ' + folderPathLabel(mgcNicheFolder()) + '.', true);
       });
     }
     root.querySelectorAll('[data-mgc-rm]').forEach(b => b.addEventListener('click', () => { mgc.ads.splice(+b.dataset.mgcRm, 1); mgcPaint(); }));
-    root.querySelectorAll('[data-mgc-pick]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.mgcPick, i = mgc.pickSel.indexOf(id); if (i === -1) mgc.pickSel.push(id); else mgc.pickSel.splice(i, 1); mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-usehl]').forEach(b => b.addEventListener('click', () => mgcUseSaved(b.dataset.mgcUsehl)));
+    root.querySelectorAll('[data-mgc-rmhl]').forEach(b => b.addEventListener('click', () => deleteCopyPreset(b.dataset.mgcRmhl)));
+    root.querySelectorAll('[data-mgc-see]').forEach(img => img.addEventListener('click', () => { const ids = Array.from(new Set(mgc.ads.map(a => a.imageId))); mediaPreview(ids, ids.indexOf(img.dataset.mgcSee), ''); }));
     root.querySelectorAll('[data-mgc-act]').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.mgcAct;
-      if (a === 'pickopen') { mgc.pick = true; mgc.pickSel = []; mgcPaint(); (typeof ensureLibrary === 'function' ? ensureLibrary() : Promise.resolve()).then(mgcPaint); }
-      else if (a === 'pickclose') { mgc.pick = false; mgc.pickSel = []; mgc.pickQ = ''; mgcPaint(); }
-      else if (a === 'pickall') { mgc.pickSel = mgcImages().map(i => i.id); mgcPaint(); }
-      else if (a === 'pickadd') { const line = (mgc.hl.split('\n').map(s => s.trim()).filter(Boolean)); mgc.pickSel.forEach((id, n) => mgc.ads.push({ imageId: id, title: line.length ? line[(mgc.ads.length) % line.length] : '' })); mgc.pick = false; mgc.pickSel = []; mgc.pickQ = ''; mgcPaint(); }
+      if (a === 'pickopen') ccGalOpen('mgid');
       else if (a === 'hlsaved') mgcSavedPicker();
       else if (a === 'hlsave') mgcSaveTitles();
       else if (a === 'hladd') { const l = mgc.hl.split('\n'); l.push(''); mgc.hl = l.join('\n'); mgcPaint(); setTimeout(() => { const ins = document.querySelectorAll('[data-mgc-hli]'); if (ins.length) ins[ins.length - 1].focus(); }, 0); }
@@ -8060,6 +8081,7 @@
       renderMediaGrid();
       renderMediaDatalist();
       renderPresetsTable();
+      renderAccountCards();
       if (selectedNiche) applyNichePreset(selectedNiche);
       else document.getElementById('ccNicheNote').textContent = '';
       applyNicheToNames();
@@ -8937,15 +8959,18 @@
   upEl('renamePastaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') renameFolder(); if (e.key === 'Escape') upEl('renamePastaInline').hidden = true; });
   upEl('renamePastaCancel').addEventListener('click', () => { if (!renameBusy) upEl('renamePastaInline').hidden = true; });
 
-  // ---- Criar Campanha: escolher os criativos olhando a galeria ----
-  let ccGalSel = [], ccGalFolder = '';
-  const ccGalRoot = () => selectedNiche ? nicheFolder(selectedNiche) : (nbRooted() ? NB_ROOT : '');
-  const ccGalItems = (folder) => libraryItems.filter(it => itemCategory(it) !== 'logo' && (!folder || inFolder(itemCategory(it), folder)));
+  // ---- Criar Campanha: escolher os criativos olhando a galeria (one window for every traffic source) ----
+  let ccGalSel = [], ccGalFolder = '', ccGalSrc = 'nb', ccGalWide = false;
+  const ccGalMg = () => ccGalSrc === 'mgid';
+  const ccGalNiche = () => ccGalMg() ? mgc.niche : selectedNiche;
+  const ccGalRoot = () => ccGalMg() ? (ccGalWide ? '' : mgcNicheFolder()) : (selectedNiche ? nicheFolder(selectedNiche) : (nbRooted() ? NB_ROOT : ''));
+  const ccGalType = (it) => (it.contentType || '').split('/')[0];
+  const ccGalItems = (folder) => libraryItems.filter(it => itemCategory(it) !== 'logo' && (!folder || inFolder(itemCategory(it), folder)) && (!ccGalMg() || ccGalType(it) === 'image'));
   function ccGalShown(){
     const q = document.getElementById('ccGalSearch').value.trim().toLowerCase();
     return ccGalItems(ccGalFolder).filter(it => !q || it.name.toLowerCase().indexOf(q) !== -1).slice().reverse();
   }
-  const ccGalMulti = () => ccC() > 1 && !ccMirrorOn();
+  const ccGalMulti = () => !ccGalMg() && ccC() > 1 && !ccMirrorOn();
   // check marks, counters and buttons only: the cards are not rebuilt, so videos keep playing / loaded
   function ccGalMarks(){
     const el = (id) => document.getElementById(id), shown = ccGalShown(), n = ccGalSel.length;
@@ -8966,29 +8991,33 @@
     el('ccGalAll').disabled = !shown.length;
     el('ccGalCount').textContent = n ? n + ' marcado' + (n === 1 ? '' : 's') : 'clique nos anúncios pra marcar · ▶ pra ver';
     el('ccGalAdd').disabled = !n;
-    el('ccGalAdd').textContent = n ? 'Adicionar ' + n + (ccGalMulti() ? '' : ' à campanha') : 'Adicionar';
+    el('ccGalAdd').textContent = n ? 'Adicionar ' + n + (ccGalMg() ? (n === 1 ? ' anúncio' : ' anúncios') : ccGalMulti() ? '' : ' à campanha') : 'Adicionar';
   }
   function ccGalToggle(id){ const i = ccGalSel.indexOf(id); if (i === -1) ccGalSel.push(id); else ccGalSel.splice(i, 1); ccGalMarks(); }
   function renderCcGal(){
-    const root = ccGalRoot(), el = (id) => document.getElementById(id);
-    ccEnsureCards();
+    const root = ccGalRoot(), el = (id) => document.getElementById(id), nicheCode = ccGalNiche();
+    if (!ccGalMg()) ccEnsureCards();
     const folders = [root].concat(folderList().filter(c => c !== 'logo' && c !== root && (!root || c.indexOf(root + '/') === 0)));
     const depth = (c) => c === root ? 0 : (root ? c.slice(root.length + 1) : c).split('/').length;
     el('ccGalFolders').innerHTML = folders.map(c => '<div class="tree-row' + (c === ccGalFolder ? ' active' : '') + '" data-gf="' + ccEsc(c) + '" style="padding-left:' + (8 + depth(c) * 16) + 'px">' + FOLDER_SVG +
-      '<span class="tree-name">' + ccEsc(c === root ? 'Tudo' + (selectedNiche ? ' de ' + nicheLabel(selectedNiche) : '') : folderLabel(c)) + '</span><span class="tree-count">' + ccGalItems(c).length + '</span></div>').join('');
+      '<span class="tree-name">' + ccEsc(c === root ? 'Tudo' + (nicheCode && root ? ' de ' + nicheLabel(nicheCode) : '') : folderLabel(c)) + '</span><span class="tree-count">' + ccGalItems(c).length + '</span></div>').join('') +
+      (ccGalMg() ? '<div class="tree-row ccgal-wide" data-gwide>' + FOLDER_SVG + '<span class="tree-name">' + (ccGalWide ? '‹ Só a pasta do MGID' : 'Todas as pastas…') + '</span></div>' : '');
+    el('ccGalFolders').querySelectorAll('[data-gwide]').forEach(b => b.addEventListener('click', () => { ccGalWide = !ccGalWide; ccGalFolder = ccGalRoot(); el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
     el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
     const multi = ccGalMulti();
     el('ccGalCampWrap').hidden = !multi;
+    const videos = ccGalMg() ? libraryItems.filter(it => ccGalType(it) === 'video' && (!ccGalFolder || inFolder(itemCategory(it), ccGalFolder))).length : 0;
+    const videoNote = videos ? '<div class="ccgal-note">' + videos + ' vídeo(s) aqui ficam de fora: o envio para o MGID é só de imagem.</div>' : '';
     const target = multi ? Number(el('ccGalCamp').value || ccActiveCard) : ccActiveCard;
     const shown = ccGalShown(), grid = el('ccGalGrid'), scroll = grid.scrollTop;
     // one section per folder, in the same order as the tree
     const groups = folders.concat(shown.map(it => itemCategory(it)).filter(c => folders.indexOf(c) === -1)).filter((c, i, a) => a.indexOf(c) === i)
       .map(c => ({ c, items: shown.filter(it => itemCategory(it) === c) })).filter(g => g.items.length);
     const name = (c) => c === root ? 'Fora de leva' : folderPathLabel(root && c.indexOf(root + '/') === 0 ? c.slice(root.length + 1) : c);
-    grid.innerHTML = shown.length ? groups.map(g => '<div class="ccgal-sec">' + (groups.length > 1 ? '<div class="ccgal-sec-h"><b>' + ccEsc(name(g.c)) + '</b><small>' + g.items.length + '</small><button type="button" class="select-all-btn" data-gsec></button></div>' : '') +
-      '<div class="media-grid ccgal-grid">' + g.items.map(it => mediaItemHtml(it, ccGalSel)).join('') + '</div></div>').join('') : '<div class="empty-state">Nenhum anúncio aqui.' + (selectedNiche ? ' Suba os arquivos na Galeria, na pasta ' + selectedNiche + '.' : '') + '</div>';
+    grid.innerHTML = videoNote + (shown.length ? groups.map(g => '<div class="ccgal-sec">' + (groups.length > 1 ? '<div class="ccgal-sec-h"><b>' + ccEsc(name(g.c)) + '</b><small>' + g.items.length + '</small><button type="button" class="select-all-btn" data-gsec></button></div>' : '') +
+      '<div class="media-grid ccgal-grid">' + g.items.map(it => mediaItemHtml(it, ccGalSel)).join('') + '</div></div>').join('') : '<div class="empty-state">Nenhum anúncio aqui.' + (nicheCode && root ? ' Suba os arquivos na Galeria, na pasta ' + ccEsc(ccGalMg() ? folderPathLabel(root) : nicheCode) + '.' : '') + '</div>');
     grid.querySelectorAll('.media-item').forEach(node => {
-      const id = node.dataset.id, used = ccAdCount(id, target);
+      const id = node.dataset.id, used = ccGalMg() ? mgc.ads.filter(a => a.imageId === id).length : ccAdCount(id, target);
       if (used) { const b = document.createElement('div'); b.className = 'media-count'; b.textContent = 'já ×' + used; node.appendChild(b); }
       node.addEventListener('click', () => ccGalToggle(id));
     });
@@ -9000,12 +9029,13 @@
     grid.scrollTop = scroll;
     ccGalMarks();
   }
-  function ccGalOpen(){
-    ccEnsureCards();
+  function ccGalOpen(src, query){
+    ccGalSrc = src === 'mgid' ? 'mgid' : 'nb'; ccGalWide = false;
+    if (!ccGalMg()) ccEnsureCards();
     ccGalSel = []; ccGalFolder = ccGalRoot();
-    document.getElementById('ccGalSearch').value = '';
-    document.getElementById('ccGalCamp').innerHTML = Array.from({ length: ccC() }).map((_, i) => '<option value="' + i + '"' + (i === ccActiveCard ? ' selected' : '') + '>Campanha ' + ccPad2(i + 1) + '</option>').join('');
-    document.getElementById('ccGalTitle').textContent = 'Galeria' + (selectedNiche ? ' · ' + nicheLabel(selectedNiche) : '');
+    document.getElementById('ccGalSearch').value = typeof query === 'string' ? query : '';
+    document.getElementById('ccGalCamp').innerHTML = ccGalMg() ? '' : Array.from({ length: ccC() }).map((_, i) => '<option value="' + i + '"' + (i === ccActiveCard ? ' selected' : '') + '>Campanha ' + ccPad2(i + 1) + '</option>').join('');
+    document.getElementById('ccGalTitle').textContent = 'Galeria' + (ccGalMg() ? ' · MGID' : '') + (ccGalNiche() ? ' · ' + nicheLabel(ccGalNiche()) : '');
     document.getElementById('ccGalSheet').hidden = false;
     ensureLibrary().then(renderCcGal);
   }
@@ -9023,6 +9053,7 @@
   });
   document.getElementById('ccGalAdd').addEventListener('click', () => {
     if (!ccGalSel.length) return;
+    if (ccGalMg()) { mgcAddImages(ccGalSel); ccGalClose(); return; }
     ccEnsureCards();
     const target = ccC() > 1 && !ccMirrorOn() ? Number(document.getElementById('ccGalCamp').value) : ccActiveCard;
     if (!ccCards[target]) return;
@@ -9177,23 +9208,39 @@
     return v == null ? '' : '<span class="hl-sales' + (v ? ' on' : '') + '" title="Vendas no NewsBreak nos últimos 30 dias">' + (v ? fmtInt(v) + (v === 1 ? ' venda' : ' vendas') : 'sem venda') + '</span>';
   }
 
+  // the 3 champions of a niche + the button to the window with all of them (used by every source's Criar)
+  function hlTopHtml(niche, use, rm, all){
+    const total = copyPresets.filter(p => p.headline).length;
+    const more = total ? '<div class="hl-more"><button type="button" class="pill small" ' + all + '>Ver todos os títulos salvos (' + total + ')</button></div>' : '';
+    const list = hlRanked(copyPresets.filter(p => String(p.niche || '').toUpperCase() === String(niche).toUpperCase() && p.headline));
+    if (!list.length) return '<div class="empty-state">Nenhum preset salvo ainda pro nicho ' + ccEsc(niche) + '.</div>' + more;
+    const seen = new Set(); // the same title saved twice (another description) takes only one of the 3 places
+    const top = list.filter(p => { const k = hlNorm(p.headline); if (seen.has(k)) return false; seen.add(k); return true; });
+    const rows = top.slice(0, 3).map((p, i) =>
+      '<tr><td class="hl-pos">' + (i + 1) + 'º</td><td><div class="hl-tx">' + ccEsc(p.headline) + '</div><div class="hl-sub">' + hlBadge(p) + '<span>' + ccEsc(p.description) + '</span></div></td>' +
+      '<td class="num"><button type="button" class="use-btn" ' + use + '="' + p.id + '">usar</button> <button type="button" class="remove-btn" ' + rm + '="' + p.id + '">remover</button></td></tr>'
+    ).join('');
+    return '<table><thead><tr><th></th><th style="text-align:left;">' + (list.length > 3 ? 'As 3 que mais vendem' : 'Títulos salvos') + ' · ' + ccEsc(niche) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' + more;
+  }
+  function mgcSoftPaint(){ const a = document.activeElement; if (!a || !a.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }
+  function mgcUseSaved(id){
+    const p = copyPresets.find(x => x.id === id); if (!p) return;
+    const lines = mgc.hl.split('\n');
+    if (!lines.some(x => x.trim().toLowerCase() === p.headline.trim().toLowerCase())) {
+      const at = lines.findIndex(x => !x.trim());
+      if (at === -1) lines.push(p.headline.trim()); else lines[at] = p.headline.trim();
+      mgc.hl = lines.join('\n');
+    }
+    if (p.description && (!mgc.desc || mgc.desc === 'Try This Now!')) mgc.desc = p.description;
+    mgc.hlNote = ''; mgcPaint();
+  }
+
   function renderPresetsTable(){
+    mgcSoftPaint(); // the MGID form shows the same list
     const wrap = document.getElementById('presetsTableWrap');
     if (!selectedNiche){ wrap.innerHTML = '<div class="empty-state">Selecione um nicho pra ver as headlines salvas.</div>'; return; }
     hlRankLoad();
-    const total = copyPresets.filter(p => p.headline).length;
-    const more = total ? '<div class="hl-more"><button type="button" class="pill small" data-hl-all>Ver todos os títulos salvos (' + total + ')</button></div>' : '';
-    const list = hlRanked(copyPresets.filter(p => p.niche === selectedNiche));
-    if (!list.length){ wrap.innerHTML = '<div class="empty-state">Nenhum preset salvo ainda pro nicho ' + selectedNiche + '.</div>' + more; }
-    else {
-      const seen = new Set(); // the same title saved twice (another description) takes only one of the 3 places
-      const top = list.filter(p => { const k = hlNorm(p.headline); if (seen.has(k)) return false; seen.add(k); return true; });
-      const rows = top.slice(0, 3).map((p, i) =>
-        '<tr><td class="hl-pos">' + (i + 1) + 'º</td><td><div class="hl-tx">' + ccEsc(p.headline) + '</div><div class="hl-sub">' + hlBadge(p) + '<span>' + ccEsc(p.description) + '</span></div></td>' +
-        '<td class="num"><button type="button" class="use-btn" data-use-preset="' + p.id + '">usar</button> <button type="button" class="remove-btn" data-preset-id="' + p.id + '">remover</button></td></tr>'
-      ).join('');
-      wrap.innerHTML = '<table><thead><tr><th></th><th style="text-align:left;">' + (list.length > 3 ? 'As 3 que mais vendem' : 'Títulos salvos') + ' · ' + selectedNiche + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' + more;
-    }
+    wrap.innerHTML = hlTopHtml(selectedNiche, 'data-use-preset', 'data-preset-id', 'data-hl-all');
     wrap.querySelectorAll('[data-preset-id]').forEach(btn => btn.addEventListener('click', () => deleteCopyPreset(btn.dataset.presetId)));
     wrap.querySelectorAll('[data-use-preset]').forEach(btn => btn.addEventListener('click', () => usePreset(btn.dataset.usePreset)));
     wrap.querySelectorAll('[data-hl-all]').forEach(btn => btn.addEventListener('click', ccSavedPicker));
@@ -9616,14 +9663,13 @@ function ccPreviewLines(adsets, nameOf){
     const m = /^([A-Za-z0-9]{1,12}) - /.exec(v || '');
     return m && topNiches().indexOf(m[1].toUpperCase()) !== -1 ? v.slice(m[0].length) : v;
   }
-  function nicheInNameOn(){ const el = document.getElementById('ccNicheInName'); return !el || el.checked; }
   function withNichePrefix(v){
     const base = stripNichePrefix(v);
-    return selectedNiche && nicheInNameOn() ? selectedNiche + ' - ' + base : base;
+    return selectedNiche && base ? selectedNiche + ' - ' + base : base;
   }
   function updateNamePlaceholder(){
     const el = document.getElementById('ccName');
-    if (el) el.placeholder = 'Ex: ' + (selectedNiche && nicheInNameOn() ? selectedNiche + ' - ' : '') + 'TROYA-177 - 28/09 - 1-3-1';
+    if (el) el.placeholder = 'Ex: ' + (selectedNiche ? selectedNiche + ' - ' : '') + 'TROYA-177 - 28/09 - 1-3-1';
   }
   function applyNicheToNames(){
     const nameInput = document.getElementById('ccName');
@@ -9673,6 +9719,10 @@ function ccPreviewLines(adsets, nameOf){
       '</div>';
     }).join('');
 
+    wrap.querySelectorAll('.cc-block-name').forEach(inp => inp.addEventListener('change', () => {
+      const v = inp.value.trim(), c = accountCampaigns[inp.dataset.accountId];
+      if (v) { inp.value = withNichePrefix(v); if (c) c.name = inp.value; renderCcSummary(); }
+    }));
     wrap.querySelectorAll('.cc-block-name').forEach(inp => inp.addEventListener('input', (e) => {
       const id = e.target.dataset.accountId;
       if (accountCampaigns[id]) accountCampaigns[id].name = e.target.value;
@@ -9680,20 +9730,36 @@ function ccPreviewLines(adsets, nameOf){
     }));
   }
 
+  // accounts that have their own link saved for the chosen niche
+  const hasNicheLink = (accId, niche) => !!(niche && ccLinks[nicheLinkKey(accId, niche)] && ccLinks[nicheLinkKey(accId, niche)].url);
+  function nicheAccountsHtml(list, niche, attr, isOn, label){
+    if (!niche) return '';
+    const hit = list.filter(x => x.has);
+    return '<div class="niche-accs"><span class="na-t">' + (hit.length ? 'Com link de ' + ccEsc(nicheLabel(niche)) + ':' : 'Nenhuma conta tem link próprio de ' + ccEsc(nicheLabel(niche)) + ' ainda.') + '</span>' +
+      hit.map(x => '<button type="button" class="na-chip' + (isOn(x.id) ? ' on' : '') + '" ' + attr + '="' + ccEsc(x.id) + '">' + (isOn(x.id) ? '✓ ' : '') + ccEsc(x.name) + '</button>').join('') + '</div>';
+  }
+  function renderNicheAccounts(){
+    const box = document.getElementById('ccNicheAccounts'); if (!box) return;
+    box.innerHTML = allSubAccounts.length ? nicheAccountsHtml(allSubAccounts.map(a => ({ id: a.id, name: subAccountNbName(a) + ' ···' + a.id.slice(-3), has: hasNicheLink(a.id, selectedNiche) })), selectedNiche, 'data-na', id => selectedSubAccountIds.indexOf(id) !== -1) : '';
+    box.querySelectorAll('[data-na]').forEach(b => b.addEventListener('click', () => { const card = document.querySelector('#ccSubAccounts [data-account-card="' + b.dataset.na + '"]'); if (card) card.click(); }));
+  }
   function renderAccountCards(){
     const el = document.getElementById('ccSubAccounts');
+    renderNicheAccounts();
     if (!allSubAccounts.length){
       el.innerHTML = '<span class="cell-muted">Nenhuma sub-conta disponível (contas com token quebrado não aparecem aqui).</span>';
       renderAccountSelectTrigger();
       return;
     }
-    el.innerHTML = allSubAccounts.map(a => {
-      const isSelected = selectedSubAccountIds.indexOf(a.id) !== -1;
-      return '<div class="account-card' + (isSelected ? ' selected' : '') + '" data-account-card="' + a.id + '">' +
+    const ordered = allSubAccounts.slice().sort((x, y) => hasNicheLink(y.id, selectedNiche) - hasNicheLink(x.id, selectedNiche));
+    el.innerHTML = ordered.map(a => {
+      const isSelected = selectedSubAccountIds.indexOf(a.id) !== -1, linked = hasNicheLink(a.id, selectedNiche);
+      return '<div class="account-card' + (isSelected ? ' selected' : '') + (linked ? ' haslink' : '') + '" data-account-card="' + a.id + '">' +
         '<span class="acc-check">✓</span>' +
         '<div class="acc-id">' +
           '<div class="acc-name">' + ccEsc(subAccountNbName(a)) + ' ···' + ccEsc(a.id.slice(-3)) + '</div>' +
         '</div>' +
+        (linked ? '<span class="acc-haslink">link ' + ccEsc(selectedNiche) + '</span>' : '') +
       '</div>';
     }).join('');
 
@@ -10066,26 +10132,27 @@ function ccPreviewLines(adsets, nameOf){
     if (typeof ccDpSync === 'function') ccDpSync();
   }
 
-  // ---- Horário por dia e hora (day parting): a grade é em horário de Brasília; vai para a NewsBreak convertida para PST/PDT. Nada marcado = 24h ----
+  // ---- Horário por dia e hora (day parting): a grade é em horário do Pacífico (PST/PDT), o padrão da NewsBreak. Início/fim são em Brasília. Nada marcado = 24h ----
   const CC_DAYS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
   // hours to add to a Pacific hour to get the Brasília hour (5 in winter, 4 in summer time) — taken at the start day
   function ccBrtShift(){ return (-180 - laOffsetMinutes(typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR())) / 60; }
   const ccEmptyGrid = () => CC_DAYS.map(() => new Array(24).fill(false));
   function ccReadGrid(key){ try { const a = JSON.parse(loadPref(key, '')); if (Array.isArray(a) && a.length === 7) return a.map(r => Array.from({ length: 24 }, (_, h) => !!(r && r[h]))); } catch {} return null; }
-  let ccGrid = ccReadGrid('ccSchedGridBrt');
-  if (!ccGrid) { // first time: bring over the old Pacific grid, if it was in use
+  let ccGrid = ccReadGrid('ccSchedGridPt');
+  if (!ccGrid) { // first time: bring over the grid that was kept in Brasília hours, or the older Pacific one
     ccGrid = ccEmptyGrid();
-    const old = loadPref('ccSchedMode', 'all') === 'specific' ? ccReadGrid('ccSchedGrid') : null;
-    if (old) { const sh = ccBrtShift(); old.forEach((r, di) => r.forEach((on, h) => { if (on) ccGrid[(di + (h + sh >= 24 ? 1 : 0)) % 7][(h + sh) % 24] = true; })); }
+    const brt = ccReadGrid('ccSchedGridBrt');
+    if (brt) { const sh = ccBrtShift(); brt.forEach((r, di) => r.forEach((on, h) => { if (on) { const pt = h - sh; ccGrid[pt < 0 ? (di + 6) % 7 : di][(pt + 24) % 24] = true; } })); }
+    else { const old = loadPref('ccSchedMode', 'all') === 'specific' ? ccReadGrid('ccSchedGrid') : null; if (old) ccGrid = old; }
   }
+  const ccPtDay = () => typeof startDayKey === 'string' && startDayKey ? startDayKey : todayKeyBR();
+  const ccTzText = () => 'Fuso horário: (UTC ' + (laOffsetMinutes(ccPtDay()) / 60) + ':00) America/Los Angeles · ' + laTzAbbr(ccPtDay());
   function ccGridCount(){ return ccGrid.reduce((n, r) => n + r.filter(Boolean).length, 0); }
   let ccDpOpen = ccGridCount() > 0, ccBizOnly = false;
   function ccSchedPayload(){
     if (!ccGridCount()) return null;
-    const sh = ccBrtShift(), days = CC_DAYS.map(() => []);
-    ccGrid.forEach((r, di) => r.forEach((on, h) => { if (on) { const pt = h - sh; days[pt < 0 ? (di + 6) % 7 : di].push((pt + 24) % 24); } }));
     const out = {};
-    days.forEach((hs, di) => { if (hs.length) out[String(di)] = hs.sort((a, b) => a - b); });
+    ccGrid.forEach((r, di) => { const hs = r.map((on, h) => on ? h : -1).filter(h => h >= 0); if (hs.length) out[String(di)] = hs; });
     return out;
   }
   function ccDpRangesText(){
@@ -10100,10 +10167,10 @@ function ccPreviewLines(adsets, nameOf){
   }
   function ccDpHtml(){
     const globe = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
-    let h = '<div class="mgc-gwrap"><div class="mgc-dpbar"><label class="toggle-switch"><input type="checkbox" data-cc-biz' + (ccBizOnly ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="mgc-biztxt">Execute campanhas apenas durante o horário comercial</span><span class="mgc-tz">' + globe + ' Fuso horário: (UTC -3:00) America/Sao Paulo</span></div>' +
+    let h = '<div class="mgc-gwrap"><div class="mgc-dpbar"><label class="toggle-switch"><input type="checkbox" data-cc-biz' + (ccBizOnly ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="mgc-biztxt">Execute campanhas apenas durante o horário comercial</span><span class="mgc-tz">' + globe + ' <span data-cc-tz>' + ccTzText() + '</span></span></div>' +
       '<div class="mgc-g" id="ccGrid"><div class="mgc-grow mgc-ghead"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<span class="mgc-gh' + (i === 12 ? ' b' : '') + '">' + (i > 0 && i % 2 === 0 ? i : '') + '</span>').join('') + '<span class="mgc-gsp"></span><span class="mgc-gx0"></span></div>';
     CC_DAYS.forEach((d, di) => {
-      h += '<div class="mgc-grow"><span class="mgc-gday">' + d + '</span>' + Array.from({ length: 24 }).map((_, hi) => '<span class="mgc-gc" data-gd="' + di + '" data-gh="' + hi + '" title="' + d + ' ' + ccPad2(hi) + 'h (Brasília)"></span>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-gx" data-ccrow="' + di + '" title="Marcar/desmarcar o dia todo" aria-label="Dia todo"></button></div>';
+      h += '<div class="mgc-grow"><span class="mgc-gday">' + d + '</span>' + Array.from({ length: 24 }).map((_, hi) => '<span class="mgc-gc" data-gd="' + di + '" data-gh="' + hi + '" title="' + d + ' ' + ccPad2(hi) + 'h (Pacífico)"></span>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-gx" data-ccrow="' + di + '" title="Marcar/desmarcar o dia todo" aria-label="Dia todo"></button></div>';
     });
     h += '<div class="mgc-grow mgc-gbot"><span class="mgc-gday"></span>' + Array.from({ length: 24 }).map((_, i) => '<button type="button" class="mgc-gx" data-cccol="' + i + '" title="Marcar/desmarcar ' + ccPad2(i) + 'h em todos os dias" aria-label="Hora ' + i + '"></button>').join('') + '<span class="mgc-gsp"></span><button type="button" class="mgc-greset" data-cc-dpclear title="Limpar tudo (volta a rodar 24h)" aria-label="Limpar">↺</button></div></div>';
     h += '<div class="cc-dp-sum" id="ccDpSum"></div></div>';
@@ -10111,7 +10178,8 @@ function ccPreviewLines(adsets, nameOf){
   }
   function ccDpSync(){
     const n = ccGridCount(), sumRow = document.getElementById('ccSumSched');
-    if (sumRow) sumRow.textContent = n ? n + ' h/semana' : 'Todos os horários';
+    if (sumRow) sumRow.textContent = n ? n + ' h/semana (' + laTzAbbr(ccPtDay()) + ')' : 'Todos os horários';
+    const tz = document.querySelector('[data-cc-tz]'); if (tz) tz.textContent = ccTzText();
     const box = document.getElementById('ccDpBox'); if (!box) return;
     const root = box.querySelector('#ccGrid'); if (!root) return;
     root.querySelectorAll('.mgc-gc').forEach(c => c.classList.toggle('on', !!ccGrid[+c.dataset.gd][+c.dataset.gh]));
@@ -10120,7 +10188,7 @@ function ccPreviewLines(adsets, nameOf){
     const biz = box.querySelector('[data-cc-biz]'); if (biz) biz.checked = ccBizOnly;
     const sum = document.getElementById('ccDpSum');
     if (sum) sum.innerHTML = n ? '<b>' + n + ' h/semana</b> · ' + ccDpRangesText() : 'Nada marcado = roda 24h, todos os dias.';
-    savePref('ccSchedGridBrt', JSON.stringify(ccGrid));
+    savePref('ccSchedGridPt', JSON.stringify(ccGrid));
   }
   function ccDpRender(){
     const box = document.getElementById('ccDpBox'); if (!box) return;
@@ -10319,6 +10387,7 @@ function ccPreviewLines(adsets, nameOf){
     if (ccSched === 'time' && startDayKey < todayKeyBR()) missing.push('o dia de início escolhido (' + fmtDateShort(startDayKey) + ') já passou: escolha o dia de novo');
     if (ccHasEnd() && ccEndEpoch() <= ccStartEpoch()) missing.push('o término precisa ser depois do início');
     if (ccHasEnd() && ccEndEpoch() <= Math.floor(Date.now() / 1000)) missing.push('o término já passou (a campanha seria encerrada na hora)');
+    if (!selectedNiche) missing.push('escolha o nicho');
     if (!accounts.length) missing.push('marque pelo menos uma conta');
     if (ccHeadlineMissing()) missing.push(ccHeadlineMissing());
     if (!document.getElementById('ccBrandDefault').value.trim()) missing.push('marca padrão');
@@ -10403,9 +10472,8 @@ function ccPreviewLines(adsets, nameOf){
   }
 
   function initCriarView(){
-    const niToggle = document.getElementById('ccNicheInName');
-    niToggle.checked = loadPref('ccNicheInName', '1') !== '0';
-    niToggle.addEventListener('change', () => { savePref('ccNicheInName', niToggle.checked ? '1' : '0'); applyNicheToNames(); });
+    // a name typed by hand still gets the niche in front
+    document.getElementById('ccName').addEventListener('change', (e) => { const v = e.target.value.trim(); if (v) e.target.value = withNichePrefix(v); renderCcSummary(); });
     renderStructureQuick();
     document.getElementById('criarSourceBack').addEventListener('click', () => { criarSource = null; savePref('criarSource', ''); renderPageTitle(); renderCriarSubNav(); });
     ccRenderCrono();
@@ -10718,13 +10786,14 @@ function ccPreviewLines(adsets, nameOf){
     for (let ci = 0; ci < ccC(); ci++) if (!ccCardFor(ci).ads.length) problems.push('campanha ' + ccPad2(ci + 1) + ' sem anúncios');
     const accountList = selectedSubAccountIds.map(id => allSubAccounts.find(a => a.id === id)).filter(Boolean);
     await loadLiveCampanhas(); // names created elsewhere since the page opened
-    const baseNameFor = (acc) => multi ? ((accountCampaigns[acc.id] || {}).name || '').trim() : document.getElementById('ccName').value.trim();
+    if (!selectedNiche) problems.push('escolha o nicho');
+    const baseNameFor = (acc) => { const v = multi ? ((accountCampaigns[acc.id] || {}).name || '').trim() : document.getElementById('ccName').value.trim(); return v ? withNichePrefix(v) : ''; };
     accountList.forEach(acc => { if (!baseNameFor(acc)) problems.push(subAccountLabel(acc) + ': falta nome'); });
     if (problems.length) { ccLog('Corrige antes de criar: ' + problems.join('; '), 'err'); btn.disabled = false; return; }
     ccLog('Agendamento enviado: início ' + (ccSched === 'approved' ? 'assim que aprovar' : ccWhen(startDayKey, ccStartStr(), 'sobe').text) + (ccHasEnd() ? ' · fim ' + ccWhen(endDayKey, ccEndStr(), 'termina').text : ' · sem término') + '.');
 
     const schedule = ccSchedPayload();
-    if (schedule) ccLog('Horário específico: ' + ccGridCount() + ' h/semana (horário de Brasília).');
+    if (schedule) ccLog('Horário específico: ' + ccGridCount() + ' h/semana (horário do Pacífico, o da NewsBreak).');
     const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, ...(schedule ? { schedule } : {}), headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
     const runs = [];
     const taken = ccTakenNames();
