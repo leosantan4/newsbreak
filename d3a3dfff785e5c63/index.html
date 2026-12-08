@@ -11607,16 +11607,22 @@ function ccPreviewLines(adsets, nameOf){
     initTargetingPills();
     document.getElementById('accountSelectTrigger').addEventListener('click', () => toggleAccountSelect());
     document.getElementById('accountSelectOkBtn').addEventListener('click', () => toggleAccountSelect(false));
-    loadNiches().then(() => {
+    const nichesReady = loadNiches().then(() => {
       renderNicheSelect();
       renderMediaGrid();
       renderPresetsTable();
       renderGalleryPanel();
     });
     loadLibraryItems();
-    loadCopyPresets();
+    const copyReady = loadCopyPresets();
     loadBrandPresets();
-    loadNichePresets();
+    // opening the page (or reloading it) brings back the niche you were on WITH its saved preset, not the system defaults
+    Promise.all([nichesReady, loadNichePresets(), copyReady]).then(() => {
+      if (!selectedNiche || topNiches().indexOf(selectedNiche) === -1) return;
+      applyNichePreset(selectedNiche);
+      try { ccHeadlineFollowNiche(); } catch (e) {}
+      applyNicheToNames();
+    });
     loadCcSettings().then(renderCcSummary);
     loadAllSubAccounts().then(() => loadCcLinks().then(renderCcSummary));
     ['ccName', 'ccBudget', 'ccStartTime', 'ccEndTime', 'ccHeadline', 'ccBrandDefault', 'ccDescription'].forEach(id => {
