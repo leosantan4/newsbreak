@@ -753,19 +753,16 @@
   .account-card .acc-entry .acc-link-url{flex:1; min-width:0; text-align:left;}
   .account-card .acc-niche-tag.all{background:none; border:1px solid var(--line); color:var(--muted); font-weight:500;}
   .account-card .acc-link-err{color:var(--bad); font-size:12px; margin-top:4px;}
-  .nb-model{margin-top:8px; width:100%; font-size:12px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); padding:10px 12px;}
-  .nb-model-head{display:flex; align-items:center; gap:10px; margin-bottom:8px;}
-  .nb-model-head b{font-weight:600;}
-  .nb-model em{font-style:normal; font-weight:600; font-size:11px; padding:2px 8px; border-radius:999px;}
-  .nb-model em.ok{color:var(--good); background:var(--good-bg);}
-  .nb-model em.no{color:var(--bad); background:var(--bad-bg);}
-  .nb-addr{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:6px;}
-  .nb-addr small{color:var(--muted);}
-  .nb-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:4px;}
-  .nb-model span{display:flex; align-items:center; gap:6px; min-width:0; max-width:100%; padding:4px 8px; border-radius:6px; background:var(--neutral-bg); color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; word-break:break-all;}
-  .nb-model span i{font-style:normal; flex:none;}
-  .nb-model span.ok{color:var(--good); background:var(--good-bg);}
-  .nb-model span.no{color:var(--bad); background:var(--bad-bg); font-weight:600; box-shadow:inset 0 0 0 1px var(--bad);}
+  .nb-model{margin-top:8px; width:100%; font-size:12px;}
+  .nb-formula{display:flex; flex-wrap:wrap; align-items:center; gap:6px;}
+  .nb-formula span{max-width:100%; padding:5px 10px; border-radius:999px; background:var(--neutral-bg); color:var(--muted); font-weight:500; word-break:break-all;}
+  .nb-formula span small{font-size:11px; opacity:.75; margin-left:2px;}
+  .nb-formula span.ok{color:var(--good); background:var(--good-bg);}
+  .nb-formula span.no{color:var(--bad); background:var(--bad-bg);}
+  .nb-formula b{color:var(--muted); font-weight:500;}
+  .nb-formula em{font-style:normal; font-weight:600; color:var(--good); margin-left:4px;}
+  .nb-formula button, .account-card .nb-formula button, .links-bulk .nb-formula button{border:1px solid var(--accent); background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; font-size:12px; padding:5px 12px; border-radius:999px; cursor:pointer; margin-left:4px;}
+  .nb-note{margin-top:5px; color:var(--bad); word-break:break-all;}
   .account-card.links-row{flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; cursor:default;}
   .lk-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
   .lk-count{font-size:12px; color:var(--muted);}
@@ -9880,22 +9877,36 @@
     return common || [];
   }
   function nbLinkProblem(url){ return nbLinkCheck(url, nbLinkExtras()); }
-  // the structure of a complete link under the field: address + one tile per parameter (green = there, red = missing or wrong, grey while empty)
+  // under the field, one line with the structure of a complete link: https:// + domain + UTMs + NewsBreak's mandatory parameters
   function nbLinkModelHtml(url){
     const u = String(url || '').trim(), pairs = nbLinkPairs(u);
-    const dom = u.match(/^https?:\/\/[^\s\/?#]+\.[^\s\/?#]+[^\s?#]*/i);
-    const tile = (ok, text) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '"><i>' + (!u ? '•' : ok ? '✓' : '✕') + '</i>' + ccEsc(text) + '</span>';
-    let off = 0;
-    const tiles = nbLinkNeed(nbLinkExtras()).map(item => {
-      const k = item.slice(0, item.indexOf('=')), got = pairs.filter(p => p[0] === k), ok = got.length > 0 && got.every(p => k + '=' + p[1] === item);
-      if (!ok) off++;
-      return tile(ok, item);
-    }).join('');
+    const base = nbLinkNeed(), utms = nbLinkNeed(nbLinkExtras()).filter(x => base.indexOf(x) === -1);
+    const key = (item) => item.slice(0, item.indexOf('='));
+    const lacking = (list) => list.filter(item => { const got = pairs.filter(p => p[0] === key(item)); return !got.length || got.some(p => key(item) + '=' + p[1] !== item); });
+    const block = (ok, text, count, tip) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '"' + (tip ? ' title="' + ccEsc(tip) + '"' : '') + '>' + (!u ? '' : ok ? '✓ ' : '✕ ') + ccEsc(text) + (count ? ' <small>' + count + '</small>' : '') + '</span>';
+    const dom = u.match(/^(?:https?:\/\/)?([^\s\/?#:]+\.[^\s\/?#:]+[^\s?#]*)/i);
+    const group = (list, name) => block(!lacking(list).length, name, u ? (list.length - lacking(list).length) + '/' + list.length : '', list.join('\n'));
     const why = u ? nbLinkProblem(u) : '';
-    const state = !u ? '' : !why ? '<em class="ok">✓ completo</em>' : '<em class="no">' + (off ? (off === 1 ? 'falta 1' : 'faltam ' + off) : 'com erro') + '</em>';
-    return '<div class="nb-model"><div class="nb-model-head"><b>Estrutura do link completo</b>' + state + '</div>' +
-      '<div class="nb-addr">' + tile(!!dom, dom ? dom[0].replace(/^https?:\/\//i, '') : 'https://seudominio.com/pagina/') + '<small>?  e os parâmetros, separados por &amp;</small></div>' +
-      '<div class="nb-grid">' + tiles + '</div></div>';
+    // names only when part of a group is there; a whole missing group is already clear from its red block
+    const partly = [utms, base].reduce((all, list) => { const m = lacking(list); return m.length && m.length < list.length ? all.concat(m.map(key)) : all; }, []);
+    const note = !u || !why ? '' : partly.length ? 'Falta ou está errado: ' + partly.join(', ') : /^(o parâmetro|"|o "|o link tem)/.test(why) ? why : '';
+    const fill = why && !nbLinkProblem(nbLinkFill(u));
+    return '<div class="nb-model"><div class="nb-formula">' +
+      block(/^https?:\/\//i.test(u), 'https://') + block(!!dom, dom ? dom[1] : 'domínio/página/') +
+      (utms.length ? '<b>+</b>' + group(utms, 'UTMs') : '') + '<b>+</b>' + group(base, 'obrigatórios do NB') +
+      (fill ? '<button type="button" data-link-fill>Completar sozinho</button>' : u && !why ? '<em>link completo</em>' : '') +
+      '</div>' + (note ? '<div class="nb-note">' + ccEsc(note) + '</div>' : '') + '</div>';
+  }
+  // address as typed + every mandatory parameter with its exact value (other parameters the link already had are kept)
+  function nbLinkFill(url){
+    let u = String(url || '').replace(/\s+/g, '').split('#')[0];
+    if (!u) return '';
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[:\/]+/, '');
+    let head = u.split('?')[0];
+    if (head.indexOf('/', head.indexOf('//') + 2) === -1) head += '/';
+    const need = nbLinkNeed(nbLinkExtras()), keys = need.map(x => x.slice(0, x.indexOf('=')));
+    const keep = nbLinkPairs(u).filter(([k, v]) => keys.indexOf(k) === -1 && v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') === -1 && (v || !keys.some(x => x.indexOf(k) === 0))).map(([k, v]) => v ? k + '=' + v : k);
+    return head + '?' + keep.concat(need).join('&');
   }
   const nicheLinkKey = (accId, niche) => accId + '#' + String(niche || '').toUpperCase();
   function linkFor(accId, niche){
@@ -10523,6 +10534,11 @@ function ccPreviewLines(adsets, nameOf){
   });
   ['linksBulkNiche', 'linksBulkUrl'].forEach(id => document.getElementById(id).addEventListener('input', linksBulkRefresh));
   document.getElementById('linksBulkApply').addEventListener('click', linksBulkApply);
+  ['linksManagerList', 'linksBulkModel'].forEach(id => document.getElementById(id).addEventListener('click', (e) => {
+    if (!e.target.closest('[data-link-fill]')) return;
+    const inp = id === 'linksBulkModel' ? document.getElementById('linksBulkUrl') : e.target.closest('[data-account-card]').querySelector('[data-link-input]');
+    inp.value = nbLinkFill(inp.value); inp.dispatchEvent(new Event('input')); inp.focus();
+  }));
 
   // ---- Pills de segmentação (clique único, sem dropdown) ----
   function renderPillGroup(containerId, options, selArr, multi){
