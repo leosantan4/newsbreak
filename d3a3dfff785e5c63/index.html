@@ -488,6 +488,8 @@
   .ui-dlg.wide{width:min(620px,100%);} .ui-dlg-search{display:flex; gap:10px; align-items:center; margin-top:12px;} .ui-dlg-search input[type=text]{margin-top:0; flex:1;}
   .ui-dlg-scope{display:flex; gap:6px; margin-top:10px;} .ui-dlg-list{margin-top:12px; max-height:min(340px,48vh); overflow-y:auto; border:1px solid var(--line); border-radius:12px; background:var(--bg);}
   .ui-dlg-pick{display:flex; gap:10px; align-items:flex-start; padding:10px 12px; font-size:13.5px; line-height:1.4; cursor:pointer; color:var(--ink);} .ui-dlg-pick + .ui-dlg-pick{border-top:1px solid var(--line);} .ui-dlg-pick:hover{background:var(--surface-raised);}
+  .sv-scope{flex-wrap:wrap;} .sv-scope small{opacity:.6; font-weight:500; margin-left:2px;}
+  .sv-group{position:sticky; top:0; z-index:1; padding:7px 12px; font-size:11.5px; font-weight:600; letter-spacing:.03em; background:var(--neutral-bg); border-bottom:1px solid var(--line); color:var(--ink);} .sv-group small{color:var(--muted); font-weight:500;} .sv-group + .ui-dlg-pick{border-top:none;} .ui-dlg-pick + .sv-group{border-top:1px solid var(--line);}
   .ui-dlg-pick input{margin-top:3px; flex:none;} .ui-dlg-pick .tx{flex:1; min-width:0;} .ui-dlg-pick .tg{font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; flex:none; margin-top:1px;}
   .ui-dlg-pick .rm{border:none; background:none; color:var(--muted); cursor:pointer; font-size:14px; padding:0 2px; flex:none;} .ui-dlg-pick .rm:hover{color:var(--bad);}
   .ui-dlg-empty{padding:22px; text-align:center; color:var(--muted); font-size:13.5px;} .ui-dlg-foot{display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:12.5px; color:var(--muted);}
@@ -559,6 +561,17 @@
   .cc-set-hl input:focus{outline:none;}
   .cc-set-hl small{font-size:11px; color:var(--muted); text-align:right; font-variant-numeric:tabular-nums;}
   .cc-hl-foot{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px;}
+  .cc-split{display:flex; flex-direction:column; gap:8px;}
+  .cc-split[hidden], .cc-seg button[hidden]{display:none;}
+  .cc-split .cc-set-hl{grid-template-columns:26px minmax(0,1fr) auto;}
+  .cc-split .cc-set-hl .tx{font-size:13.5px; padding:10px 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .cc-split .cc-set-hl button{border:none; background:none; color:var(--muted); cursor:pointer; font-size:14px; padding:4px 6px; border-radius:6px;}
+  .cc-split .cc-set-hl button:hover{color:var(--bad); background:var(--bad-bg);}
+  .cc-split-list-empty{padding:12px; font-size:12.5px; color:var(--muted); text-align:center;}
+  .cc-split-add input{width:100%; box-sizing:border-box;}
+  .cc-split-btns{display:flex; gap:6px; flex-wrap:wrap;}
+  .cc-split-btns button{border:1px solid var(--line); background:var(--surface-raised); color:var(--ink); font:inherit; font-size:12px; font-weight:500; padding:5px 10px; border-radius:999px; cursor:pointer;}
+  .cc-split-btns button:hover{background:var(--neutral-bg);}
   .cc-hl-foot button{border:none; background:none; color:var(--muted); text-decoration:underline; font:inherit; font-size:12px; cursor:pointer; padding:0;}
   .checkbox-row{display:flex; flex-wrap:wrap; gap:10px 16px;}
   .checkbox-row label{display:flex; align-items:center; gap:5px; font-size:12.5px; font-weight:400; text-transform:none; letter-spacing:0; color:var(--ink);}
@@ -959,7 +972,10 @@
   .cc-camp-drop.drag-over{border-color:var(--ink); background:color-mix(in srgb, var(--ink) 7%, transparent);}
   .cc-camp-empty{font-size:12px; color:var(--muted);}
   .cc-camp-opts{display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; font-weight:500;}
-  .cc-camp-preview{margin-top:8px; font-size:11.5px; color:var(--muted); line-height:1.5; font-variant-numeric:tabular-nums;}
+  .cc-camp-preview{margin-top:8px; font-size:11.5px; color:var(--muted); line-height:1.5; font-variant-numeric:tabular-nums; display:flex; flex-direction:column; gap:2px;}
+  .cc-prev-row{display:flex; gap:8px; align-items:baseline; min-width:0;}
+  .cc-prev-row b{flex:none; font-weight:600; color:var(--ink); min-width:74px;}
+  .cc-prev-row span{min-width:0; overflow-wrap:anywhere;}
   .media-count{position:absolute; bottom:22px; right:4px; background:var(--accent); color:var(--accent-ink); font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px;}
   .gallery-breadcrumb{flex-wrap:wrap;}
   #galleryGrid{position:relative; user-select:none; -webkit-user-select:none;}
@@ -1401,7 +1417,13 @@
           <input type="hidden" id="rejPickSearch"><div id="rejPickGrid" hidden></div>
           <div class="rej-hint" id="rejPickNote"></div>
         </section>
-        <div class="rej-log" id="rejLog"></div>
+        <div class="rej-prog" id="rejProg" hidden>
+          <div class="cc-dock-sum"><span class="cc-progress-label" id="rejProgLabel"></span><span class="cc-dock-pct" id="rejProgPct"></span></div>
+          <div class="cc-progress-track"><div class="cc-progress-fill" id="rejProgFill"></div></div>
+          <div class="cc-progress-status" id="rejProgStatus"></div>
+          <div class="cc-run-list" id="rejRunList"></div>
+          <details class="cc-log-details"><summary>ver detalhes</summary><div class="create-log rej-log" id="rejLog"></div></details>
+        </div>
       </div>
       <div class="rej-ft">
         <div class="rej-summary" id="rejSummary"></div>
@@ -1627,6 +1649,15 @@
   .rej-card .rej-chosen{border:1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background:color-mix(in srgb, var(--accent) 7%, var(--surface-raised)); border-radius:12px; padding:10px 12px; margin:0 0 12px;}
   .rej-card .rej-log{font-size:12px; max-height:140px; overflow-y:auto; margin:4px 0 8px;}
   .rej-card .rej-log:empty{display:none;}
+  .rej-prog{padding:14px 0 6px; border-top:1px solid var(--line);}
+  .rej-prog .cc-dock-sum{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;}
+  .rej-prog .cc-progress-label{margin:0; text-align:left; font-size:12.5px; font-weight:500; color:var(--ink);}
+  .rej-prog .cc-dock-pct{font-size:12px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .rej-prog .cc-progress-track{height:6px;}
+  .rej-prog .cc-progress-status{text-align:left; font-size:12px; font-weight:400; color:var(--muted); margin-top:6px; min-height:0;}
+  .rej-prog .cc-progress-status.err{color:var(--bad);}
+  .rej-prog .cc-run-row .cc-progress-track{height:4px;}
+  .rej-prog .rej-log{max-height:160px; margin:6px 0 0;}
   .rej-ft{display:flex; align-items:center; gap:14px; padding:14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top:1px solid var(--line); background:var(--surface-raised);}
   .rej-card .rej-summary{flex:1; min-width:0; margin:0; font-size:12.5px; color:var(--muted); line-height:1.4;}
   .rej-card .rej-summary.bad{color:var(--bad);}
@@ -2686,10 +2717,15 @@
             <div class="form-grid">
               <div class="form-field span2">
                 <div class="cc-hl-top"><label for="ccHeadline" id="ccHlLabel">Título</label>
-                  <div class="cc-seg" id="ccHlMode" hidden><button type="button" data-hlmode="one" class="on">Um para todos</button><button type="button" data-hlmode="each">Um por conjunto</button></div></div>
+                  <div class="cc-seg" id="ccHlMode"><button type="button" data-hlmode="one" class="on">Um para todos</button><button type="button" data-hlmode="each">Um por conjunto</button><button type="button" data-hlmode="split" title="Vários títulos que se alternam entre os anúncios">Dividir entre os ads</button></div></div>
                 <input type="text" id="ccHeadline">
                 <div class="cc-set-hl-list" id="ccSetHeadlines" hidden></div>
                 <div class="cc-hl-foot" id="ccHlFoot" hidden><span class="cell-muted" id="ccSetHeadlinesNote"></span><button type="button" id="ccHlRepeat">Repetir o 1º nos vazios</button></div>
+                <div class="cc-split" id="ccSplit" hidden>
+                  <div class="cc-set-hl-list" id="ccSplitList"></div>
+                  <div class="cc-split-add"><input type="text" id="ccSplitInput" placeholder="Digite outro título e Enter (ou cole várias linhas)" autocomplete="off"></div>
+                  <div class="cc-hl-foot"><span class="cell-muted" id="ccSplitNote"></span><span class="cc-split-btns"><button type="button" id="ccSplitTop">Usar as 3 melhores do nicho</button><button type="button" id="ccSplitPick">Escolher nos salvos</button></span></div>
+                </div>
               </div>
               <div class="form-field span2">
                 <label for="ccDescription">Descrição</label>
@@ -8060,9 +8096,11 @@
     const sumEl = document.getElementById('rejSummary');
     sumEl.textContent = idle ? 'Mude o título, a descrição, o link ou o criativo.' : (err || ('Vai alterar ' + ads.length + ' anúncio' + (ads.length === 1 ? '' : 's') + ': ' + parts.join(' · ') + '.'));
     sumEl.classList.toggle('bad', !!err && !idle);
-    document.getElementById('rejApply').textContent = rejBusy ? 'Aplicando…' : (ads.length > 1 ? 'Aplicar nos ' + ads.length : 'Aplicar');
+    document.getElementById('rejApply').textContent = rejFinished ? 'Fechar' : rejBusy ? 'Aplicando…' : (ads.length > 1 ? 'Aplicar nos ' + ads.length : 'Aplicar');
+    document.getElementById('rejCancel').hidden = rejFinished || rejBusy;
+    if (rejFinished) { sumEl.textContent = ''; sumEl.classList.remove('bad'); }
     document.querySelectorAll('#rejLinkSeg [data-lm]').forEach(x => { const on = x.dataset.lm === lm; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); });
-    document.getElementById('rejApply').disabled = rejBusy || !!err || !ads.length;
+    document.getElementById('rejApply').disabled = !rejFinished && (rejBusy || !!err || !ads.length);
     document.getElementById('rejLinkWrap').hidden = lm !== 'custom';
     document.getElementById('rejLinkInfo').textContent = !ads.some(a => a.clickThroughUrl) ? '' : 'Link de hoje: ' + [...new Set(ads.filter(a => a.clickThroughUrl).map(a => ccLinkHost(a.clickThroughUrl)))].join(', ') + (lm === 'keep' ? ' — o link de um anúncio já criado não muda sozinho quando você troca o link da conta.' : '');
   }
@@ -8083,6 +8121,7 @@
     fetch(LINKS_API, { cache: 'no-store' }).then(r => r.json()).then(j => { if (j && j.links) { ccLinks = j.links; renderRejSummary(); } }).catch(() => {});
     rejPickIds = []; rejPickFull = false;
     document.getElementById('rejLog').innerHTML = '';
+    rejRuns = []; rejFinished = false; rejProgStatus(''); renderRejProg();
     document.getElementById('rejSheetTitle').textContent = 'Editar ' + rejSelectedAds().length + ' anúncio' + (rejSelectedAds().length === 1 ? '' : 's') + (rejEditOverride ? '' : ' recusado' + (rejSelectedAds().length === 1 ? '' : 's'));
     document.getElementById('rejEditing').innerHTML = rejSelectedAds().map(a => {
       const media = a.creativeType === 'VIDEO' ? '<video src="' + ccEsc(a.assetUrl) + '" muted preload="metadata"></video>' : '<img src="' + ccEsc(a.assetUrl) + '">';
@@ -8099,11 +8138,11 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('rejSheet').hidden && document.getElementById('ccGalSheet').hidden && !rejBusy) rejCloseSheet(); });
   document.querySelectorAll('#rejLinkSeg [data-lm]').forEach(b => b.addEventListener('click', () => {
     document.getElementById('rejLinkMode').value = b.dataset.lm;
-    renderRejSummary();
+    rejFinished = false; renderRejSummary();
     if (b.dataset.lm === 'custom') document.getElementById('rejLink').focus();
   }));
   document.getElementById('rejSheet').addEventListener('click', (e) => { if (e.target.id === 'rejSheet' && !rejBusy) rejCloseSheet(); });
-  ['rejHeadline', 'rejDescription', 'rejLink', 'rejLinkMode'].forEach(id => document.getElementById(id).addEventListener('input', renderRejSummary));
+  ['rejHeadline', 'rejDescription', 'rejLink', 'rejLinkMode'].forEach(id => document.getElementById(id).addEventListener('input', () => { rejFinished = false; renderRejSummary(); }));
   document.getElementById('rejPickSearch').addEventListener('input', renderRejPick);
 
   // Plain-language errors (the technical text stays in the tooltip). Used by Rejeições and Criar Campanha.
@@ -8162,11 +8201,36 @@
     }
   }
 
+  // progress per ad, the same look as the campaign launch: overall bar + one row per ad + the log behind "ver detalhes"
+  let rejRuns = [], rejFinished = false;
+  const REJ_BADGE = { pending: 'Na fila', running: 'Enviando…', ok: 'Concluído', error: 'Falhou' };
+  function renderRejProg(){
+    const box = document.getElementById('rejProg');
+    box.hidden = !rejRuns.length;
+    if (!rejRuns.length) return;
+    const total = rejRuns.reduce((n, r) => n + r.total, 0), done = rejRuns.reduce((n, r) => n + r.done, 0), pct = total ? Math.round(done / total * 100) : 0;
+    const ok = rejRuns.filter(r => r.status === 'ok').length, bad = rejRuns.filter(r => r.status === 'error').length;
+    document.getElementById('rejProgLabel').textContent = rejRuns.length + (rejRuns.length === 1 ? ' anúncio' : ' anúncios') + ' · ' + (rejBusy ? 'enviando' : bad ? ok + ' ok · ' + bad + ' com falha' : 'concluído');
+    document.getElementById('rejProgPct').textContent = pct + '%';
+    const fill = document.getElementById('rejProgFill'); fill.style.width = pct + '%'; fill.style.background = !rejBusy && bad ? 'var(--bad)' : !rejBusy ? 'var(--good)' : '';
+    document.getElementById('rejRunList').innerHTML = rejRuns.map(r => {
+      const p = r.total ? Math.round(r.done / r.total * 100) : 0;
+      return '<div class="cc-run-row ' + r.status + '"><div class="cc-run-head"><span class="cc-run-name" title="' + ccEsc(r.name + ' · ' + r.acc) + '">' + ccEsc(r.name) + ' <span class="cell-muted">· ' + ccEsc(r.acc) + '</span></span><span class="cc-run-badge">' + REJ_BADGE[r.status] + '</span></div>' +
+        '<div class="cc-progress-track"><div class="cc-progress-fill" style="width:' + p + '%"></div></div>' +
+        '<div class="cc-run-meta"><span>' + ccEsc(r.step || '') + '</span>' + (r.error ? '<span class="err-text">' + ccEsc(r.error) + '</span>' : '') + '</div></div>';
+    }).join('');
+  }
+  function rejRunSet(i, patch){ if (!rejRuns[i]) return; Object.assign(rejRuns[i], patch); if (rejRuns[i].done > rejRuns[i].total) rejRuns[i].done = rejRuns[i].total; renderRejProg(); }
+  function rejProgStatus(msg, bad){ const el = document.getElementById('rejProgStatus'); el.textContent = msg || ''; el.className = 'cc-progress-status' + (bad ? ' err' : ''); }
   async function rejApplyAll(){
     const { ads, h, d, b, lm, lc, err } = rejPlan();
     if (err || !ads.length || rejBusy) return;
-    rejBusy = true; renderRejSummary();
+    rejBusy = true; rejFinished = false;
     document.getElementById('rejLog').innerHTML = '';
+    // steps per ad: [send creative] + update + [rename] + confirm
+    rejRuns = ads.map(a => ({ name: a.name, acc: a.adAccountName || '', status: 'pending', done: 0, total: (rejPickIds.length ? 3 : 1) + 1, step: '', error: '' }));
+    rejProgStatus('Enviando pra NewsBreak…');
+    renderRejProg(); renderRejSummary();
     const turnOn = false;
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: JSON.stringify(body) }).then(r => r.json());
     const base = 'https://newbreak-costs-api.prof-leosantana.workers.dev';
@@ -8174,6 +8238,7 @@
     for (let i = 0; i < ads.length; i++) {
       const ad = ads[i];
       const tag = '[' + ad.name + ' · ' + ad.adAccountName + '] ';
+      rejRunSet(i, { status: 'running', step: rejPickIds.length ? 'enviando o criativo…' : 'atualizando o anúncio…' });
       try {
         let assetUrl = ad.assetUrl, type = ad.creativeType;
         if (rejPickIds.length) {
@@ -8188,6 +8253,7 @@
             upCache[ck] = up.asset.assetUrl;
           }
           assetUrl = upCache[ck];
+          rejRunSet(i, { done: rejRuns[i].done + 1, step: 'atualizando o anúncio…' });
           type = (lib.contentType || '').indexOf('video') === 0 ? 'VIDEO' : (lib.contentType === 'image/gif' ? 'GIF' : 'IMAGE'); // same types Criar Campanha uses
         }
         const creative = {
@@ -8202,18 +8268,22 @@
         // NB answers the update with the OLD snapshot of the ad, so the response can't confirm the change; confirmed below from a fresh read.
         if (turnOn) { await setEntityStatus(ad.accountKey, 'ad', ad.id, 'ON'); }
         rejLog(tag + 'Enviado pra NewsBreak.', 'ok');
+        rejRunSet(i, { done: rejRuns[i].done + 1, step: rejPickIds.length ? 'renomeando…' : 'enviado · confirmando…' });
         okCount++; done.add(ad.id);
         // the number in the names follows the creative: ad, ad set (and the campaign when it only holds this ad)
         if (rejPickIds.length) {
           const lib = libraryItems.find(x => x.id === (rejPickIds.length === 1 ? rejPickIds[0] : rejPickIds[i]));
           try { await rejRenameFollow(ad, lib && lib.name, tag, post, base, renames); } catch (e) { rejLog(tag + 'Não consegui renomear: ' + rejFriendly(e.message, 'update'), 'err', e.message); }
+          rejRunSet(i, { done: rejRuns[i].done + 1, step: 'enviado · confirmando…' });
         }
       } catch (e) {
         rejLog(tag + rejFriendly(e.message, e.stage), 'err', e.message);
+        rejRunSet(i, { status: 'error', step: '', error: rejFriendly(e.message, e.stage) });
       }
     }
     if (done.size) {
       rejLog('Confirmando na NewsBreak…');
+      rejProgStatus('Confirmando na NewsBreak…');
       for (let k = 0; k < 3; k++) {
         await new Promise(r => setTimeout(r, 2500));
         await loadLiveCampanhas();
@@ -8224,19 +8294,23 @@
           : r.type === 'adset' ? campaigns.flatMap(c => c.adSets || []).find(x => x.id === r.id) : campaigns.find(x => x.id === r.id);
         rejLog(r.tag + (r.type === 'ad' ? 'Anúncio' : r.type === 'adset' ? 'Conjunto' : 'Campanha') + ' → ' + r.name + (hit && hit.name === r.name ? ' ✓' : ' — a NewsBreak ainda não mostra o novo nome; confira em alguns segundos.'), hit && hit.name === r.name ? 'ok' : '');
       });
+      ads.forEach((a, i) => { if (!done.has(a.id)) return; const still = !rejEditOverride && rejAds.some(x => x.id === a.id);
+        rejRunSet(i, { status: 'ok', done: rejRuns[i].total, step: rejEditOverride ? 'atualizado · volta pra análise da NewsBreak' : still ? 'enviado · a NewsBreak ainda mostra como recusado, confira em alguns segundos' : 'em análise na NewsBreak ✓' });
+      });
       ads.filter(a => done.has(a.id)).forEach(a => {
         const still = !rejEditOverride && rejAds.some(x => x.id === a.id);
         rejLog('[' + a.name + '] ' + (rejEditOverride ? 'atualizado na NewsBreak ✓ (volta pra análise)' : still ? 'ainda aparece como recusado — a NewsBreak pode levar alguns segundos; se continuar, me avise.' : 'em análise na NewsBreak ✓'), still ? '' : 'ok');
       });
     }
-    rejBusy = false;
+    rejBusy = false; rejFinished = okCount === ads.length;
+    rejProgStatus(okCount === ads.length ? (ads.length === 1 ? 'Pronto — o anúncio foi reenviado pra análise.' : 'Pronto — os ' + ads.length + ' anúncios foram reenviados pra análise.') : (ads.length - okCount) + ' com falha — eles continuam selecionados. Corrija e aplique de novo.', okCount !== ads.length);
+    renderRejProg();
     done.forEach(id => rejSelected.delete(id));
     rejLog(okCount + ' de ' + ads.length + ' enviados.' + (okCount < ads.length ? ' Os que falharam continuam selecionados — corrija e aplique de novo.' : ''), okCount === ads.length ? 'ok' : 'err');
     renderRejSummary();
-    document.getElementById('rejSummary').textContent = okCount === ads.length ? 'Concluído — os anúncios foram reenviados pra análise da NewsBreak.' : document.getElementById('rejSummary').textContent;
     setTimeout(() => loadRejeicoes(), 1500);
   }
-  document.getElementById('rejApply').addEventListener('click', rejApplyAll);
+  document.getElementById('rejApply').addEventListener('click', () => { if (rejFinished) { rejCloseSheet(); return; } rejApplyAll(); });
   // ---------- /Rejeições ----------
 
   // ---------- Ranking (anúncios, headlines, nichos, fontes) ----------
@@ -9798,7 +9872,7 @@
   });
   document.getElementById('ccGalAdd').addEventListener('click', () => {
     if (!ccGalSel.length) return;
-    if (ccGalEdit()) { rejPickIds = ccGalSel.slice(); rejPickFull = false; ccGalClose(); renderRejPick(); renderRejSummary(); return; }
+    if (ccGalEdit()) { rejPickIds = ccGalSel.slice(); rejPickFull = false; rejFinished = false; ccGalClose(); renderRejPick(); renderRejSummary(); return; }
     if (ccGalMg()) { mgcAddImages(ccGalSel); ccGalClose(); return; }
     ccEnsureCards();
     const target = ccC() > 1 && !ccMirrorOn() ? Number(document.getElementById('ccGalCamp').value) : ccActiveCard;
@@ -9919,7 +9993,8 @@
   function usePreset(id){
     const p = copyPresets.find(x => x.id === id);
     if (!p) return;
-    if (ccHlEach()) { // goes into the line you were on, else the first empty one
+    if (ccHlSplit()) ccSplitAdd([p.headline]);
+    else if (ccHlEach()) { // goes into the line you were on, else the first empty one
       const v = ccHlValues(), at = ccHlFocus != null && ccHlFocus < v.length ? ccHlFocus : Math.max(0, v.findIndex(x => !x));
       ccSetHeadlines[at] = p.headline; ccSetHeadlinesRendered = 0; ccHlFocus = at + 1 < v.length ? at + 1 : at;
     } else document.getElementById('ccHeadline').value = p.headline;
@@ -9956,8 +10031,8 @@
 
   // the 3 champions of a niche + the button to the window with all of them (used by every source's Criar)
   function hlTopHtml(niche, use, rm, all){
-    const total = copyPresets.filter(p => p.headline).length;
-    const more = total ? '<div class="hl-more"><button type="button" class="pill small" ' + all + '>Ver todos os títulos salvos (' + total + ')</button></div>' : '';
+    const total = copyPresets.filter(p => p.headline).length, mine = copyPresets.filter(p => p.headline && String(p.niche || '').toUpperCase() === String(niche).toUpperCase()).length;
+    const more = total ? '<div class="hl-more"><button type="button" class="pill small" ' + all + '>' + (mine ? 'Ver todos os títulos de ' + ccEsc(nicheLabel(niche)) + ' (' + mine + ')' : 'Ver títulos de outros nichos (' + total + ')') + '</button></div>' : '';
     const list = hlRanked(copyPresets.filter(p => String(p.niche || '').toUpperCase() === String(niche).toUpperCase() && p.headline));
     if (!list.length) return '<div class="empty-state">Nenhum preset salvo ainda pro nicho ' + ccEsc(niche) + '.</div>' + more;
     const seen = new Set(); // the same title saved twice (another description) takes only one of the 3 places
@@ -9966,7 +10041,7 @@
       '<tr><td class="hl-pos">' + (i + 1) + 'º</td><td><div class="hl-tx">' + ccEsc(p.headline) + '</div><div class="hl-sub">' + hlBadge(p) + '<span>' + ccEsc(p.description) + '</span></div></td>' +
       '<td class="num"><button type="button" class="use-btn" ' + use + '="' + p.id + '">usar</button> <button type="button" class="remove-btn" ' + rm + '="' + p.id + '">remover</button></td></tr>'
     ).join('');
-    return '<table><thead><tr><th></th><th style="text-align:left;">' + (list.length > 3 ? 'As 3 que mais vendem' : 'Títulos salvos') + ' · ' + ccEsc(niche) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' + more;
+    return '<table><thead><tr><th></th><th style="text-align:left;">' + (list.length > 3 ? 'As 3 que mais vendem' : 'Títulos salvos') + ' · ' + ccEsc(nicheLabel(niche)) + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' + more;
   }
   function mgcSoftPaint(){ const a = document.activeElement; if (!a || !a.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }
   function mgcUseSaved(id){
@@ -9984,6 +10059,12 @@
   // Switching niche must not leave the previous niche's title in the field (it would be launched / saved under the new niche).
   // A title that is a saved one (any niche) or an empty field takes the best saved title of the new niche; a title typed by hand stays.
   function ccHeadlineFollowNiche(){
+    if (ccHlSplit()) {
+      const other = ccSplitHls.some(t => copyPresets.some(c => c.headline && hlNorm(c.headline) === hlNorm(t) && String(c.niche || '').toUpperCase() !== String(selectedNiche || '').toUpperCase()));
+      if (!ccSplitHls.length || other) ccSplitTop();
+      renderCcSummary();
+      return;
+    }
     if (ccHlEach()) return;
     const hl = document.getElementById('ccHeadline'), ds = document.getElementById('ccDescription');
     const cur = hlNorm(hl.value);
@@ -10018,20 +10099,26 @@
 
   // the window with every saved headline. One title for all: a click uses it. One per ad set: mark several, they fill the lines in order.
   function ccSavedPicker(){
-    const multi = ccHlEach();
-    let scope = selectedNiche ? 'niche' : 'all', q = ''; const sel = new Set();
+    const multi = ccHlEach() || ccHlSplit();
+    const cur = String(selectedNiche || '').toUpperCase();
+    let scope = cur && copyPresets.some(c => c.headline && String(c.niche || '').toUpperCase() === cur) ? cur : 'all', q = ''; const sel = new Set();
     const back = document.createElement('div'); back.className = 'ui-dlg-back';
-    back.innerHTML = '<div class="ui-dlg wide" role="dialog" aria-modal="true"><h3>Títulos salvos</h3><div class="ui-dlg-msg">Do que mais vende para o que menos vende (NewsBreak, últimos 30 dias). ' + (multi ? 'Marque quantos quiser: cada um vai para um conjunto.' : 'Clique em um para usar.') + '</div>' +
+    back.innerHTML = '<div class="ui-dlg wide" role="dialog" aria-modal="true"><h3>Títulos salvos</h3><div class="ui-dlg-msg">Do que mais vende para o que menos vende (NewsBreak, últimos 30 dias). ' + (multi ? (ccHlSplit() ? 'Marque os que vão se alternar entre os anúncios.' : 'Marque quantos quiser: cada um vai para um conjunto.') : 'Clique em um para usar.') + '</div>' +
       '<div class="ui-dlg-search"><input type="text" data-sv-q placeholder="Buscar nos títulos…" autocomplete="off"></div>' +
-      '<div class="ui-dlg-scope">' + (selectedNiche ? '<button type="button" class="pill small" data-sv-scope="niche">Nicho ' + ccEsc(selectedNiche) + '</button>' : '') + '<button type="button" class="pill small" data-sv-scope="all">Todos os nichos</button></div>' +
+      '<div class="ui-dlg-scope sv-scope" data-sv-scopes></div>' +
       '<div class="ui-dlg-list" data-sv-list></div><div class="ui-dlg-foot"><span></span><span data-sv-count></span></div>' +
       '<div class="ui-dlg-btns"><button type="button" data-sv-no>Fechar</button>' + (multi ? '<button type="button" class="ok" data-sv-ok disabled>Usar os marcados</button>' : '') + '</div></div>';
     const list = back.querySelector('[data-sv-list]'), okb = back.querySelector('[data-sv-ok]'), cnt = back.querySelector('[data-sv-count]');
-    const items = () => hlRanked(copyPresets.filter(c => c.headline && (scope === 'all' || c.niche === selectedNiche) && (!q || c.headline.toLowerCase().indexOf(q) !== -1)));
+    const items = () => hlRanked(copyPresets.filter(c => c.headline && (scope === 'all' || String(c.niche || '').toUpperCase() === scope) && (!q || c.headline.toLowerCase().indexOf(q) !== -1)));
+    // one pill per niche that has saved titles (the current niche first), plus "Todos"
+    const nicheList = () => { const m = {}; copyPresets.forEach(c => { if (c.headline) { const n = String(c.niche || '').toUpperCase(); m[n] = (m[n] || 0) + 1; } }); return Object.keys(m).sort((a, b) => (b === cur) - (a === cur) || a.localeCompare(b)).map(n => ({ n, k: m[n] })); };
+    const row = (c) => '<label class="ui-dlg-pick">' + (multi ? '<input type="checkbox" data-sv-id="' + ccEsc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '>' : '<input type="radio" name="ccSvPick" data-sv-id="' + ccEsc(c.id) + '">') +
+        '<span class="tx">' + ccEsc(c.headline) + '<span class="hl-sub">' + hlBadge(c) + '<span>' + ccEsc(c.description) + '</span></span></span>' + '' + '<button type="button" class="rm" data-sv-del="' + ccEsc(c.id) + '" title="Apagar este título salvo">✕</button></label>';
     const paint = () => {
       const it = items();
-      list.innerHTML = it.length ? it.map(c => '<label class="ui-dlg-pick">' + (multi ? '<input type="checkbox" data-sv-id="' + ccEsc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '>' : '<input type="radio" name="ccSvPick" data-sv-id="' + ccEsc(c.id) + '">') +
-        '<span class="tx">' + ccEsc(c.headline) + '<span class="hl-sub">' + hlBadge(c) + '<span>' + ccEsc(c.description) + '</span></span></span>' + (scope === 'all' && c.niche ? '<span class="tg">' + ccEsc(c.niche) + '</span>' : '') + '<button type="button" class="rm" data-sv-del="' + ccEsc(c.id) + '" title="Apagar este título salvo">✕</button></label>').join('') : '<div class="ui-dlg-empty">Nenhum título assim. Tente "Todos os nichos".</div>';
+      back.querySelector('[data-sv-scopes]').innerHTML = nicheList().map(x => '<button type="button" class="pill small" data-sv-scope="' + ccEsc(x.n) + '">' + ccEsc(x.n ? nicheLabel(x.n) : 'Sem nicho') + ' <small>' + x.k + '</small></button>').join('') + '<button type="button" class="pill small" data-sv-scope="all">Todos</button>';
+      const groups = scope !== 'all' ? [{ n: scope, it }] : nicheList().map(x => ({ n: x.n, it: it.filter(c => String(c.niche || '').toUpperCase() === x.n) })).filter(g => g.it.length);
+      list.innerHTML = it.length ? groups.map(g => (scope === 'all' ? '<div class="sv-group">' + ccEsc(g.n ? nicheLabel(g.n) : 'Sem nicho') + ' <small>' + g.it.length + '</small></div>' : '') + g.it.map(row).join('')).join('') : '<div class="ui-dlg-empty">Nenhum título assim. Tente "Todos os nichos".</div>';
       back.querySelectorAll('[data-sv-scope]').forEach(b => b.classList.toggle('active', b.dataset.svScope === scope));
       if (okb) { okb.disabled = !sel.size; okb.textContent = sel.size ? 'Usar ' + sel.size + ' marcado' + (sel.size > 1 ? 's' : '') : 'Usar os marcados'; }
       cnt.textContent = it.length + ' título(s)';
@@ -10040,6 +10127,7 @@
     const useMany = () => {
       const chosen = hlRanked(copyPresets.filter(c => sel.has(c.id)));
       if (!chosen.length) return;
+      if (ccHlSplit()) { ccSplitAdd(chosen.map(c => c.headline)); const d = chosen.find(c => c.description); if (d && !document.getElementById('ccDescription').value.trim()) document.getElementById('ccDescription').value = d.description; close(); renderCcSummary(); return; }
       const v = ccHlValues();
       let slots = v.map((x, i) => x ? -1 : i).filter(i => i >= 0);
       if (slots.length < chosen.length) slots = v.map((x, i) => i);
@@ -10456,14 +10544,15 @@ function ccPreviewLines(adsets, nameOf){
         ? '<div class="cc-selected-preview">' + groups.map(g => { const it = libraryItems.find(i => i.id === g.id); return it ? ccThumbHtml(it, g.id, ci, g.qty) : ''; }).join('') + '</div>'
         : '<div class="cc-camp-empty">clique ou arraste os anúncios pra cá</div>';
       const d = ccDistribute(card.ads, S, card.allInAll);
-      const prev = ccPreviewLines(d, ccNameOf).join(' · ');
+      const prev = ccPreviewLines(d, ccNameOf); // one ad set per line
+
       const opts = S > 1 && card.ads.length > 1
         ? '<label class="cc-camp-opts"><input type="checkbox" data-allinall="' + ci + '"' + (card.allInAll ? ' checked' : '') + '> Todos em todos os conjuntos</label>'
         : '';
       return '<div class="cc-camp-card' + (ci === ccActiveCard ? ' active' : '') + '" data-card="' + ci + '">' +
         '<div class="cc-camp-head"><span class="cc-camp-title">Campanha ' + ccPad2(ci + 1) + (mirror && C > 1 ? ' (vale pra todas)' : '') + '</span><span class="cc-camp-badge">' + card.ads.length + ' anúncio' + (card.ads.length === 1 ? '' : 's') + '</span></div>' +
         '<div class="cc-camp-drop" data-drop-card="' + ci + '">' + thumbs + '</div>' + opts +
-        (prev ? '<div class="cc-camp-preview">' + ccEsc(prev) + '</div>' : '') +
+        (prev.length ? '<div class="cc-camp-preview">' + prev.map(l => { const k = l.indexOf(': '); return '<div class="cc-prev-row"><b>' + ccEsc(l.slice(0, k)) + '</b><span>' + ccEsc(l.slice(k + 2)) + '</span></div>'; }).join('') + '</div>' : '') +
       '</div>';
     }).join('');
     el.querySelectorAll('.cc-camp-card:not(.mirrored)').forEach(card => card.addEventListener('click', () => {
@@ -10554,13 +10643,24 @@ function ccPreviewLines(adsets, nameOf){
   function buildDefaultCampaignName(account){
     const label = subAccountCleanName(account).toUpperCase().replace(/[^A-Z0-9-]/g, ''); // the account's own hyphen stays: L520-2, not L5202
     const suffix = account.id.slice(-3);
-    const dateStr = fmtDateShort(todayKeyBR());
+    const dateStr = fmtDateShort(ccNameDateKey());
     return ccFreeName(withNichePrefix(label + '-' + suffix + ' - ' + dateStr + ' - ' + ccSuffix()));
   }
 
   function prefillCampaignName(account){
     const nameInput = document.getElementById('ccName');
     nameInput.value = buildDefaultCampaignName(account);
+  }
+  // The date in the campaign name is the day it is SCHEDULED to start (today only for "assim que aprovar").
+  function ccNameDateKey(){ return ccSched === 'approved' || !startDayKey ? todayKeyBR() : startDayKey; }
+  function ccSyncNameDate(){
+    const want = fmtDateShort(ccNameDateKey());
+    const swap = (v) => String(v || '').replace(/( - )\d{1,2}\/\d{1,2}( - )/, (m, a, b) => a + want + b);
+    let changed = false;
+    const nameInput = document.getElementById('ccName');
+    const nv = swap(nameInput.value); if (nv !== nameInput.value) { nameInput.value = nv; changed = true; }
+    Object.keys(accountCampaigns).forEach(id => { const v = swap(accountCampaigns[id].name); if (v !== accountCampaigns[id].name) { accountCampaigns[id].name = v; changed = true; } });
+    if (changed) ccBumpNames();
   }
 
   function updateMultiModeUI(){
@@ -11187,15 +11287,36 @@ function ccPreviewLines(adsets, nameOf){
   // Headlines: "Um para todos" (the single field) or "Um por conjunto" (one line per ad set, same creative).
   let ccSetHeadlines = [], ccSetHeadlinesRendered = 0, ccHlMode = loadPref('ccHlMode', 'one'), ccHlFocus = null;
   const ccHlEach = () => ccHlMode === 'each' && ccS() > 1;
+  // "Dividir entre os ads": several titles that alternate over the ads of each campaign, in order (1st, 2nd, 3rd, 1st…)
+  let ccSplitHls = [];
+  const ccHlSplit = () => ccHlMode === 'split';
+  function ccSplitAdd(list){ (list || []).map(t => String(t || '').trim()).filter(Boolean).forEach(t => { if (!ccSplitHls.some(x => hlNorm(x) === hlNorm(t))) ccSplitHls.push(t); }); }
+  function ccSplitTop(){
+    const best = selectedNiche ? hlRanked(copyPresets.filter(c => c.headline && String(c.niche || '').toUpperCase() === String(selectedNiche).toUpperCase())) : [];
+    const seen = new Set(); ccSplitHls = best.filter(c => { const k = hlNorm(c.headline); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3).map(c => c.headline);
+    const d = best.find(c => c.description); if (d && !document.getElementById('ccDescription').value.trim()) document.getElementById('ccDescription').value = d.description;
+    return ccSplitHls.length;
+  }
+  function renderSplit(){
+    const box = document.getElementById('ccSplitList');
+    box.innerHTML = ccSplitHls.length ? ccSplitHls.map((t, i) => '<div class="cc-set-hl filled"><b>' + (i + 1) + '</b><span class="tx" title="' + ccEsc(t) + '">' + ccEsc(t) + '</span><button type="button" data-split-del="' + i + '" title="Tirar este">✕</button></div>').join('')
+      : '<div class="cc-split-list-empty">Nenhum título ainda. Use as 3 melhores do nicho, escolha nos salvos ou digite abaixo.</div>';
+    box.querySelectorAll('[data-split-del]').forEach(b => b.addEventListener('click', () => { ccSplitHls.splice(Number(b.dataset.splitDel), 1); renderCcSummary(); }));
+    const n = ccSplitHls.length;
+    document.getElementById('ccSplitNote').textContent = n < 2 ? (n ? 'Com 1 título todos os anúncios ficam iguais — adicione mais.' : '') : n + ' títulos se alternando entre os anúncios de cada campanha (1º, 2º' + (n > 2 ? ', 3º' : '') + '… e volta ao 1º).';
+    document.getElementById('ccSplitTop').disabled = !selectedNiche;
+  }
   const ccHlValues = () => Array.from({ length: ccS() }, (_, j) => String(ccSetHeadlines[j] || '').trim());
   // what is still missing, in words ('' = ok)
   function ccHeadlineMissing(){
+    if (ccHlSplit()) return ccSplitHls.length ? '' : 'os títulos pra dividir entre os anúncios';
     if (!ccHlEach()) return document.getElementById('ccHeadline').value.trim() ? '' : 'título';
     const empty = ccHlValues().map((v, j) => v ? 0 : j + 1).filter(Boolean);
     return !empty.length ? '' : empty.length === ccS() ? 'os títulos dos conjuntos' : 'título do' + (empty.length > 1 ? 's conjuntos ' : ' conjunto ') + empty.join(', ');
   }
   // the headline a preset is saved from / the fallback of the run
   function ccCurrentHeadline(){
+    if (ccHlSplit()) return ccSplitHls[0] || '';
     if (!ccHlEach()) return document.getElementById('ccHeadline').value.trim();
     const v = ccHlValues();
     return (ccHlFocus != null && v[ccHlFocus]) || v.find(Boolean) || '';
@@ -11211,11 +11332,12 @@ function ccPreviewLines(adsets, nameOf){
     document.getElementById('ccHlRepeat').hidden = !(v[0] && n < v.length);
   }
   function renderSetHeadlines(){
-    const S = ccS(), each = ccHlEach(), el = (id) => document.getElementById(id);
-    el('ccHlMode').hidden = S < 2;
-    el('ccHlMode').querySelectorAll('[data-hlmode]').forEach(b => b.classList.toggle('on', b.dataset.hlmode === (each ? 'each' : 'one')));
-    el('ccHlLabel').textContent = each ? 'Títulos' : 'Título';
-    el('ccHeadline').hidden = each; el('ccSetHeadlines').hidden = !each; el('ccHlFoot').hidden = !each;
+    const S = ccS(), each = ccHlEach(), split = ccHlSplit(), el = (id) => document.getElementById(id);
+    el('ccHlMode').querySelector('[data-hlmode="each"]').hidden = S < 2;
+    el('ccHlMode').querySelectorAll('[data-hlmode]').forEach(b => b.classList.toggle('on', b.dataset.hlmode === (split ? 'split' : each ? 'each' : 'one')));
+    el('ccHlLabel').textContent = each || split ? 'Títulos' : 'Título';
+    el('ccHeadline').hidden = each || split; el('ccSetHeadlines').hidden = !each; el('ccHlFoot').hidden = !each; el('ccSplit').hidden = !split;
+    if (split) renderSplit();
     if (!each) return;
     if (ccSetHeadlinesRendered !== S) {
       const box = el('ccSetHeadlines');
@@ -11244,15 +11366,28 @@ function ccPreviewLines(adsets, nameOf){
     ccHlMode = b.dataset.hlmode; savePref('ccHlMode', ccHlMode);
     // what was already typed travels with the switch
     if (ccHlMode === 'each' && main.value.trim() && !String(ccSetHeadlines[0] || '').trim()) { ccSetHeadlines[0] = main.value.trim(); ccSetHeadlinesRendered = 0; }
-    if (ccHlMode === 'one' && !main.value.trim()) main.value = ccHlValues().find(Boolean) || '';
+    if (ccHlMode === 'one' && !main.value.trim()) main.value = ccHlValues().find(Boolean) || ccSplitHls[0] || '';
+    if (ccHlMode === 'split' && !ccSplitHls.length && !ccSplitTop()) ccSplitAdd([main.value]);
     renderCcSummary();
   }));
+  document.getElementById('ccSplitTop').addEventListener('click', () => { ccSplitTop(); renderCcSummary(); });
+  document.getElementById('ccSplitPick').addEventListener('click', () => ccSavedPicker());
+  (() => {
+    const inp = document.getElementById('ccSplitInput');
+    inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); ccSplitAdd([inp.value]); inp.value = ''; renderCcSummary(); });
+    inp.addEventListener('paste', (e) => {
+      const lines = String((e.clipboardData && e.clipboardData.getData('text')) || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      if (lines.length < 2) return;
+      e.preventDefault(); ccSplitAdd(lines); inp.value = ''; renderCcSummary();
+    });
+  })();
   document.getElementById('ccHlRepeat').addEventListener('click', () => {
     const first = ccHlValues()[0]; if (!first) return;
     for (let j = 1; j < ccS(); j++) if (!String(ccSetHeadlines[j] || '').trim()) ccSetHeadlines[j] = first;
     ccSetHeadlinesRendered = 0; renderCcSummary();
   });
   function renderCcSummary(){
+    try { ccSyncNameDate(); } catch (e) { /* state not ready yet */ }
     renderSetHeadlines();
     const accounts = allSubAccounts.filter(a => selectedSubAccountIds.indexOf(a.id) !== -1);
     document.getElementById('ccSumAccounts').textContent = accounts.length
@@ -11459,6 +11594,12 @@ function ccPreviewLines(adsets, nameOf){
     return (n.length >= 3 ? n : 'AD ' + n).slice(0, 256);
   }
 
+  // the title of one ad: alternating list ("Dividir entre os ads") > one per ad set > the single title
+  function ccRunHeadline(shared, as, si, ai){
+    const sp = shared.splitHeadlines || [];
+    if (sp.length) { const k = shared.plan.slice(0, si).reduce((n, a) => n + a.ads.length, 0) + ai; return sp[k % sp.length]; }
+    return (shared.setHeadlines && shared.setHeadlines[as.idx]) || shared.headline;
+  }
   // One run = one campaign on one account. shared.plan = [{ name, ads: [{libraryId, name, creativeType}] }] (one entry per ad set).
   let ccAssetCache = {};
   function ccMakeRun(acc, shared){
@@ -11648,7 +11789,7 @@ function ccPreviewLines(adsets, nameOf){
               accountKey: acc.accountKey, adAccountId: acc.id, adSetId: ast.id, name: ccAdName(creative.name), status: 'ON',
               productUrl: link.productUrl || link.url, assetMediaId: cs.mediaId || undefined, // by default the product page is the same link; only used when the account requires it
               creative: {
-                type: creative.creativeType, headline: (shared.setHeadlines && shared.setHeadlines[as.idx]) || shared.headline, assetUrl: cs.assetUrl,
+                type: creative.creativeType, headline: ccRunHeadline(shared, as, si, ai), assetUrl: cs.assetUrl,
                 description: shared.description, callToAction: 'Learn More',
                 brandName: shared.brandName, clickThroughUrl: link.url,
                 ...(run.logoUrl ? { logoUrl: run.logoUrl } : {}),
@@ -11859,7 +12000,7 @@ function ccPreviewLines(adsets, nameOf){
 
     const schedule = ccSchedPayload();
     if (schedule) ccLog('Horário específico: ' + ccGridCount() + ' h/semana (horário do Pacífico, o da NewsBreak).');
-    const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, ...(schedule ? { schedule } : {}), headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [] };
+    const common = { logoLibraryId: selectedLogoLibraryId, budgetCents, startTime, endTime, ...(schedule ? { schedule } : {}), headline, brandName, description, setHeadlines: ccHlEach() ? ccHlValues() : [], splitHeadlines: ccHlSplit() ? ccSplitHls.slice() : [] };
     const runs = [];
     const taken = ccTakenNames();
     accountList.forEach(acc => {
