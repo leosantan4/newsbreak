@@ -753,16 +753,13 @@
   .account-card .acc-entry .acc-link-url{flex:1; min-width:0; text-align:left;}
   .account-card .acc-niche-tag.all{background:none; border:1px solid var(--line); color:var(--muted); font-weight:500;}
   .account-card .acc-link-err{color:var(--bad); font-size:12px; margin-top:4px;}
-  .nb-model{margin-top:8px; width:100%; font-size:12px;}
-  .nb-formula{display:flex; flex-wrap:wrap; align-items:center; gap:6px;}
-  .nb-formula span{max-width:100%; padding:5px 10px; border-radius:999px; background:var(--neutral-bg); color:var(--muted); font-weight:500; word-break:break-all;}
-  .nb-formula span small{font-size:11px; opacity:.75; margin-left:2px;}
-  .nb-formula span.ok{color:var(--good); background:var(--good-bg);}
-  .nb-formula span.no{color:var(--bad); background:var(--bad-bg);}
-  .nb-formula b{color:var(--muted); font-weight:500;}
-  .nb-formula em{font-style:normal; font-weight:600; color:var(--good); margin-left:4px;}
-  .nb-formula button, .account-card .nb-formula button, .links-bulk .nb-formula button{border:1px solid var(--accent); background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; font-size:12px; padding:5px 12px; border-radius:999px; cursor:pointer; margin-left:4px;}
-  .nb-note{margin-top:5px; color:var(--bad); word-break:break-all;}
+  .nb-model{margin-top:8px; width:100%; font-size:12px; display:flex; flex-wrap:wrap; align-items:center; gap:10px;}
+  .nb-line{min-width:0; padding:7px 12px; border-radius:var(--radius-xs); background:var(--neutral-bg); color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; word-break:break-all;}
+  .nb-line span.ok{color:var(--good); font-weight:600;}
+  .nb-line span.no{color:var(--bad); font-weight:600;}
+  .nb-model em{font-style:normal; font-weight:600; color:var(--good);}
+  .nb-model button, .account-card .nb-model button, .links-bulk .nb-model button{border:1px solid var(--accent); background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; font-size:12px; padding:6px 16px; border-radius:var(--radius-xs); cursor:pointer;}
+  .nb-note{flex:1 1 100%; color:var(--bad); word-break:break-all;}
   .account-card.links-row{flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:0; cursor:default;}
   .lk-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
   .lk-count{font-size:12px; color:var(--muted);}
@@ -9877,35 +9874,38 @@
     return common || [];
   }
   function nbLinkProblem(url){ return nbLinkCheck(url, nbLinkExtras()); }
-  // under the field, one line with the structure of a complete link: https:// + domain + UTMs + NewsBreak's mandatory parameters
+  // under the field, the complete link in short form: each piece turns green as it is filled in, red when missing or wrong
   function nbLinkModelHtml(url){
     const u = String(url || '').trim(), pairs = nbLinkPairs(u);
     const base = nbLinkNeed(), utms = nbLinkNeed(nbLinkExtras()).filter(x => base.indexOf(x) === -1);
+    const subs = base.filter(x => x.indexOf('ref_id=') !== 0), ref = base.filter(x => x.indexOf('ref_id=') === 0);
     const key = (item) => item.slice(0, item.indexOf('='));
     const lacking = (list) => list.filter(item => { const got = pairs.filter(p => p[0] === key(item)); return !got.length || got.some(p => key(item) + '=' + p[1] !== item); });
-    const block = (ok, text, count, tip) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '"' + (tip ? ' title="' + ccEsc(tip) + '"' : '') + '>' + (!u ? '' : ok ? '✓ ' : '✕ ') + ccEsc(text) + (count ? ' <small>' + count + '</small>' : '') + '</span>';
-    const dom = u.match(/^(?:https?:\/\/)?([^\s\/?#:]+\.[^\s\/?#:]+[^\s?#]*)/i);
-    const group = (list, name) => block(!lacking(list).length, name, u ? (list.length - lacking(list).length) + '/' + list.length : '', list.join('\n'));
+    const piece = (ok, text, tip) => '<span class="' + (!u ? '' : ok ? 'ok' : 'no') + '"' + (tip ? ' title="' + ccEsc(tip) + '"' : '') + '>' + ccEsc(text) + '</span>';
+    const dom = u.match(/^(?:https?:\/\/)?([^\s\/?#:&]+\.[^\s\/?#:&]+[^\s?#&]*)/i);
+    const groups = [[utms, 'utm=…'], [subs, 'sub1…8=…'], [ref, 'ref_id=…']].filter(g => g[0].length);
+    const line = piece(/^https?:\/\//i.test(u), 'https://') + piece(!!dom, dom ? dom[1] : 'domínio/página/') +
+      groups.map((g, i) => piece(!lacking(g[0]).length, (i ? '&' : '?') + g[1], g[0].join('\n'))).join('');
     const why = u ? nbLinkProblem(u) : '';
-    // names only when part of a group is there; a whole missing group is already clear from its red block
-    const partly = [utms, base].reduce((all, list) => { const m = lacking(list); return m.length && m.length < list.length ? all.concat(m.map(key)) : all; }, []);
-    const note = !u || !why ? '' : partly.length ? 'Falta ou está errado: ' + partly.join(', ') : /^(o parâmetro|"|o "|o link tem)/.test(why) ? why : '';
+    const broken = /^(o parâmetro|"|o link tem|o "cmpid|o "hpid)/.test(why);
+    // names only when part of a piece is there; a whole missing piece is already clear from its red text
+    const partly = groups.reduce((all, g) => { const m = lacking(g[0]); return m.length && m.length < g[0].length ? all.concat(m.map(key)) : all; }, []);
+    const note = !why ? '' : broken ? why : partly.length ? 'Falta: ' + partly.join(', ') : '';
     const fill = why && !nbLinkProblem(nbLinkFill(u));
-    return '<div class="nb-model"><div class="nb-formula">' +
-      block(/^https?:\/\//i.test(u), 'https://') + block(!!dom, dom ? dom[1] : 'domínio/página/') +
-      (utms.length ? '<b>+</b>' + group(utms, 'UTMs') : '') + '<b>+</b>' + group(base, 'obrigatórios do NB') +
-      (fill ? '<button type="button" data-link-fill>Completar sozinho</button>' : u && !why ? '<em>link completo</em>' : '') +
-      '</div>' + (note ? '<div class="nb-note">' + ccEsc(note) + '</div>' : '') + '</div>';
+    return '<div class="nb-model"><code class="nb-line">' + line + '</code>' +
+      (fill ? '<button type="button" data-link-fill>' + (broken ? 'Corrigir' : 'Completar') + '</button>' : u && !why ? '<em>✓ pronto</em>' : '') +
+      (note ? '<div class="nb-note">' + ccEsc(note) + '</div>' : '') + '</div>';
   }
   // address as typed + every mandatory parameter with its exact value (other parameters the link already had are kept)
   function nbLinkFill(url){
     let u = String(url || '').replace(/\s+/g, '').split('#')[0];
     if (!u) return '';
     if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[:\/]+/, '');
+    if (u.indexOf('?') === -1) u = u.replace('&', '?');
     let head = u.split('?')[0];
     if (head.indexOf('/', head.indexOf('//') + 2) === -1) head += '/';
     const need = nbLinkNeed(nbLinkExtras()), keys = need.map(x => x.slice(0, x.indexOf('=')));
-    const keep = nbLinkPairs(u).filter(([k, v]) => keys.indexOf(k) === -1 && v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') === -1 && (v || !keys.some(x => x.indexOf(k) === 0))).map(([k, v]) => v ? k + '=' + v : k);
+    const keep = nbLinkPairs(u).filter(([k, v]) => keys.indexOf(k) === -1 && v.replace(/__[A-Z]+(?:_[A-Z]+)*__/g, '').indexOf('__') === -1 && !((!v || v.indexOf('__') === 0) && keys.some(x => x.indexOf(k) === 0))).map(([k, v]) => v ? k + '=' + v : k);
     return head + '?' + keep.concat(need).join('&');
   }
   const nicheLinkKey = (accId, niche) => accId + '#' + String(niche || '').toUpperCase();
