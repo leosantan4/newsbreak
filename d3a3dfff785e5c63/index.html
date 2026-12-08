@@ -5096,7 +5096,8 @@
   const dashCache = {};
   function dashGet(path){
     const c = dashCache[path] = dashCache[path] || {};
-    if (!c.loading && !(c.at && Date.now() - c.at < 60000)) {
+    // MGID limits how often it answers: ask it less than NewsBreak
+    if (!c.loading && !(c.at && Date.now() - c.at < (/^dash\/(mgid|hours)/.test(path) ? 180000 : 60000))) {
       c.loading = true;
       fetch(DASH_API + path, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
         .then(x => x.json().then(j => { if (!x.ok || j.error) throw new Error(j.error || 'falhou'); return j; }))
@@ -5119,7 +5120,7 @@
     const from = dates[0], to = dates[dates.length - 1];
     const chartFrom = [from, shiftDateKey(to, -13)].sort()[0];
     const q = '?from=' + chartFrom + '&to=' + to;
-    const camps = [], days = [], missing = [], waiting = [], campMeta = {};
+    const camps = [], days = [], missing = [], waiting = [], stale = [], campMeta = {};
     const wanted = k => dashSrc === 'all' || dashSrc === k;
     const inNiche = n => dashNiche === 'all' || (dashNiche === 'none' ? !n : n === dashNiche);
     const use = (c, label) => { if (!c.data) { (c.error ? missing : waiting).push(label); return null; } if (c.error) missing.push(label + ' (mostrando o último valor lido)'); return c.data; };
@@ -5138,7 +5139,8 @@
     if (mgidState.configured) {
       const mg = mgidState.ok ? use(dashGet('dash/mgid' + q), 'MGID') : (missing.push('MGID'), null);
       if (mg) {
-        mg.accounts.forEach(a => { accounts.push({ src: 'mgid', acc: a.id, name: a.name }); if (!a.ok) missing.push('MGID ' + a.name + (a.error ? ' (' + a.error + ')' : '')); });
+        mg.accounts.forEach(a => { accounts.push({ src: 'mgid', acc: a.id, name: a.name }); if (a.ok) return; const why = /429/.test(a.error || '') ? 'o MGID pediu uma pausa nas consultas' : a.error; if (a.stale) stale.push('MGID ' + a.name + ' (' + why + ')'); else missing.push('MGID ' + a.name + (why ? ' (' + why + ')' : '')); });
+        document.getElementById('dashAllBox').dataset.mgcut = mg.accounts.map(a => a.cut || '').join(' | ');
         mg.campaigns.forEach(c => { campMeta['mgid|' + c.id] = { src: 'mgid', acc: c.accountId, camp: c.id, name: c.name, niche: mgNicheOfName(c.name) }; });
         mg.days.forEach(d => { const m = campMeta['mgid|' + d.c]; if (m) camps.push(Object.assign({}, m, { date: d.date, cost: d.cost, fat: d.faturamento, venda: d.venda, ic: d.ic, click: d.click, impr: d.impression })); });
       }
@@ -5159,7 +5161,7 @@
       camps.forEach(r => { if (r.src !== 'newsbreak') days.push(r); });
     } else camps.forEach(r => { if (inNiche(r.niche)) days.push(r); });
     const pass = r => wanted(r.src) && (dashAcc === 'all' || dashAcc === r.src + '|' + r.acc);
-    return { from, to, chartFrom, accounts, missing, waiting, campMeta, inNiche, pass,
+    return { from, to, chartFrom, accounts, missing, waiting, stale, campMeta, inNiche, pass,
       days: days.filter(pass), camps: camps.filter(r => pass(r) && inNiche(r.niche)), allDays: days };
   }
   function dateSpan(a, b){ const out = []; for (let d = a; d <= b && out.length < 120; d = shiftDateKey(d, 1)) out.push(d); return out; }
@@ -5289,6 +5291,7 @@
     const miniHtml = '<div class="mini-grid">' + mini.map(m => '<div class="mini"><div class="kpi-label">' + m[0] + '</div><div class="mini-value num">' + m[1] + '</div></div>').join('') + '</div>';
 
     const notes = (D.missing.length ? '<div class="dash-note warn">Fora da soma agora: ' + ccEsc(D.missing.join(', ')) + '.</div>' : '') +
+      (D.stale.length ? '<div class="dash-note">Mostrando a última leitura de ' + ccEsc(D.stale.join(', ')) + '.</div>' : '') +
       (blind.length ? '<div class="dash-note warn">Atenção: ' + ccEsc(blind.map(r => r.noValue + (r.noValue === 1 ? ' venda' : ' vendas') + ' do ' + r.sub + ' (' + r.label + ')').join(' e ')) + ' chegaram sem valor. Faturamento, lucro e ROAS estão menores que o real.</div>' : '');
 
     // ---- goals of the day (whole dashboard, no filters) ----

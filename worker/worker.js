@@ -637,26 +637,46 @@ async function computeDashMgid(env, from, to) {
     }
   } catch { rt = null; }
   const campaigns = [], days = [], accounts = [];
+  const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
   await Promise.all(conns.map(async (conn) => {
+    const lastKey = "dashmg_last:" + conn.id + ":" + from + ":" + to;
     try {
       const camps = await mgidCampaigns(conn);
-      let rows = null;
+      let rows = null, cut = "date";
       try {
         const rep = await mgidReport(conn, from, to, ["date", "campaignId"]);
         if (!rep.length || rep[0].date || rep[0].day) rows = rep.map((r) => [String(r.date || r.day).slice(0, 10), r]);
-      } catch { /* this report cut is not accepted: ask day by day below */ }
-      if (!rows) {
-        rows = [];
-        const list = dashDayList(from, to).slice(-31);
-        for (let i = 0; i < list.length; i += 4) await Promise.all(list.slice(i, i + 4).map(async (d) => { for (const r of await mgidReport(conn, d, d, ["campaignId"])) rows.push([d, r]); }));
+        else cut = "sem data: " + Object.keys(rep[0]).join(",");
+      } catch (e) {
+        if (/-> 429/.test(String(e && e.message))) throw e; // over the request limit: asking 14 more times would only make it worse
+        cut = String((e && e.message) || e).slice(0, 160);
       }
-      accounts.push({ id: conn.id, name: conn.name, ok: true });
-      for (const c of camps) campaigns.push({ accountId: conn.id, id: c.id, name: c.name });
+      if (!rows) { // day by day, one at a time, keeping the closed days so the next round asks only for what is missing
+        rows = [];
+        for (const d of dashDayList(from, to).slice(-31)) {
+          const ck = "dashmg:" + conn.id + ":" + d;
+          let list = d < today ? JSON.parse((await env.COSTS_KV.get(ck)) || "null") : null;
+          if (!list) {
+            list = await mgidReport(conn, d, d, ["campaignId"]);
+            if (d < today) await env.COSTS_KV.put(ck, JSON.stringify(list), { expirationTtl: d < yesterday ? 86400 : 1800 });
+          }
+          for (const r of list) rows.push([d, r]);
+        }
+      }
+      const mine = { campaigns: camps.map((c) => ({ accountId: conn.id, id: c.id, name: c.name })), days: [] };
       for (const [date, r] of rows) {
         const m = mgMetrics(r), id = String(r.campaignId), x = rt && rt[id + "|" + date];
-        days.push({ c: id, date, cost: m.spent, click: m.clicks, impression: m.impressions, ic: m.ic, venda: rt ? (x ? x.venda : 0) : m.conversions, faturamento: rt ? round2(x ? x.fat : 0) : m.revenue });
+        mine.days.push({ c: id, date, cost: m.spent, click: m.clicks, impression: m.impressions, ic: m.ic, venda: rt ? (x ? x.venda : 0) : m.conversions, faturamento: rt ? round2(x ? x.fat : 0) : m.revenue });
       }
-    } catch (e) { accounts.push({ id: conn.id, name: conn.name, ok: false, error: String((e && e.message) || e).slice(0, 160) }); }
+      await env.COSTS_KV.put(lastKey, JSON.stringify(mine), { expirationTtl: 86400 });
+      accounts.push({ id: conn.id, name: conn.name, ok: true, cut });
+      campaigns.push(...mine.campaigns); days.push(...mine.days);
+    } catch (e) {
+      const error = String((e && e.message) || e).slice(0, 160);
+      const old = JSON.parse((await env.COSTS_KV.get(lastKey)) || "null"); // the last good reading beats leaving the account out
+      accounts.push({ id: conn.id, name: conn.name, ok: false, stale: !!old, error });
+      if (old) { campaigns.push(...old.campaigns); days.push(...old.days); }
+    }
   }));
   return { from, to, revenueSource: rt ? "redtrack" : "mgid", accounts, campaigns, days, generatedAt: new Date().toISOString() };
 }
@@ -698,11 +718,18 @@ async function computeDashHours(env, from, to) {
     }
   }));
   await Promise.all((await mgidConns(env)).map(async (conn) => {
+    const lastKey = "dashhr_last:" + conn.id + ":" + days[0] + ":" + to;
+    let rep = null;
     try {
-      const rep = await mgidReport(conn, days[0], to, ["hour", "campaignId"]);
+      rep = await mgidReport(conn, days[0], to, ["hour", "campaignId"]);
       note("mgid", rep);
-      for (const r of rep) { const m = mgMetrics(r); push("mgid", r.campaignId, r, { cost: m.spent, ic: m.ic, venda: m.conversions, faturamento: m.revenue }); }
-    } catch (e) { failed.push("MGID"); sample.mgidError = String((e && e.message) || e).slice(0, 120); }
+      await env.COSTS_KV.put(lastKey, JSON.stringify(rep), { expirationTtl: 86400 });
+    } catch (e) {
+      sample.mgidError = String((e && e.message) || e).slice(0, 120);
+      rep = JSON.parse((await env.COSTS_KV.get(lastKey)) || "null");
+      if (!rep) failed.push("MGID");
+    }
+    for (const r of rep || []) { const m = mgMetrics(r); push("mgid", r.campaignId, r, { cost: m.spent, ic: m.ic, venda: m.conversions, faturamento: m.revenue }); }
   }));
   return { from, to, rows, failed: [...new Set(failed)], unread, sample, generatedAt: new Date().toISOString() };
 }
@@ -4024,7 +4051,7 @@ async function handleRequest(request, env) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to || to > today) return json({ error: "invalid_range" }, 400, origin);
       const kind = url.pathname.slice(6), compute = { nb: computeDashNb, mgid: computeDashMgid, hours: computeDashHours }[kind];
       try {
-        const data = await getCached(env, "dash2:" + kind + ":" + from + ":" + to, to === today ? (kind === "nb" ? 45 : 120) : 600, () => compute(env, from, to),
+        const data = await getCached(env, "dash2:" + kind + ":" + from + ":" + to, to === today ? { nb: 45, mgid: 180, hours: 300 }[kind] : 900, () => compute(env, from, to),
           (d) => !(d.failedAccounts && d.failedAccounts.length) && !(d.failed && d.failed.length) && !(d.accounts && d.accounts.some((x) => !x.ok))); // never keep a partial answer
         return json(data, 200, origin);
       } catch (e) {
