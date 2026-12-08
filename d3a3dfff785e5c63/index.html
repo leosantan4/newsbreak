@@ -399,6 +399,13 @@
   .account-card.haslink{border-color:color-mix(in srgb, var(--good) 55%, var(--line));}
   .acc-haslink{flex:none; margin-left:auto; font-size:11px; font-weight:600; color:var(--good); border:1px solid color-mix(in srgb, var(--good) 55%, var(--line)); border-radius:999px; padding:2px 8px;}
   [data-mgc-see]{cursor:zoom-in;}
+  .mgc-ag.mgc-ag2{flex-direction:row; align-items:flex-start; gap:12px;}
+  .mgc-agimg{flex:none; width:150px; margin:0;} .mgc-agimg img{width:100%; height:auto; max-height:200px; object-fit:contain; display:block; border-radius:8px; background:var(--neutral-bg);} .mgc-agimg figcaption{font-size:11.5px; color:var(--muted); margin-top:4px; overflow-wrap:anywhere;}
+  .mgc-agbody{flex:1; min-width:0; display:flex; flex-direction:column; gap:8px;} .mgc-agtop{display:flex; gap:8px; align-items:center; flex-wrap:wrap;} .mgc-agtop span{margin-right:auto; font-size:12.5px;}
+  .mgc-adr{display:flex; flex-direction:column; gap:4px;} .mgc-adr .mgc-agrow{padding-left:0;} .mgc-adr .mgc-agrow.own{padding-left:18px;}
+  .mgc-dlink{flex:none; border:none; background:none; color:#1a73e8; cursor:pointer; font:inherit; font-size:12px; padding:0 2px;}
+  .mgc-long{font-size:11.5px; color:var(--bad);} .mgc-long:empty{display:none;}
+  @media (max-width: 560px){ .mgc-ag.mgc-ag2{flex-direction:column;} .mgc-agimg{width:100%; max-width:220px;} .mgc-agbody{width:100%;} }
   .ccgal-wide{color:var(--muted); border-top:1px solid var(--line); margin-top:6px;} .ccgal-note{font-size:12.5px; color:var(--muted); padding:0 0 10px;}
   #presetsTableWrap tbody td, #brandPresetsTableWrap tbody td{white-space:normal; overflow-wrap:anywhere; text-align:left; vertical-align:middle; line-height:1.5; padding:12px;}
   #presetsTableWrap tbody td.num, #brandPresetsTableWrap tbody td.num{white-space:nowrap; overflow-wrap:normal; text-align:right; width:1%;}
@@ -3462,6 +3469,8 @@
     url: '', utm: loadPref('mgcUtm2', MGC_UTM_DEFAULT), desc: loadPref('mgcDesc', 'Try This Now!'), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', dict: {}, dictLoading: {}, ms: '', msq: ''
   };
   mgc.srcOpt = true;
+  const MGC_SEP = '|~|', MGC_MAX = 90; // 90 characters is what the MGID panel allows (declared here: the form can paint during start-up)
+  mgc.imgs = []; mgc.over = {}; mgc.extra = []; mgc.seq = 0; mgc.combine = 'all'; mgc.descOpen = new Set();
   mgc.plat = { desktop: false, mobile: true, tablet: false, tv: false };
   try { const p = JSON.parse(loadPref('mgcPlat', 'null')); if (p && typeof p === 'object') mgc.plat = { desktop: !!p.desktop, mobile: !!p.mobile, tablet: !!p.tablet, tv: !!p.tv }; } catch (e) {}
   mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; mgc.trkInit = {}; mgc.targets = {}; mgc.targetsLoading = {};
@@ -3711,20 +3720,14 @@
       '<div class="form-field"><label>Compra — evento principal</label><select data-mgc-trk="buy">' + tgOpts(mgc.trk.buy, mgc.targetsLoading[mgc.conn] ? 'carregando…' : '— escolha —') + '</select></div>' +
       '<div class="form-field"><label>Initiate Checkout — secundário</label><select data-mgc-trk="decision">' + tgOpts(mgc.trk.decision, 'Nenhum') + '</select></div>' +
       '<div class="form-field span2"><span class="cell-muted" style="font-size:12.5px;">A estratégia ' + ccEsc((MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0]) + ' precisa do evento de Compra. Os eventos vêm da sua conta MGID.</span></div></div>';
+    mgcSync();
     const hlLines = mgc.hl.split('\n'); if (!hlLines.length) hlLines.push('');
-    const groups = [], gIdx = {};
-    mgc.ads.forEach((a, i) => { if (gIdx[a.imageId] === undefined) { gIdx[a.imageId] = groups.length; groups.push({ id: a.imageId, idx: [] }); } groups[gIdx[a.imageId]].idx.push(i); });
-    const imgName = (id) => { const it = libraryItems.find(x => x.id === id); return it ? it.name : id; };
-    const imgSrc = (id) => ccEsc(LIBRARY_API + '/' + id + '/file');
-    const ads = groups.map(g => '<div class="mgc-ag"><div class="mgc-agh"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy" data-mgc-see="' + ccEsc(g.id) + '" title="Ver grande"><div class="mgc-agn"><b>' + ccEsc(imgName(g.id)) + '</b><span class="cell-muted">' + g.idx.length + ' anúncio(s)</span></div>' +
-      '<button type="button" class="pill small" data-mgc-dup="' + ccEsc(g.id) + '" title="Mais um anúncio com esta imagem (outro título)">+ variação</button><button type="button" class="budget-cancel" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem e todos os anúncios dela">✕</button></div>' +
-      g.idx.map(i => '<div class="mgc-agrow"><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(mgc.ads[i].title) + '" placeholder="Título deste anúncio" maxlength="200"><button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Tirar este anúncio">✕</button></div>').join('') + '</div>').join('');
-    const selCard = '<div class="cc-card"><h3>Anúncios selecionados</h3>' + (groups.length ? '<div class="mgc-sthumbs">' + groups.map(g => '<div class="mgc-sthumb" title="' + ccEsc(imgName(g.id)) + '"><img src="' + imgSrc(g.id) + '" alt="" loading="lazy" data-mgc-see="' + ccEsc(g.id) + '">' + (g.idx.length > 1 ? '<b>×' + g.idx.length + '</b>' : '') + '<button type="button" data-mgc-rmimg="' + ccEsc(g.id) + '" title="Tirar esta imagem">✕</button></div>').join('') + '</div><div class="cell-muted" style="font-size:12.5px;">' + mgc.ads.length + ' anúncio(s) · ' + groups.length + ' imagem(ns)</div>' : '<div class="cell-muted" style="font-size:12.5px;">Nenhum anúncio ainda — abra a galeria ou digite o número do anúncio.</div>') + '</div>';
+    const selCard = '<div class="cc-card" id="mgcSelCard">' + mgcSelCardHtml() + '</div>';
     let result = '';
     if (mgc.result) {
       const r = mgc.result;
       result = '<div class="mgc-result ' + (r.failed.length ? 'bad' : 'good') + '"><b>' + (r.failed.length ? 'Campanha criada, mas ' + r.failed.length + ' anúncio(s) não subiram' : 'Campanha criada!') + '</b> ID ' + ccEsc(r.campaignId) + ' · ' + r.created + ' anúncio(s) enviados' +
-        (r.failed.map(f => '<div class="rule-line">• ' + ccEsc((mgc.ads[f.i] || {}).title || 'anúncio ' + (f.i + 1)) + ': ' + ccEsc(f.error) + '</div>').join('')) +
+        (r.failed.map(f => '<div class="rule-line">• ' + ccEsc(((r.list || mgc.ads)[f.i] || {}).title || 'anúncio ' + (f.i + 1)) + ': ' + ccEsc(f.error) + '</div>').join('')) +
         '<div style="margin-top:8px;display:flex;gap:8px;">' + (r.failed.length ? '<button type="button" class="rej-edit-btn" data-mgc-act="retry">Tentar de novo só os que falharam</button>' : '') + '<button type="button" class="pill small" data-mgc-act="goto">Ver em Campanhas</button><button type="button" class="budget-cancel" data-mgc-act="clearresult">Fechar</button></div></div>';
     }
     const step = (num, title, desc, body) => '<section class="panel"><div class="step-head"><div class="step-head-left"><span class="step-num">' + num + '</span><span class="step-title">' + title + '</span></div><span class="step-desc">' + (desc || '') + '</span></div>' + body + '</section>';
@@ -3754,17 +3757,16 @@
         '<div class="form-field span2"><label>Otimização de fontes</label><div style="display:flex;gap:12px;align-items:center;"><label class="toggle-switch"><input type="checkbox" data-mgc-srcopt' + (mgc.srcOpt ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="cell-muted" style="font-size:12.5px;">' + (mgc.srcOpt ? 'Ativada (padrão do MGID).' : 'Desativada.') + ' <b>Não dá para mudar depois que a campanha é criada.</b></span></div></div></div>') +
       step(7, 'Rastreamento', 'o evento de conversão que o MGID otimiza e conta', trkBody) +
       step(8, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
-      step(9, 'Anúncio', 'título, descrição e as imagens — cada imagem vira um anúncio', '<div class="form-grid"><div class="form-field span2 mgc-hlbox"><div class="cc-hl-top"><label>Título</label><div class="mgc-hlbtns">' +
+      step(9, 'Anúncio', 'cada imagem combina com cada título — os anúncios se montam sozinhos', '<div class="form-grid"><div class="form-field span2 mgc-hlbox"><div class="cc-hl-top"><label>Título</label><div class="mgc-hlbtns">' +
           (cp.length ? '<button type="button" class="pill small" data-mgc-act="usecopy" title="Usa de uma vez todos os títulos salvos deste nicho">' + (cp.length === 1 ? 'Usar o título salvo do nicho ' : 'Usar os ' + cp.length + ' títulos salvos do nicho ') + ccEsc(mgc.niche) + '</button>' : '') +
-          (mgc.ads.length > 1 && hlLines.length > 1 ? '<button type="button" class="pill small" data-mgc-act="distribute" title="Um título por anúncio, em ordem">Distribuir nos anúncios</button>' : '') +
-          (mgc.ads.length && hlLines.length > 1 ? '<button type="button" class="pill small" data-mgc-act="combine" title="Cada imagem com cada título">Todas as combinações</button>' : '') + '</div></div>' +
+          '</div></div>' +
           hlLines.map((t, i) => '<div class="mgc-hlrow"><div class="mgc-hlin"><input type="text" data-mgc-hli="' + i + '" value="' + ccEsc(t) + '" maxlength="200" placeholder="' + (i === 0 ? 'Título do anúncio (ou escolha na setinha)' : 'Outro título') + '" autocomplete="off"><button type="button" class="mgc-hlarrow" data-mgc-hlarrow="' + i + '" title="Escolher entre os títulos salvos" aria-label="Títulos salvos">▾</button></div>' + (hlLines.length > 1 ? '<button type="button" class="budget-cancel" data-mgc-hlrm="' + i + '" title="Tirar este título">✕</button>' : '') + '</div>').join('') +
-          '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'com mais de um, os títulos são distribuídos nos anúncios (ou combinados com cada imagem)' : 'este título vai em todos os anúncios — use "+ Adicionar título" para testar mais de um') + '</span></div>' +
-          (mgc.niche ? '<div class="hl-box">' + hlTopHtml(mgc.niche, 'data-mgc-usehl', 'data-mgc-rmhl', 'data-mgc-act="hlsaved"') + '</div>' : (copyPresets.some(c => c.headline) ? '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hlsaved">Ver todos os títulos salvos</button></div>' : '')) + '</div>' +
-          '<div class="form-field span2"><label>Descrição (igual em todos os anúncios)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div></div>' +
+          '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'cada título combina com cada imagem' : 'este título vai em todos os anúncios — use "+ Adicionar título" para testar mais de um') + '</span></div><div id="mgcMode">' + mgcModeHtml() + '</div></div>' +
+          '<div class="form-field span2"><label>Descrição (vale para todos)</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div>' +
+          '<div class="form-field span2">' + (mgc.niche ? '<div class="hl-box">' + hlTopHtml(mgc.niche, 'data-mgc-usehl', 'data-mgc-rmhl', 'data-mgc-act="hlsaved"') + '</div>' : (copyPresets.some(c => c.headline) ? '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hlsaved">Ver todos os títulos salvos</button></div>' : '')) + '</div></div>' +
         '<div class="step-head step-sub"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
-        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q list="mgcMediaList" value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><datalist id="mgcMediaList">' + libraryItems.filter(i => ccGalType(i) === 'image' && inFolder(itemCategory(i), mgcNicheFolder())).map(i => '<option value="' + ccEsc(i.name) + '">').join('') + '</datalist><span class="cell-muted">' + (mgc.ads.length ? mgc.ads.length + ' anúncio(s)' : 'nenhum anúncio ainda') + '</span></div>' +
-        '<div class="mgc-ads">' + (ads ? '<div class="mgc-adlist">' + ads + '</div>' : '') + '</div>');
+        '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q list="mgcMediaList" value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><datalist id="mgcMediaList">' + libraryItems.filter(i => ccGalType(i) === 'image' && inFolder(itemCategory(i), mgcNicheFolder())).map(i => '<option value="' + ccEsc(i.name) + '">').join('') + '</datalist><span class="cell-muted" id="mgcAdCount">' + mgcCountText() + '</span></div>' +
+        '<div class="mgc-ads" id="mgcAdList">' + mgcListHtml() + '</div>');
     const aside = '<aside><div class="cc-sticky-wrap"><div class="cc-summary"><h3>Resumo da campanha</h3><div id="mgcSumRows"></div><button type="button" class="cc-submit-btn" data-mgc-act="send"' + (mgc.sending ? ' disabled' : '') + '>' + (mgc.sending ? 'Enviando…' : 'Criar campanha') + '</button><div id="mgcProg">' + mgcProgHtml() + '</div><div class="cell-muted" id="mgcMsg" style="margin-top:10px;font-size:12.5px;' + (mgc.msgBad ? 'color:var(--bad);' : '') + '">' + ccEsc(mgc.msg) + '</div></div>' + selCard + '</div></aside>';
     return '<div class="mgc-root criar-layout"><div class="criar-main">' + main + '</div>' + aside + '</div>';
   }
@@ -3791,6 +3793,7 @@
   }
   function mgcSay(t, bad){ mgc.msg = t || ''; mgc.msgBad = !!bad; const m = document.getElementById('mgcMsg'); if (m) { m.textContent = mgc.msg; m.style.color = bad ? 'var(--bad)' : ''; } }
   function mgcValidate(){
+    mgcSync();
     if (!mgc.niche) return 'Escolha o nicho (passo 1).';
     if (!mgc.name.trim()) return 'Dê um nome à campanha.';
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
@@ -3865,13 +3868,131 @@
     document.body.appendChild(back); paint(); back.querySelector('[data-sv-q]').focus();
     hlRankLoad().then(() => { if (back.isConnected) paint(); });
   }
+  // ---- Anúncios: every image combines with every title on its own; each ad can still be changed or removed ----
+  function mgcTitles(){ return Array.from(new Set(mgc.hl.split('\n').map(x => x.trim()).filter(Boolean))); }
+  function mgcSync(){
+    const titles = mgcTitles(), all = titles.length ? titles : [''], out = [];
+    const push = (k, imageId, base, extra) => {
+      const o = mgc.over[k] || {};
+      out.push({ k, imageId, base, extra, title: o.title != null ? o.title : base, desc: o.desc != null ? o.desc : mgc.desc, ownDesc: o.desc != null });
+    };
+    mgc.imgs.forEach((id, n) => {
+      const on = (t) => !(mgc.over[id + MGC_SEP + t] || {}).off;
+      // one title per image: the next one in turn, skipping a combination that had been taken out
+      const mine = mgc.combine === 'each' ? [all.map((x, j) => all[(n + j) % all.length]).find(on)].filter(x => x !== undefined) : all.filter(on);
+      mine.forEach(t => push(id + MGC_SEP + t, id, t, false));
+      mgc.extra.filter(x => x.imageId === id && (all.indexOf(x.base) !== -1 || (mgc.over[x.k] || {}).title != null)).forEach(x => push(x.k, id, x.base, true));
+    });
+    mgc.ads = out;
+  }
+  // a title being rewritten keeps what had been changed on its ads
+  function mgcRekey(from, to){
+    const move = (k) => { const at = k.indexOf(MGC_SEP); return at !== -1 && k.slice(at + MGC_SEP.length) === from ? k.slice(0, at) + MGC_SEP + to : k; };
+    Object.keys(mgc.over).forEach(k => { const n = move(k); if (n !== k) { mgc.over[n] = mgc.over[k]; delete mgc.over[k]; } });
+    mgc.descOpen = new Set(Array.from(mgc.descOpen).map(move));
+    mgc.extra.forEach(x => { if (x.base === from) x.base = to; });
+  }
   function mgcAddImages(ids){
-    const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean);
-    ids.forEach(id => mgc.ads.push({ imageId: id, title: line.length ? line[mgc.ads.length % line.length] : '' }));
-    mgc.pickQ = ''; mgcAutoName(); mgcPaint();
+    ids.forEach(id => {
+      if (mgc.imgs.indexOf(id) === -1) mgc.imgs.push(id);
+      Object.keys(mgc.over).forEach(k => { if (k.indexOf(id + MGC_SEP) === 0) delete mgc.over[k].off; });
+    });
+    mgc.pickQ = ''; mgcSync(); mgcAutoName(); mgcPaint();
+  }
+  function mgcRemoveImage(id){
+    mgc.imgs = mgc.imgs.filter(x => x !== id); mgc.extra = mgc.extra.filter(x => x.imageId !== id);
+    Object.keys(mgc.over).forEach(k => { if (k.indexOf(id + MGC_SEP) === 0) delete mgc.over[k]; });
+  }
+  function mgcRemoveAd(a){
+    if (a.extra) { mgc.extra = mgc.extra.filter(x => x.k !== a.k); delete mgc.over[a.k]; }
+    else mgc.over[a.k] = { off: true };
+    mgcSync();
+    if (!mgc.ads.some(x => x.imageId === a.imageId)) mgcRemoveImage(a.imageId);
+  }
+  function mgcCopyAd(a){
+    const k = 'x' + (++mgc.seq), o = Object.assign({}, mgc.over[a.k]); delete o.off;
+    mgc.extra.push({ k, imageId: a.imageId, base: a.base }); if (o.title != null || o.desc != null) mgc.over[k] = o;
+    return k;
+  }
+  function mgcClearAds(){ mgc.imgs = []; mgc.over = {}; mgc.extra = []; mgc.descOpen = new Set(); mgc.ads = []; }
+  function mgcSetOwn(a, field, value){
+    const o = mgc.over[a.k] = Object.assign({}, mgc.over[a.k]);
+    if (!value.trim() || value === (field === 'title' ? a.base : mgc.desc)) delete o[field]; else o[field] = value;
+  }
+  function mgcLong(v){ return String(v).length > MGC_MAX ? String(v).length + ' caracteres: o painel do MGID aceita até ' + MGC_MAX : ''; }
+  function mgcImgName(id){ const it = libraryItems.find(x => x.id === id); return it ? it.name : id; }
+  function mgcImgSrc(id){ return ccEsc(LIBRARY_API + '/' + id + '/file'); }
+  function mgcCountText(){
+    const n = mgc.ads.length, i = mgc.imgs.length, t = mgcTitles().length;
+    if (!n) return 'nenhum anúncio ainda';
+    return n + (n === 1 ? ' anúncio' : ' anúncios') + ' · ' + i + (i === 1 ? ' imagem' : ' imagens') + (t > 1 ? ' · ' + t + ' títulos' : '');
+  }
+  function mgcModeHtml(){
+    if (mgcTitles().length < 2 || mgc.imgs.length < 2) return '';
+    return '<div class="cc-seg"><button type="button" data-mgc-combine="all" class="' + (mgc.combine === 'all' ? 'on' : '') + '">Todas as combinações</button><button type="button" data-mgc-combine="each" class="' + (mgc.combine === 'each' ? 'on' : '') + '">Um título por imagem</button></div>';
+  }
+  function mgcListHtml(){
+    if (!mgc.ads.length) return '';
+    return '<div class="mgc-adlist">' + mgc.imgs.map(id => {
+      const mine = mgc.ads.map((a, i) => ({ a, i })).filter(x => x.a.imageId === id);
+      return '<div class="mgc-ag mgc-ag2"><figure class="mgc-agimg"><img src="' + mgcImgSrc(id) + '" alt="" loading="lazy" data-mgc-see="' + ccEsc(id) + '" title="Ver grande"><figcaption>' + ccEsc(mgcImgName(id)) + '</figcaption></figure>' +
+        '<div class="mgc-agbody"><div class="mgc-agtop"><span class="cell-muted">' + mine.length + (mine.length === 1 ? ' anúncio' : ' anúncios') + '</span><button type="button" class="pill small" data-mgc-dup="' + ccEsc(id) + '" title="Mais um anúncio com esta imagem">+ variação</button><button type="button" class="budget-cancel" data-mgc-rmimg="' + ccEsc(id) + '" title="Tirar esta imagem e todos os anúncios dela">✕ imagem</button></div>' +
+        mine.map(({ a, i }) => {
+          const open = a.ownDesc || mgc.descOpen.has(a.k);
+          return '<div class="mgc-adr" data-mgc-adr="' + i + '"><div class="mgc-agrow"><input type="text" data-mgc-title="' + i + '" value="' + ccEsc(a.title) + '" placeholder="Título deste anúncio" maxlength="200">' +
+            (open ? '' : '<button type="button" class="mgc-dlink" data-mgc-descopen="' + i + '" title="Usar outra descrição só neste anúncio">descrição</button>') +
+            '<button type="button" class="budget-cancel" data-mgc-rm="' + i + '" title="Tirar este anúncio">✕</button></div>' +
+            (open ? '<div class="mgc-agrow own"><input type="text" data-mgc-adesc="' + i + '" value="' + ccEsc(a.ownDesc ? a.desc : '') + '" placeholder="Descrição só deste anúncio (vazio = a de todos)" maxlength="300"><button type="button" class="mgc-dlink" data-mgc-descreset="' + i + '">usar a de todos</button></div>' : '') +
+            '<div class="mgc-long">' + ccEsc(mgcLong(a.title) || mgcLong(a.desc)) + '</div></div>';
+        }).join('') + '</div></div>';
+    }).join('') + '</div>';
+  }
+  function mgcSelCardHtml(){
+    const n = (id) => mgc.ads.filter(a => a.imageId === id).length;
+    return '<h3>Anúncios selecionados</h3>' + (mgc.imgs.length ? '<div class="mgc-sthumbs">' + mgc.imgs.map(id => '<div class="mgc-sthumb" title="' + ccEsc(mgcImgName(id)) + '"><img src="' + mgcImgSrc(id) + '" alt="" loading="lazy" data-mgc-see="' + ccEsc(id) + '">' + (n(id) > 1 ? '<b>×' + n(id) + '</b>' : '') + '<button type="button" data-mgc-rmimg="' + ccEsc(id) + '" title="Tirar esta imagem">✕</button></div>').join('') + '</div><div class="cell-muted" style="font-size:12.5px;">' + mgcCountText() + '</div>' : '<div class="cell-muted" style="font-size:12.5px;">Nenhum anúncio ainda — abra a galeria ou digite o número do anúncio.</div>');
+  }
+  // repaints only what depends on the ads, so typing in the title and description fields never loses the cursor
+  function mgcAdsPaint(){
+    mgcSync(); mgcAutoName();
+    const put = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+    put('mgcAdList', mgcListHtml()); put('mgcSelCard', mgcSelCardHtml()); put('mgcMode', mgcModeHtml());
+    const c = document.getElementById('mgcAdCount'); if (c) c.textContent = mgcCountText();
+    const n = document.querySelector('[data-mgc="name"]'); if (n && n !== document.activeElement) n.value = mgc.name;
+    mgcSumPaint();
+  }
+  // one listener per box: the contents are repainted, the boxes stay
+  function mgcBindAds(root){
+    const list = root.querySelector('#mgcAdList'), card = root.querySelector('#mgcSelCard'), mode = root.querySelector('#mgcMode');
+    const click = (e) => {
+      const el = (sel) => e.target.closest(sel);
+      const focus = (sel) => { const f = document.querySelector('#mgcAdList ' + sel); if (f) { f.focus(); f.select(); } };
+      let b;
+      if ((b = el('[data-mgc-see]'))) mediaPreview(mgc.imgs.slice(), mgc.imgs.indexOf(b.dataset.mgcSee), '');
+      else if ((b = el('[data-mgc-rmimg]'))) { mgcRemoveImage(b.dataset.mgcRmimg); mgcAdsPaint(); }
+      else if ((b = el('[data-mgc-rm]'))) { mgcRemoveAd(mgc.ads[+b.dataset.mgcRm]); mgcAdsPaint(); }
+      else if ((b = el('[data-mgc-dup]'))) {
+        const last = mgc.ads.filter(a => a.imageId === b.dataset.mgcDup).pop(); const k = mgcCopyAd(last); mgcAdsPaint();
+        focus('[data-mgc-title="' + mgc.ads.findIndex(a => a.k === k) + '"]');
+      }
+      else if ((b = el('[data-mgc-descopen]'))) { mgc.descOpen.add(mgc.ads[+b.dataset.mgcDescopen].k); mgcAdsPaint(); focus('[data-mgc-adesc="' + b.dataset.mgcDescopen + '"]'); }
+      else if ((b = el('[data-mgc-descreset]'))) { const a = mgc.ads[+b.dataset.mgcDescreset]; mgc.descOpen.delete(a.k); if (mgc.over[a.k]) delete mgc.over[a.k].desc; mgcAdsPaint(); }
+      else if ((b = el('[data-mgc-combine]'))) { mgc.combine = b.dataset.mgcCombine; mgcAdsPaint(); }
+    };
+    [list, card, mode].forEach(x => { if (x) x.addEventListener('click', click); });
+    if (!list) return;
+    list.addEventListener('input', (e) => {
+      const t = e.target.closest('[data-mgc-title]'), d = e.target.closest('[data-mgc-adesc]'); if (!t && !d) return;
+      const i = +(t ? t.dataset.mgcTitle : d.dataset.mgcAdesc), a = mgc.ads[i];
+      if (d) mgc.descOpen.add(a.k);
+      mgcSetOwn(a, t ? 'title' : 'desc', e.target.value); mgcSync();
+      const w = e.target.closest('.mgc-adr').querySelector('.mgc-long'); if (w) w.textContent = mgcLong(mgc.ads[i].title) || mgcLong(mgc.ads[i].desc);
+      mgcSumPaint();
+    });
+    // leaving a title empty brings the common one back
+    list.addEventListener('change', (e) => { const t = e.target.closest('[data-mgc-title]'); if (t && !t.value.trim()) { const a = mgc.ads[+t.dataset.mgcTitle]; if (a) t.value = a.title; } });
   }
   function mgcLinkUrl(){ const l = linkFor('MGID:' + mgc.conn, mgc.niche); return l && l.url ? l.url.trim() : ''; }
-  function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: mgc.desc.trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
+  function mgcTeasers(list){ return list.map(a => ({ title: a.title.trim(), description: String(a.desc || '').trim(), imageUrl: LIBRARY_API + '/' + a.imageId + '/file' })); }
   // MGID sometimes starts refusing (403/429) after a run of uploads: wait and send only the refused ones again, up to 3 times
   const MGC_REFUSED = /\b(403|429)\b/;
   async function mgcAgain(prog, L, teaserAt, campaignId, url){
@@ -3903,6 +4024,7 @@
       ['Orçamento', 'US$ ' + mgc.budget + '/dia'], [MGC_STRAT[mgc.strategy][0], 'US$ ' + mgc.price], ['Rastreamento', trkTxt],
       ['Plataformas', mgcPlatLabel()], ['Otimização de fontes', mgc.srcOpt ? 'Ativada' : 'Desativada'], ['Início', mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : []),
       note: 'A campanha é criada <b>ativa</b> e começa a gastar assim que o MGID aprovar.' }))) return;
+    mgcSync();
     const list = mgc.ads.slice(), all = mgcTeasers(list), CH = 6, url = mgcLinkUrl();
     const prog = mgc.prog = { total: list.length, done: 0, ok: 0, failed: [], log: [], status: 'Criando a campanha…', err: false, open: false };
     const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
@@ -3922,11 +4044,11 @@
         catch (e) { part.forEach((_, k) => prog.failed.push({ i: off + k, error: e.message })); prog.done += part.length; prog.status = 'Enviando os anúncios… ' + prog.done + '/' + prog.total; L('Lote ' + (off + 1) + '–' + (off + part.length) + ' não subiu: ' + e.message, 'err'); }
       }
       await mgcAgain(prog, L, i => all[i], campaignId, url);
-      mgc.result = { campaignId, created: prog.ok, failed: prog.failed, url };
+      mgc.result = { campaignId, created: prog.ok, failed: prog.failed, url, list };
       prog.err = prog.failed.length > 0;
       prog.status = prog.failed.length ? 'Campanha criada, mas ' + prog.failed.length + ' anúncio(s) não subiram' : 'Pronto: campanha criada com ' + prog.ok + ' anúncio(s)';
       prog.open = prog.failed.length > 0; mgcProgPaint();
-      if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
+      if (!prog.failed.length) { mgcClearAds(); mgc.hl = ''; mgc.name = ''; }
       mgRefresh(); if (!prog.failed.length) setTimeout(() => { if (mgc.prog === prog && !mgc.sending) { mgc.prog = null; mgcProgPaint(); } }, 6000);
     } catch (e) {
       prog.err = true; prog.status = campaignId ? 'Parou no meio: ' + e.message : 'Não criou a campanha'; prog.open = true; L(e.message, 'err');
@@ -3936,7 +4058,7 @@
   }
   async function mgcRetry(){
     const r = mgc.result; if (!r || !r.failed.length) return;
-    const idx = r.failed.map(f => f.i), list = idx.map(i => mgc.ads[i]).filter(Boolean), all = mgcTeasers(list), CH = 6;
+    const from = r.list || mgc.ads, idx = r.failed.map(f => f.i), list = idx.map(i => from[i]).filter(Boolean), all = mgcTeasers(list), CH = 6;
     const prog = mgc.prog = { total: list.length, done: 0, ok: 0, failed: [], log: [], status: 'Reenviando os que falharam…', err: false, open: false };
     const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
     mgc.sending = true; mgcPaint(); mgcProgPaint(); L('Reenviando ' + list.length + ' anúncio(s) para a campanha ' + r.campaignId + '…');
@@ -3950,9 +4072,9 @@
       prog.done += part.length; prog.status = 'Reenviando… ' + prog.done + '/' + prog.total;
     }
     await mgcAgain(prog, L, i => all[idx.indexOf(i)], r.campaignId, r.url);
-    mgc.result = { campaignId: r.campaignId, created: r.created + prog.ok, failed: prog.failed, url: r.url };
+    mgc.result = { campaignId: r.campaignId, created: r.created + prog.ok, failed: prog.failed, url: r.url, list: from };
     prog.err = prog.failed.length > 0; prog.status = prog.failed.length ? prog.failed.length + ' anúncio(s) ainda não subiram' : 'Pronto: todos os anúncios subiram'; prog.open = prog.err; mgcProgPaint();
-    if (!prog.failed.length) { mgc.ads = []; mgc.hl = ''; mgc.name = ''; }
+    if (!prog.failed.length) { mgcClearAds(); mgc.hl = ''; mgc.name = ''; }
     mgRefresh(); mgc.sending = false; mgcPaint(); if (!prog.failed.length) setTimeout(() => { if (mgc.prog === prog && !mgc.sending) { mgc.prog = null; mgcProgPaint(); } }, 6000);
   }
   function mgcProgHtml(){
@@ -3998,18 +4120,21 @@
       if (el.tagName === 'SELECT') {
         el.addEventListener('change', () => { if (k === 'conn') mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; if (k === 'niche') mgcSetNiche(el.value); else if (k === 'pickFolder') mgc.pickFolder = el.value; else mgc[k] = el.value; mgc.pickSel = []; mgcPaint(); });
       } else {
-        el.addEventListener('input', () => { mgc[k] = el.value; mgcSumPaint(); });
+        el.addEventListener('input', () => { mgc[k] = el.value; if (k === 'desc') mgcAdsPaint(); else mgcSumPaint(); });
       }
     });
     root.querySelectorAll('[data-mgc-plat]').forEach(b => b.addEventListener('click', () => { mgc.plat[b.dataset.mgcPlat] = !mgc.plat[b.dataset.mgcPlat]; savePref('mgcPlat', JSON.stringify(mgc.plat)); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-srcopt]').forEach(el => el.addEventListener('change', () => { mgc.srcOpt = el.checked; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-trk]').forEach(el => el.addEventListener('change', () => { mgc.trk[el.dataset.mgcTrk] = el.value; mgcSumPaint(); }));
     root.querySelectorAll('[data-mgc-hli]').forEach(el => {
-      el.dataset.prev = el.value;
+      el.dataset.prev = el.value.trim();
       el.addEventListener('input', () => {
-        const l = mgc.hl.split('\n'), old = (el.dataset.prev || '').trim(); l[+el.dataset.mgcHli] = el.value; mgc.hl = l.join('\n');
-        if (old) { let ch = false; mgc.ads.forEach(a => { if (a.title.trim() === old) { a.title = el.value; ch = true; } }); if (ch) root.querySelectorAll('[data-mgc-title]').forEach(inp => { inp.value = mgc.ads[+inp.dataset.mgcTitle].title; }); }
-        el.dataset.prev = el.value; mgcSumPaint();
+        const l = mgc.hl.split('\n'), at = +el.dataset.mgcHli, value = el.value.trim();
+        const others = l.filter((x, i) => i !== at).map(x => x.trim()).filter(Boolean);
+        l[at] = el.value; mgc.hl = l.join('\n');
+        // changes already made on this title's ads follow it while it is rewritten (never onto another title's ads)
+        if (value && others.indexOf(value) === -1) { if (el.dataset.prev || !others.length) mgcRekey(el.dataset.prev, value); el.dataset.prev = value; }
+        mgcAdsPaint();
       });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); const b = root.querySelector('[data-mgc-act="hladd"]'); if (b) b.click(); } });
     });
@@ -4049,7 +4174,7 @@
       });
     }));
     if (!window.__mgcDdBound) { window.__mgcDdBound = true; document.addEventListener('click', (e) => { if (!e.target.closest('.mgc-hlin')) document.querySelectorAll('.mgc-hldd').forEach(d => d.remove()); }); }
-    root.querySelectorAll('[data-mgc-hlrm]').forEach(b => b.addEventListener('click', () => { const l = mgc.hl.split('\n'); const gone = (l[+b.dataset.mgcHlrm] || '').trim(), n0 = mgc.ads.length; if (gone) mgc.ads = mgc.ads.filter(a => a.title.trim() !== gone); l.splice(+b.dataset.mgcHlrm, 1); mgc.hl = l.join('\n'); mgc.hlNote = gone && n0 !== mgc.ads.length ? 'Tirei o título e os ' + (n0 - mgc.ads.length) + ' anúncio(s) dele.' : ''; mgcPaint(); }));
+    root.querySelectorAll('[data-mgc-hlrm]').forEach(b => b.addEventListener('click', () => { const l = mgc.hl.split('\n'); l.splice(+b.dataset.mgcHlrm, 1); mgc.hl = l.join('\n'); mgc.hlNote = ''; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-ms]').forEach(tr => tr.addEventListener('click', (e) => {
       const kind = tr.dataset.mgcMs, del = e.target.closest('[data-mgc-del]');
       if (del) { const arr = kind === 'countries' ? mgc.countries : mgc.languages, i = arr.findIndex(x => String(x.id) === del.dataset.id); if (i !== -1) arr.splice(i, 1); tr.innerHTML = mgcMsTrigger(kind); const l = root.querySelector('[data-mgc-mslist]'); if (l) l.innerHTML = mgcMsRows(kind); return; }
@@ -4068,7 +4193,7 @@
       dd.querySelector('[data-mgc-msok]').addEventListener('click', () => { mgc.ms = ''; mgcPaint(); });
       q.focus();
     }
-    root.querySelectorAll('[data-mgc-title]').forEach(el => el.addEventListener('input', () => { mgc.ads[+el.dataset.mgcTitle].title = el.value; mgcSumPaint(); }));
+    mgcBindAds(root);
     root.querySelectorAll('[data-mgc-na]').forEach(b => b.addEventListener('click', () => { if (mgc.conn !== b.dataset.mgcNa) { mgc.conn = b.dataset.mgcNa; mgc.trk = { type: 'sensors', buy: '', decision: '', interest: '' }; mgcPaint(); } }));
     root.querySelectorAll('[data-mgc-niche]').forEach(b => b.addEventListener('click', () => { mgcSetNiche(mgc.niche === b.dataset.mgcNiche ? '' : b.dataset.mgcNiche); mgc.pickSel = []; mgcPaint(); }));
     root.querySelectorAll('input[name="mgcSched"]').forEach(r => r.addEventListener('change', () => { mgc.sched = r.value; if (r.value === 'time' && !mgc.startDate) mgc.startDate = todayKeyBR(); mgc.cal = null; mgcPaint(); }));
@@ -4087,8 +4212,6 @@
     }));
     root.querySelectorAll('[data-mgc-dp]').forEach(b => b.addEventListener('click', () => { mgc.dpOpen = !mgc.dpOpen; mgcPaint(); }));
     root.querySelectorAll('[data-mgc-crono]').forEach(b => b.addEventListener('click', () => { mgc.cronoOpen = !mgc.cronoOpen; mgcPaint(); }));
-    root.querySelectorAll('[data-mgc-rmimg]').forEach(b => b.addEventListener('click', () => { mgc.ads = mgc.ads.filter(a => a.imageId !== b.dataset.mgcRmimg); mgcPaint(); }));
-    root.querySelectorAll('[data-mgc-dup]').forEach(b => b.addEventListener('click', () => { const at = mgc.ads.map(a => a.imageId).lastIndexOf(b.dataset.mgcDup); mgc.ads.splice(at + 1, 0, { imageId: b.dataset.mgcDup, title: '' }); mgcPaint(); }));
     const qi = root.querySelector('[data-mgc-q]');
     if (qi) {
       const refocus = () => { const n = document.querySelector('[data-mgc-q]'); if (n) n.focus(); };
@@ -4103,18 +4226,14 @@
         else mgcSay('Nenhuma imagem com "' + q + '" na pasta ' + folderPathLabel(mgcNicheFolder()) + '.', true);
       });
     }
-    root.querySelectorAll('[data-mgc-rm]').forEach(b => b.addEventListener('click', () => { mgc.ads.splice(+b.dataset.mgcRm, 1); mgcPaint(); }));
     root.querySelectorAll('[data-mgc-usehl]').forEach(b => b.addEventListener('click', () => mgcUseSaved(b.dataset.mgcUsehl)));
     root.querySelectorAll('[data-mgc-rmhl]').forEach(b => b.addEventListener('click', () => deleteCopyPreset(b.dataset.mgcRmhl)));
-    root.querySelectorAll('[data-mgc-see]').forEach(img => img.addEventListener('click', () => { const ids = Array.from(new Set(mgc.ads.map(a => a.imageId))); mediaPreview(ids, ids.indexOf(img.dataset.mgcSee), ''); }));
     root.querySelectorAll('[data-mgc-act]').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.mgcAct;
       if (a === 'pickopen') ccGalOpen('mgid');
       else if (a === 'hlsaved') mgcSavedPicker();
       else if (a === 'hlsave') mgcSaveTitles();
       else if (a === 'hladd') { const l = mgc.hl.split('\n'); l.push(''); mgc.hl = l.join('\n'); mgcPaint(); setTimeout(() => { const ins = document.querySelectorAll('[data-mgc-hli]'); if (ins.length) ins[ins.length - 1].focus(); }, 0); }
-      else if (a === 'distribute') { const line = mgc.hl.split('\n').map(s => s.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha).', true); return; } mgc.ads.forEach((x, i) => { x.title = line[i % line.length]; }); mgcSay(''); mgcPaint(); }
-      else if (a === 'combine') { const line = mgc.hl.split('\n').map(x => x.trim()).filter(Boolean); if (!line.length) { mgcSay('Escreva as headlines (uma por linha) para combinar.', true); return; } const imgs = Array.from(new Set(mgc.ads.map(x => x.imageId))); mgc.ads = [].concat.apply([], imgs.map(id => line.map(t => ({ imageId: id, title: t })))); mgcSay(imgs.length + ' imagens × ' + line.length + ' headlines = ' + mgc.ads.length + ' anúncios.'); mgcPaint(); }
       else if (a === 'usecopy') { const c = mgcNicheCopy(); mgc.hl = c.map(x => x.headline).join('\n'); const d = c.find(x => x.description); if (d && (!mgc.desc || mgc.desc === 'Try This Now!')) mgc.desc = d.description; mgcPaint(); }
       else if (a === 'gridclear') { mgc.grid = null; mgc.bizOnly = false; mgcPaint(); }
       else if (a === 'gotolinks') { view = 'links'; savePref('view', view); renderAll(); }
