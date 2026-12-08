@@ -2880,6 +2880,9 @@
 
 <script>
 (function(){
+  // Emoji de cada nicho: aparece em todo lugar onde o nome do nicho é mostrado.
+  const NICHE_EMOJI = { ED: '🔥', BS: '🩸', WL: '🥑', TN: '🦻🏼', NP: '🦵🏼', HL: '👱🏼‍♀️', MM: '🧠', CP: '💩', SK: '💆🏼‍♀️', LU: '🫁' };
+  function nicheLabel(code){ const e = code ? NICHE_EMOJI[String(code).toUpperCase()] : ''; return e ? code + ' ' + e : code; }
   const STATIC_ACCOUNTS = [
     {key:'vini', label:'Vini'},
     {key:'pretorian', label:'Pretorian'},
@@ -3801,7 +3804,7 @@
     const chips = (list, key) => list.map(x => '<span class="rule-chip">' + ccEsc(x.name) + ' <button type="button" class="tb-x" data-mgc-del="' + key + '" data-id="' + x.id + '" title="Tirar">✕</button></span>').join(' ');
     if (!niches.length && !mgc.nicheReq) { mgc.nicheReq = true; loadNiches().then(() => { if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }); }
     const topN = topNiches();
-    const nicheSel = '<select data-mgc="niche"><option value="">(sem nicho)</option>' + topN.map(n => '<option value="' + ccEsc(n) + '"' + (mgc.niche === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '</select>';
+    const nicheSel = '<select data-mgc="niche"><option value="">(sem nicho)</option>' + topN.map(n => '<option value="' + ccEsc(n) + '"' + (mgc.niche === n ? ' selected' : '') + '>' + ccEsc(nicheLabel(n)) + '</option>').join('') + '</select>';
     const connList = conns.map(c => ({ id: c.id, name: c.name, has: hasNicheLink('MGID:' + c.id, mgc.niche) })).sort((x, y) => y.has - x.has);
     const connSel = nicheAccountsHtml(connList, mgc.niche, 'data-mgc-na', id => mgc.conn === id) + '<select data-mgc="conn">' + connList.map(c => '<option value="' + ccEsc(c.id) + '"' + (mgc.conn === c.id ? ' selected' : '') + '>' + ccEsc(c.name) + (c.has ? ' — ✓ link ' + ccEsc(mgc.niche) : '') + '</option>').join('') + '</select>';
     const connPick = linkPickHtml('MGID:' + mgc.conn, mgc.niche, mgc.linkPick[mgc.conn + '#' + mgc.niche] || '', 'data-mgc-lk', false, 'Link de ' + nicheLabel(mgc.niche) + ' nesta campanha');
@@ -3925,14 +3928,14 @@
     const back = document.createElement('div'); back.className = 'ui-dlg-back';
     back.innerHTML = '<div class="ui-dlg wide" role="dialog" aria-modal="true"><h3>Títulos salvos</h3><div class="ui-dlg-msg">Marque os que quer usar neste anúncio. Eles são os mesmos do NewsBreak.</div>' +
       '<div class="ui-dlg-search"><input type="text" data-sv-q placeholder="Buscar nos títulos…" autocomplete="off"></div>' +
-      '<div class="ui-dlg-scope">' + (mgc.niche ? '<button type="button" class="pill small" data-sv-scope="niche">Nicho ' + esc(mgc.niche) + '</button>' : '') + '<button type="button" class="pill small" data-sv-scope="all">Todos os nichos</button></div>' +
+      '<div class="ui-dlg-scope">' + (mgc.niche ? '<button type="button" class="pill small" data-sv-scope="niche">Nicho ' + esc(nicheLabel(mgc.niche)) + '</button>' : '') + '<button type="button" class="pill small" data-sv-scope="all">Todos os nichos</button></div>' +
       '<div class="ui-dlg-list" data-sv-list></div><div class="ui-dlg-foot"><button type="button" class="lnk" data-sv-all>Marcar todos</button><span data-sv-count></span></div>' +
       '<div class="ui-dlg-btns"><button type="button" data-sv-no>Cancelar</button><button type="button" class="ok" data-sv-ok disabled>Usar os marcados</button></div></div>';
     const list = back.querySelector('[data-sv-list]'), okb = back.querySelector('[data-sv-ok]'), cnt = back.querySelector('[data-sv-count]');
     const items = () => hlRanked(copyPresets.filter(c => c.headline && (scope === 'all' || String(c.niche || '').toUpperCase() === String(mgc.niche).toUpperCase()) && (!q || c.headline.toLowerCase().indexOf(q) !== -1)));
     const paint = () => {
       const it = items();
-      list.innerHTML = it.length ? it.map(c => '<label class="ui-dlg-pick"><input type="checkbox" data-sv-id="' + esc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '><span class="tx">' + esc(c.headline) + '<span class="hl-sub">' + hlBadge(c) + '</span></span>' + (scope === 'all' && c.niche ? '<span class="tg">' + esc(c.niche) + '</span>' : '') + '<button type="button" class="rm" data-sv-del="' + esc(c.id) + '" title="Apagar este título salvo">✕</button></label>').join('') : '<div class="ui-dlg-empty">' + (copyPresets.some(c => c.headline) ? 'Nenhum título assim. Tente "Todos os nichos".' : 'Ainda não há títulos salvos. Escreva os seus e use "Salvar estes títulos".') + '</div>';
+      list.innerHTML = it.length ? it.map(c => '<label class="ui-dlg-pick"><input type="checkbox" data-sv-id="' + esc(c.id) + '"' + (sel.has(c.id) ? ' checked' : '') + '><span class="tx">' + esc(c.headline) + '<span class="hl-sub">' + hlBadge(c) + '</span></span>' + (scope === 'all' && c.niche ? '<span class="tg">' + esc(nicheLabel(c.niche)) + '</span>' : '') + '<button type="button" class="rm" data-sv-del="' + esc(c.id) + '" title="Apagar este título salvo">✕</button></label>').join('') : '<div class="ui-dlg-empty">' + (copyPresets.some(c => c.headline) ? 'Nenhum título assim. Tente "Todos os nichos".' : 'Ainda não há títulos salvos. Escreva os seus e use "Salvar estes títulos".') + '</div>';
       back.querySelectorAll('[data-sv-scope]').forEach(b => b.classList.toggle('active', b.dataset.svScope === scope));
       okb.disabled = !sel.size; okb.textContent = sel.size ? 'Usar ' + sel.size + ' marcado' + (sel.size > 1 ? 's' : '') : 'Usar os marcados'; cnt.textContent = it.length + ' título(s)';
     };
@@ -6227,7 +6230,7 @@
     acc.value = campAccF;
     if (acc.value !== campAccF) { campAccF = 'all'; acc.value = 'all'; }
     const ni = document.getElementById('ctNiche');
-    ni.innerHTML = '<option value="all">Todos os nichos</option>' + topNiches().map(n => '<option value="' + ccEsc(n) + '">' + ccEsc(n) + '</option>').join('') + '<option value="none">Sem nicho no nome</option>';
+    ni.innerHTML = '<option value="all">Todos os nichos</option>' + topNiches().map(n => '<option value="' + ccEsc(n) + '">' + ccEsc(nicheLabel(n)) + '</option>').join('') + '<option value="none">Sem nicho no nome</option>';
     ni.value = ctNicheF;
     drp(document.getElementById('ctDrp'), { presets: ctDrpPresets(), value: ctDrpValue, pick: ctDrpPick });
     document.getElementById('ctStatus').value = ctStatusF;
@@ -7349,7 +7352,7 @@
     const a = document.getElementById('rulesFilterAcc'), n = document.getElementById('rulesFilterNiche');
     a.innerHTML = '<option value="">Todas as contas</option>' + ruleAccountOptions().map(o => '<option value="' + ccEsc(o.id) + '">' + ccEsc(o.name) + '</option>').join('');
     a.value = rulesFilter.acc;
-    n.innerHTML = '<option value="">Todos os nichos</option>' + topNiches().map(o => '<option value="' + ccEsc(o) + '">' + ccEsc(o) + '</option>').join('');
+    n.innerHTML = '<option value="">Todos os nichos</option>' + topNiches().map(o => '<option value="' + ccEsc(o) + '">' + ccEsc(nicheLabel(o)) + '</option>').join('');
     n.value = rulesFilter.niche;
   }
 
@@ -8081,7 +8084,7 @@
       .catch(e => { rkErr = friendlyError(e.message); })
       .finally(() => { rkBusy = false; if (b) { b.disabled = false; b.textContent = 'Atualizar'; } renderRanking(); });
   }
-  const rkNicheLabel = (n) => n ? n : 'Sem nicho';
+  const rkNicheLabel = (n) => n ? nicheLabel(n) : 'Sem nicho';
   function rkSorted(list){
     const key = RK_SORTS[rkState.sort][1], asc = rkState.sort === 'cpa';
     return list.slice().sort((a, b) => {
@@ -8160,7 +8163,7 @@
   const rkNicheKey = () => rkState.niche === 'all' ? null : (rkState.niche === 'none' ? '' : rkState.niche);
   function rkAdItems(){
     const n = rkNicheKey();
-    return rkData.ads.filter(a => n === null || a.niche === n).map(a => ({ id: 'ad:' + a.key, kind: 'ad', title: a.num || ('Anúncio ' + (a.name || '—')), chips: a.niche ? [a.niche] : [], sub: a.headline || '', thumb: a.thumb, type: a.type, r: a, raw: a }));
+    return rkData.ads.filter(a => n === null || a.niche === n).map(a => ({ id: 'ad:' + a.key, kind: 'ad', title: a.num || ('Anúncio ' + (a.name || '—')), chips: a.niche ? [nicheLabel(a.niche)] : [], sub: a.headline || '', thumb: a.thumb, type: a.type, r: a, raw: a }));
   }
   function rkHeadItems(){
     const n = rkNicheKey();
@@ -8195,7 +8198,7 @@
         ((it.raw.campaignsList || []).length ? '<div class="rk-sh-list"><h4>Rodou em ' + it.raw.campaigns + ' campanha' + (it.raw.campaigns === 1 ? '' : 's') + '</h4>' + it.raw.campaignsList.map(c => '<div><span>' + ccEsc(c.name) + '</span><span>' + fmtUSD(c.cost) + ' · ' + c.venda + ' venda' + (c.venda === 1 ? '' : 's') + '</span></div>').join('') + '</div>' : '');
     } else if (it.kind === 'head') {
       html += '<div class="rk-sh-title">' + ccEsc(it.title) + '</div><div class="rk-sh-sub">' + rkChips(it) + ' · usada em ' + it.raw.ads + ' anúncio' + (it.raw.ads === 1 ? '' : 's') + '</div>' + rkGrid(r) +
-        ((it.raw.adList || []).length ? '<div class="rk-sh-list"><h4>Anúncios que usam essa headline</h4>' + it.raw.adList.map(a => '<div><span>' + ccEsc((a.num || 'Anúncio') + (a.niche ? ' · ' + a.niche : '')) + '</span><span>' + fmtUSD(a.cost) + ' · ' + a.venda + ' venda' + (a.venda === 1 ? '' : 's') + '</span></div>').join('') + '</div>' : '');
+        ((it.raw.adList || []).length ? '<div class="rk-sh-list"><h4>Anúncios que usam essa headline</h4>' + it.raw.adList.map(a => '<div><span>' + ccEsc((a.num || 'Anúncio') + (a.niche ? ' · ' + nicheLabel(a.niche) : '')) + '</span><span>' + fmtUSD(a.cost) + ' · ' + a.venda + ' venda' + (a.venda === 1 ? '' : 's') + '</span></div>').join('') + '</div>' : '');
     } else {
       html += '<div class="rk-sh-title">' + ccEsc(it.title) + '</div><div class="rk-sh-sub">' + ccEsc(it.sub || '') + '</div>' + rkGrid(r) +
         (it.pick ? '<button type="button" class="rej-edit-btn" data-rk-pick="' + ccEsc(it.pick) + '" style="width:100%;margin-bottom:10px;">Ver só esse nicho</button>' : '');
@@ -8206,7 +8209,7 @@
   function rkCloseSheet(){ const sh = document.getElementById('rkSheet'); sh.hidden = true; document.getElementById('rkSheetBody').innerHTML = ''; }
   function rkUnassignedHtml(){
     const un = (rkData && rkData.unassigned) || [];
-    const opts = topNiches().map(n => '<option value="' + ccEsc(n) + '">' + ccEsc(n) + '</option>').join('');
+    const opts = topNiches().map(n => '<option value="' + ccEsc(n) + '">' + ccEsc(nicheLabel(n)) + '</option>').join('');
     const def = '<div class="rk-def">Campanhas sem nicho no nome contam como <select id="rkDefNiche" class="camp-search"><option value="">(nenhum — ficam em “Sem nicho”)</option>' + topNiches().map(n => '<option value="' + ccEsc(n) + '"' + (rkData.defaultNiche === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '</select><span class="cell-muted" id="rkDefMsg"></span></div>';
     if (!un.length) return '<div class="rk-unwrap">' + def + '</div>';
     return '<div class="rk-unwrap">' + def + '<details class="rk-warn"' + (rkSelUn.size ? ' open' : '') + '><summary>' + un.length + ' campanha' + (un.length === 1 ? '' : 's') + ' sem nicho no nome — marque o nicho delas pra entrarem no ranking certo</summary>' +
@@ -8221,7 +8224,7 @@
     // master niche selector: only niches that have data, plus "Todos"
     const have = rkData ? rkData.niches.slice().sort((a, b) => b.venda - a.venda || b.cost - a.cost).map(n => n.niche) : [];
     if (rkState.niche !== 'all' && rkState.niche !== 'none' && have.indexOf(rkState.niche) === -1 && rkData) { rkState.niche = 'all'; rkSave(); }
-    document.getElementById('rkNiches').innerHTML = ['all'].concat(have.map(n => n || 'none')).map(n => '<button type="button" class="pill' + (rkState.niche === n ? ' active' : '') + '" data-rk-niche="' + ccEsc(n) + '">' + (n === 'all' ? 'Todos' : n === 'none' ? 'Sem nicho' : ccEsc(n)) + '</button>').join('');
+    document.getElementById('rkNiches').innerHTML = ['all'].concat(have.map(n => n || 'none')).map(n => '<button type="button" class="pill' + (rkState.niche === n ? ' active' : '') + '" data-rk-niche="' + ccEsc(n) + '">' + (n === 'all' ? 'Todos' : n === 'none' ? 'Sem nicho' : ccEsc(nicheLabel(n))) + '</button>').join('');
     const unBox = document.getElementById('rkUnassigned');
     if (!rkData) { unBox.innerHTML = ''; body.innerHTML = '<div class="empty-state">' + (rkErr || 'Carregando o ranking…') + '</div>'; return; }
     const info = document.getElementById('rkInfo');
@@ -8536,8 +8539,6 @@
       }).catch(() => { note.textContent = 'Falhou — tenta de novo.'; });
   }
 
-  const NICHE_EMOJI = { ED: '🔥', BS: '🩸', WL: '🥑', TN: '🦻🏼', NP: '🦵🏼', HL: '👱🏼‍♀️', MM: '🧠', CP: '💩', SK: '💆🏼‍♀️', LU: '🫁' };
-  function nicheLabel(code){ return NICHE_EMOJI[code] ? code + ' ' + NICHE_EMOJI[code] : code; }
 
   // ---- Presets por nicho: escolher o nicho já monta a configuração ----
   const NICHE_PRESETS_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/niche-presets';
@@ -8562,7 +8563,7 @@
     ccDefaultSchedule();
     if (p) ccPresetSchedule(p);
     ccRenderCrono();
-    if (!p) { note.textContent = 'Sem preset pra ' + niche + ' ainda — monte a configuração e use "Salvar como preset do nicho".'; return; }
+    if (!p) { note.textContent = 'Sem preset pra ' + nicheLabel(niche) + ' ainda — monte a configuração e use "Salvar como preset do nicho".'; return; }
     if (p.gender) setArr(genderSel, p.gender);
     if (p.age) setArr(ageSel, p.age);
     if (p.language) setArr(languageSel, p.language);
@@ -8588,7 +8589,7 @@
     ccRenderCrono();
     applyStructureToNames();
     renderCcSummary();
-    note.textContent = 'Preset do nicho ' + niche + ' aplicado' + (nichePresets[niche] ? '.' : ' (padrão do sistema — salve o seu pra personalizar).');
+    note.textContent = 'Preset do nicho ' + nicheLabel(niche) + ' aplicado' + (nichePresets[niche] ? '.' : ' (padrão do sistema — salve o seu pra personalizar).');
   }
 
   function captureNichePreset(){
@@ -8613,7 +8614,7 @@
       body: JSON.stringify({ niche: selectedNiche, preset: captureNichePreset() }),
     }).then(r => r.json()).then(json => {
       nichePresets = json.presets || nichePresets;
-      note.textContent = 'Preset do nicho ' + selectedNiche + ' salvo.';
+      note.textContent = 'Preset do nicho ' + nicheLabel(selectedNiche) + ' salvo.';
     }).catch(() => { note.textContent = 'Falhou — tenta de novo.'; });
   });
 
@@ -8625,7 +8626,7 @@
       '<button type="button" class="pill' + (n === selectedNiche ? ' active' : '') + '" data-niche="' + n + '">' + nicheLabel(n) + '</button>'
     ).join('');
     const echo = document.getElementById('ccNicheEcho');
-    if (echo) echo.textContent = selectedNiche || 'nenhum';
+    if (echo) echo.textContent = selectedNiche ? nicheLabel(selectedNiche) : 'nenhum';
     el.querySelectorAll('[data-niche]').forEach(btn => btn.addEventListener('click', () => {
       selectedNiche = btn.dataset.niche === selectedNiche ? '' : btn.dataset.niche;
       savePref('ccNiche', selectedNiche);
@@ -9161,15 +9162,15 @@
     }
     const q = mediaSearchQuery.trim().toLowerCase();
     if (!q) {
-      note.textContent = 'digite o nome/número do anúncio pra encontrá-lo na pasta ' + selectedNiche;
+      note.textContent = 'digite o nome/número do anúncio pra encontrá-lo na pasta ' + nicheLabel(selectedNiche);
       grid.innerHTML = '';
       selectAllBtn.hidden = true;
       return;
     }
     const shown = libraryItems.filter(it => inFolder(itemCategory(it), nicheFolder(selectedNiche)) && it.name.toLowerCase().indexOf(q) !== -1).slice().reverse();
-    note.textContent = shown.length + ' resultado(s) na pasta ' + selectedNiche + ' pra "' + mediaSearchQuery.trim() + '"';
+    note.textContent = shown.length + ' resultado(s) na pasta ' + nicheLabel(selectedNiche) + ' pra "' + mediaSearchQuery.trim() + '"';
     if (!shown.length){
-      grid.innerHTML = '<div class="empty-state">Nenhum anúncio encontrado na pasta ' + selectedNiche + ' pra "' + mediaSearchQuery.trim() + '". Confira o nome na Galeria.</div>';
+      grid.innerHTML = '<div class="empty-state">Nenhum anúncio encontrado na pasta ' + nicheLabel(selectedNiche) + ' pra "' + mediaSearchQuery.trim() + '". Confira o nome na Galeria.</div>';
       selectAllBtn.hidden = true;
       return;
     }
@@ -10594,7 +10595,7 @@ function ccPreviewLines(adsets, nameOf){
     const note = document.getElementById('linksBulkNote');
     const bad = campSource === 'newsbreak' && url ? nbLinkProblem(url) : '';
     note.classList.toggle('acc-link-err', !!bad);
-    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + (/^faltam \d/.test(bad) ? 'o link está incompleto, veja em vermelho abaixo' : bad) : !accs.length ? '' : !niche ? 'Escolha o nicho.' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link do nicho ' + niche + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
+    if (!linksBulkBusy) note.textContent = bad ? 'NÃO DÁ PRA SALVAR: ' + (/^faltam \d/.test(bad) ? 'o link está incompleto, veja em vermelho abaixo' : bad) : !accs.length ? '' : !niche ? 'Escolha o nicho.' : (url && !linkUrlOk(url) ? 'Digite o link completo, começando com https://' : 'Vai salvar o link do nicho ' + nicheLabel(niche) + ' em ' + accs.length + (accs.length === 1 ? ' conta' : ' contas') + (replaced ? ' · ' + replaced + ' já ' + (replaced === 1 ? 'tem' : 'têm') + ' e será' + (replaced === 1 ? '' : 'ão') + ' substituído' + (replaced === 1 ? '' : 's') : '') + '.');
     document.getElementById('linksBulkApply').disabled = linksBulkBusy || !accs.length || !niche || !linkUrlOk(url) || !!bad;
     document.getElementById('linksBulkModel').innerHTML = campSource === 'newsbreak' && url ? nbLinkModelHtml(url) : '';
   }
@@ -10619,7 +10620,7 @@ function ccPreviewLines(adsets, nameOf){
     }
     linksBulkBusy = false;
     renderAccountCards(); renderLinksManager(); renderCcSummary();
-    note.textContent = fail.length ? ok + ' salvas; falhou em: ' + fail.map(subAccountLabel).join(', ') + '. As que falharam continuam marcadas — tente de novo.' : '✓ Link do nicho ' + niche + ' salvo em ' + ok + (ok === 1 ? ' conta.' : ' contas.');
+    note.textContent = fail.length ? ok + ' salvas; falhou em: ' + fail.map(subAccountLabel).join(', ') + '. As que falharam continuam marcadas — tente de novo.' : '✓ Link do nicho ' + nicheLabel(niche) + ' salvo em ' + ok + (ok === 1 ? ' conta.' : ' contas.');
     if (!fail.length) urlEl.value = ''; else { linksBulkSel.clear(); fail.forEach(a => linksBulkSel.add(a.id)); renderLinksManager(); }
     document.getElementById('linksBulkApply').disabled = true;
   }
@@ -11080,7 +11081,7 @@ function ccPreviewLines(adsets, nameOf){
     else {
       const rows = accounts.map(a => { const ls = ccPickedLinks(a.id); return { a, ls, l: ls[0] && ls[0].link, text: ls.length > 1 ? 'dividido entre ' + ls.length + ' links' : ls.length ? ccLinkHost(ls[0].link.url) + (ls[0].name ? ' · ' + ls[0].name : '') : '' }; });
       const texts = [...new Set(rows.map(r => r.text))];
-      linkEl.innerHTML = texts.length === 1 && texts[0] ? '<b>' + ccEsc(texts[0]) + '</b>' + (selectedNiche && rows.every(r => linkOptions(r.a.id, selectedNiche).length) ? ' <span class="cell-muted">(link do nicho ' + ccEsc(selectedNiche) + ')</span>' : '') : rows.map(r =>
+      linkEl.innerHTML = texts.length === 1 && texts[0] ? '<b>' + ccEsc(texts[0]) + '</b>' + (selectedNiche && rows.every(r => linkOptions(r.a.id, selectedNiche).length) ? ' <span class="cell-muted">(link do nicho ' + ccEsc(nicheLabel(selectedNiche)) + ')</span>' : '') : rows.map(r =>
         '<span style="display:block;">' + ccEsc(subAccountLabel(r.a)) + ': ' + (r.text ? '<b>' + ccEsc(r.text) + '</b>' : '<b style="color:var(--bad);">sem link</b>') + '</span>').join('');
       linkEl.title = rows.map(r => subAccountLabel(r.a) + ': ' + (r.ls.map(x => x.link.url).join('  +  ') || 'sem link')).join('\n');
     }
@@ -11098,7 +11099,7 @@ function ccPreviewLines(adsets, nameOf){
     if (!document.getElementById('ccBrandDefault').value.trim()) missing.push('marca padrão');
     if (!document.getElementById('ccDescription').value.trim()) missing.push('descrição');
     const withoutLink = accounts.filter(a => !linkFor(a.id, selectedNiche));
-    if (withoutLink.length) missing.push('cadastre o link dessa conta' + (selectedNiche ? ' (ou do nicho ' + selectedNiche + ')' : '') + ' na aba "Links das contas"');
+    if (withoutLink.length) missing.push('cadastre o link dessa conta' + (selectedNiche ? ' (ou do nicho ' + nicheLabel(selectedNiche) + ')' : '') + ' na aba "Links das contas"');
     ccBadLinks(accounts).forEach(x => missing.push('LINK COM ERRO em ' + ccEsc(subAccountLabel(x.a)) + ': ' + ccEsc(x.why) + ' (corrija em "Links das contas")'));
     if (multi) {
       const unnamed = selectedSubAccountIds.filter(id => { const camp = accountCampaigns[id]; return !camp || !camp.name.trim(); });
