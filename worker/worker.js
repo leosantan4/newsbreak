@@ -578,35 +578,121 @@ async function computeHistory(env) {
   return { generatedAt: new Date().toISOString(), accounts };
 }
 
-// Dashboard > Tudo, niche filter: NewsBreak spend and sales per campaign between two days, each with its niche
+// Dashboard > Tudo: NewsBreak per campaign AND per day between two days, each campaign with its niche
 // (same order as the ranking: niche in the campaign name -> marked by hand -> the system's default niche).
-async function computeDashNbCampaigns(env, from, to) {
-  const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
+async function dashNbNames(env) {
   const names = {};
   try { for (const m of Object.values(JSON.parse((await env.COSTS_KV.get("rk_meta")) || "{}"))) if (m.c && m.cn) names[m.c] = m.cn; } catch { /* no ad index yet */ }
-  try { for (const c of JSON.parse((await env.COSTS_KV.get("live_campanhas")) || "{}").campaigns || []) names[c.id] = c.name; } catch { /* no snapshot */ }
+  try { const j = JSON.parse((await env.COSTS_KV.get("live_campanhas")) || "{}"); for (const c of (j.data || j).campaigns || []) names[c.id] = c.name; } catch { /* no snapshot */ }
+  return names;
+}
+async function computeDashNb(env, from, to) {
+  const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
+  const names = await dashNbNames(env);
   const codes = await rkNicheCodes(env), nicheMap = await rkLoadNicheMap(env);
   let defNiche = String((await env.COSTS_KV.get("rk_default_niche")) || "").toUpperCase();
   if (!codes.has(defNiche)) defNiche = "";
-  const out = {}, failedAccounts = [];
-  const add = (accountKey, r) => {
-    if (!r.campaignId) return;
-    const d = nbRowToDoc(r), name = r.campaign || r.campaignName || names[r.campaignId] || "";
-    const x = out[r.campaignId] = out[r.campaignId] || { accountKey, id: String(r.campaignId), name, cost: 0, click: 0, ic: 0, venda: 0, faturamento: 0 };
-    x.cost = round2(x.cost + d.cost); x.click += d.click || 0; x.ic += d.ic; x.venda += d.venda; x.faturamento = round2(x.faturamento + d.faturamento);
+  const camps = {}, days = [], failedAccounts = [];
+  const add = (accountKey, r, day) => {
+    if (!r.campaignId || !day) return;
+    const d = nbRowToDoc(r), id = String(r.campaignId);
+    const c = camps[id] = camps[id] || { accountKey, id, name: r.campaign || r.campaignName || names[id] || "", cost: 0, click: 0, ic: 0, venda: 0, faturamento: 0 };
+    c.cost = round2(c.cost + d.cost); c.click += d.click || 0; c.ic += d.ic; c.venda += d.venda; c.faturamento = round2(c.faturamento + d.faturamento);
+    days.push({ c: id, date: day, cost: d.cost, click: d.click || 0, impression: d.impression || 0, ic: d.ic, venda: d.venda, faturamento: d.faturamento });
   };
   await Promise.all((await getAllTokens(env, { visibleOnly: true })).map(async ([key, token]) => {
     try {
-      const past = from < today ? await nbFetchReport(token, { from, to: to < today ? to : yesterday }, ["CAMPAIGN"]) : [];
-      const live = to >= today ? await nbFetchReport(token, "TODAY", ["CAMPAIGN"]) : [];
-      past.concat(live).forEach((r) => add(key, r));
+      const past = from < today ? await nbFetchReport(token, { from, to: to < today ? to : yesterday }, ["DATE", "CAMPAIGN"], ["IMPRESSION"]) : [];
+      const live = to >= today ? await nbFetchReport(token, "TODAY", ["CAMPAIGN"], ["IMPRESSION"]) : [];
+      past.forEach((r) => add(key, r, rkDayOf(r.date)));
+      live.forEach((r) => add(key, r, today));
     } catch { failedAccounts.push(key); }
   }));
-  const campaigns = Object.values(out).map((c) => {
+  const campaigns = Object.values(camps).map((c) => {
     const byName = String(c.name || "").split(" - ")[0].trim().toUpperCase();
     return { ...c, niche: codes.has(byName) ? byName : (nicheMap[c.id] || defNiche) };
   });
-  return { from, to, campaigns, failedAccounts, generatedAt: new Date().toISOString() };
+  return { from, to, campaigns, days, failedAccounts, generatedAt: new Date().toISOString() };
+}
+
+const dashDayList = (from, to) => { const out = []; for (let d = from; d <= to && out.length < 62; d = shiftDayKeySP(d, 1)) out.push(d); return out; };
+
+// Dashboard > Tudo: MGID per campaign and per day.
+async function computeDashMgid(env, from, to) {
+  const conns = await mgidConns(env);
+  let rt = null;
+  try {
+    const ke = await keyedEnv(env);
+    if (ke.REDTRACK_API_KEY) {
+      rt = {};
+      for (const r of await rtFetchReport(ke, from, to, "sub1,date")) {
+        const k = String(r.sub1 != null ? r.sub1 : "").trim() + "|" + String(r.date || "").slice(0, 10);
+        const x = rt[k] || (rt[k] = { venda: 0, fat: 0 });
+        x.venda += Number(r.convtype1) || 0; x.fat += Number(r.revenuetype1) || 0;
+      }
+    }
+  } catch { rt = null; }
+  const campaigns = [], days = [], accounts = [];
+  await Promise.all(conns.map(async (conn) => {
+    try {
+      const camps = await mgidCampaigns(conn);
+      let rows = null;
+      try {
+        const rep = await mgidReport(conn, from, to, ["date", "campaignId"]);
+        if (!rep.length || rep[0].date || rep[0].day) rows = rep.map((r) => [String(r.date || r.day).slice(0, 10), r]);
+      } catch { /* this report cut is not accepted: ask day by day below */ }
+      if (!rows) {
+        rows = [];
+        const list = dashDayList(from, to).slice(-31);
+        for (let i = 0; i < list.length; i += 4) await Promise.all(list.slice(i, i + 4).map(async (d) => { for (const r of await mgidReport(conn, d, d, ["campaignId"])) rows.push([d, r]); }));
+      }
+      accounts.push({ id: conn.id, name: conn.name, ok: true });
+      for (const c of camps) campaigns.push({ accountId: conn.id, id: c.id, name: c.name });
+      for (const [date, r] of rows) {
+        const m = mgMetrics(r), id = String(r.campaignId), x = rt && rt[id + "|" + date];
+        days.push({ c: id, date, cost: m.spent, click: m.clicks, impression: m.impressions, ic: m.ic, venda: rt ? (x ? x.venda : 0) : m.conversions, faturamento: rt ? round2(x ? x.fat : 0) : m.revenue });
+      }
+    } catch { accounts.push({ id: conn.id, name: conn.name, ok: false }); }
+  }));
+  return { from, to, revenueSource: rt ? "redtrack" : "mgid", accounts, campaigns, days, generatedAt: new Date().toISOString() };
+}
+
+// Dashboard > Tudo, hour by hour (Brasília). `sample` lists the field names of one report row, to diagnose an unreadable hour.
+function dashHour(r) {
+  const v = r.hour != null ? r.hour : r.hourOfDay != null ? r.hourOfDay : r.date;
+  if (v == null) return null;
+  const s = String(v).trim();
+  const m = s.match(/^(\d{1,2})(?::\d\d)?$/) || s.match(/[T ](\d{1,2})(?::|$)/) || s.match(/^\d{4}-?\d\d-?\d\d-(\d\d)$/) || s.match(/^\d{8}(\d\d)$/);
+  const h = m ? Number(m[1]) : NaN;
+  return h >= 0 && h <= 23 ? h : null;
+}
+async function computeDashHours(env, from, to) {
+  const today = todayKeySaoPaulo(), yesterday = shiftDayKeySP(today, -1);
+  const rows = [], failed = [], sample = {};
+  let unread = 0;
+  const push = (src, campaignId, r, m) => {
+    const hour = dashHour(r);
+    if (hour == null) { unread++; return; }
+    rows.push({ src, c: String(campaignId || ""), hour, ...m });
+  };
+  const note = (src, list) => { if (!sample[src] && list[0]) sample[src] = Object.fromEntries(Object.entries(list[0]).filter(([k, v]) => typeof v !== "object" && /date|hour|time|day/i.test(k)).concat([["keys", Object.keys(list[0]).join(",")]])); };
+  await Promise.all((await getAllTokens(env, { visibleOnly: true })).map(async ([key, token]) => {
+    try {
+      const past = from < today ? await nbFetchReport(token, { from, to: to < today ? to : yesterday }, ["HOUR", "CAMPAIGN"]) : [];
+      const live = to >= today ? await nbFetchReport(token, "TODAY", ["HOUR", "CAMPAIGN"]) : [];
+      const all = past.concat(live);
+      note("newsbreak", all);
+      for (const r of all) { const d = nbRowToDoc(r); push("newsbreak", r.campaignId, r, { cost: d.cost, ic: d.ic, venda: d.venda, faturamento: d.faturamento }); }
+    } catch (e) { failed.push("NewsBreak"); sample.newsbreakError = String((e && e.message) || e).slice(0, 120); }
+  }));
+  await Promise.all((await mgidConns(env)).map(async (conn) => {
+    try {
+      const rep = await mgidReport(conn, from, to, ["hour", "campaignId"]);
+      note("mgid", rep);
+      for (const r of rep) { const m = mgMetrics(r); push("mgid", r.campaignId, r, { cost: m.spent, ic: m.ic, venda: m.conversions, faturamento: m.revenue }); }
+    } catch (e) { failed.push("MGID"); sample.mgidError = String((e && e.message) || e).slice(0, 120); }
+  }));
+  return { from, to, rows, failed: [...new Set(failed)], unread, sample, generatedAt: new Date().toISOString() };
 }
 
 async function computeVendasPorEstado(env, dateFrom, dateTo) {
@@ -3887,16 +3973,18 @@ async function handleRequest(request, env) {
       return json({ ok: true, count: ids.length }, 200, origin);
     }
 
-    if (url.pathname === "/dash/nb" && request.method === "GET") {
+    if (["/dash/nb", "/dash/mgid", "/dash/hours"].indexOf(url.pathname) !== -1 && request.method === "GET") {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       const from = url.searchParams.get("from") || "", to = url.searchParams.get("to") || "", today = todayKeySaoPaulo();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to || to > today) return json({ error: "invalid_range" }, 400, origin);
+      const kind = url.pathname.slice(6), compute = { nb: computeDashNb, mgid: computeDashMgid, hours: computeDashHours }[kind];
       try {
-        const data = await getCached(env, "dashnb:" + from + ":" + to, to === today ? 45 : 300, () => computeDashNbCampaigns(env, from, to), (d) => !d.failedAccounts.length); // never keep a partial answer
+        const data = await getCached(env, "dash2:" + kind + ":" + from + ":" + to, to === today ? (kind === "nb" ? 45 : 120) : 600, () => compute(env, from, to),
+          (d) => !(d.failedAccounts && d.failedAccounts.length) && !(d.failed && d.failed.length) && !(d.accounts && d.accounts.some((x) => !x.ok))); // never keep a partial answer
         return json(data, 200, origin);
       } catch (e) {
-        return json({ error: "dash_nb_failed", detail: String((e && e.message) || e) }, 502, origin);
+        return json({ error: "dash_failed", detail: String((e && e.message) || e) }, 502, origin);
       }
     }
 

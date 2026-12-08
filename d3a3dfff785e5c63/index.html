@@ -1706,12 +1706,41 @@
   .kpi-grid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:0 0 14px;}
   .kpi{background:var(--surface-raised); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:16px 18px; min-width:0;}
   .kpi-label{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); font-weight:500;}
-  .kpi-value{font-size:30px; font-weight:600; letter-spacing:-.025em; margin:6px 0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .kpi-value{font-size:clamp(20px,1.85vw,30px); font-weight:600; letter-spacing:-.025em; margin:6px 0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .kpi-value.good{color:var(--good);} .kpi-value.bad{color:var(--bad);}
   .kpi-sub{font-size:12.5px; color:var(--muted); min-height:17px;}
   .dash-filters{display:flex; gap:10px; flex-wrap:wrap; margin:0 0 14px;}
   .dash-note{font-size:12.5px; color:var(--muted); margin:0 0 12px;}
   .dash-note.warn{color:var(--bad);}
+  :root{--c-fat:#2a78d6; --c-cost:#eb6834;}
+  :root[data-theme="dark"]{--c-fat:#3987e5; --c-cost:#d95926;}
+  .mini-grid{display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:10px; margin:0 0 16px;}
+  .mini{background:var(--surface-raised); border:1px solid var(--line); border-radius:12px; padding:11px 13px; min-width:0;}
+  .mini-value{font-size:clamp(14px,1.15vw,18px); font-weight:600; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .dash-two{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:14px;}
+  .dash-panel{margin-bottom:14px;}
+  .dash-panel svg{width:100%; height:auto; display:block;}
+  .bar-fat{fill:var(--c-fat); background:var(--c-fat);} .bar-cost{fill:var(--c-cost); background:var(--c-cost);}
+  .bar-good{fill:var(--good); background:var(--good);} .bar-bad{fill:var(--bad); background:var(--bad);}
+  .bar-hit{fill:transparent;} .bar-hit:hover{fill:color-mix(in srgb, var(--ink) 7%, transparent);}
+  .dash-legend{display:flex; gap:14px; font-size:12px; color:var(--muted); padding:4px 18px 2px;}
+  .dash-legend i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
+  .ctable.dash-table{table-layout:auto; min-width:100%;} .dash-table th, .dash-table td{padding:8px 9px; overflow:visible;} .dash-table .dash-first{min-width:130px; max-width:300px; overflow:hidden;} .dash-table th.sortable{cursor:pointer;}
+  .val-good{color:var(--good);} .val-bad{color:var(--bad);}
+  .goal-row{display:grid; grid-template-columns:1fr 1fr; gap:22px; padding:10px 18px 14px;}
+  .goal-top{display:flex; justify-content:space-between; gap:10px; font-size:13px; flex-wrap:wrap;}
+  .goal-top input{width:96px; margin-left:4px; border:1px solid var(--line); background:var(--surface-raised); color:var(--ink); border-radius:6px; padding:3px 7px; font:inherit;}
+  .goal-track{height:10px; border-radius:6px; background:var(--neutral-bg); margin:8px 0 5px; overflow:hidden;}
+  .goal-track i{display:block; height:100%; background:var(--c-fat);}
+  .funnel{display:flex; flex-direction:column; gap:12px; padding:14px 18px 18px;}
+  .dash-panel .table-scroll{padding-top:8px;}
+  .fn-row{display:grid; grid-template-columns:104px minmax(0,1fr) 96px 58px; align-items:center; gap:10px; font-size:13px;}
+  .fn-row b{text-align:right;} .fn-rate{color:var(--muted); font-size:12px; text-align:right;}
+  .fn-track{height:22px; border-radius:6px; background:var(--neutral-bg); overflow:hidden;} .fn-track i{display:block; height:100%; background:var(--c-fat); border-radius:6px;}
+  body[data-dash-hide="1"][data-dash-all="1"] #painelView .num, body[data-dash-hide="1"][data-dash-all="1"] #painelView svg .chart-label{filter:blur(7px);}
+  @media (max-width:1250px){ .mini-grid{grid-template-columns:repeat(4,minmax(0,1fr));} }
+  @media (max-width:1100px){ .dash-two{grid-template-columns:minmax(0,1fr);} }
+  @media (max-width:720px){ .mini-grid{grid-template-columns:1fr 1fr;} .goal-row{grid-template-columns:1fr;} .fn-row{grid-template-columns:86px minmax(0,1fr) 70px 48px; gap:6px; font-size:12px;} }
   @media (max-width:1100px){ .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
   @media (max-width:720px){ .kpi-grid{grid-template-columns:1fr 1fr; gap:10px;} .kpi{padding:12px 14px;} .kpi-value{font-size:22px;} .kpi:last-child{grid-column:1 / -1;} .dash-filters .camp-search{width:100%;} }
   #criarSourceChooser, #criarSourceBar{display:none !important;}
@@ -5077,98 +5106,277 @@
     }
     return c;
   }
-  // one line per account per source for the chosen period and niche; `missing` says what could not be counted
-  function dashRows(dates){
-    const q = '?from=' + dates[0] + '&to=' + dates[dates.length - 1];
-    const rows = [], missing = [], waiting = [];
-    const line = (src, acc, name) => { const r = { src, acc, name, cost: 0, fat: 0, ic: 0, venda: 0 }; rows.push(r); return r; };
-    const add = (r, cost, fat, ic, venda) => { r.cost += cost || 0; r.fat += fat || 0; r.ic += ic || 0; r.venda += venda || 0; };
-    const inNiche = n => dashNiche === 'all' || (dashNiche === 'none' ? !n : n === dashNiche);
+  const DASH_SRC_NAME = k => (TRAFFIC_SOURCES.find(x => x.key === k) || {}).label || k;
+  const dashInt = v => Math.round(v || 0).toLocaleString('pt-BR');
+  const dashPct = v => v === null || !isFinite(v) ? '–' : v.toLocaleString('pt-BR', { minimumFractionDigits: v < 10 ? 2 : 1, maximumFractionDigits: v < 10 ? 2 : 1 }) + '%';
+  const dashDiv = (a, b) => b ? a / b : null;
+  const dashZero = () => ({ cost: 0, fat: 0, venda: 0, ic: 0, click: 0, impr: 0 });
+  const dashAdd = (t, r) => { t.cost += r.cost || 0; t.fat += r.fat || 0; t.venda += r.venda || 0; t.ic += r.ic || 0; t.click += r.click || 0; t.impr += r.impr || 0; return t; };
+  const dashGroup = (rows, keyOf) => { const m = new Map(); rows.forEach(r => { const k = keyOf(r); if (k === null) return; if (!m.has(k)) m.set(k, dashAdd(Object.assign(dashZero(), { key: k, first: r }), r)); else dashAdd(m.get(k), r); }); return Array.from(m.values()); };
+
+  // Everything the combined view shows comes out of these rows: `days` (money per account per day) and `camps` (per campaign per day).
+  function dashData(dates){
+    const from = dates[0], to = dates[dates.length - 1];
+    const chartFrom = [from, shiftDateKey(to, -13)].sort()[0];
+    const q = '?from=' + chartFrom + '&to=' + to;
+    const camps = [], days = [], missing = [], waiting = [], campMeta = {};
     const wanted = k => dashSrc === 'all' || dashSrc === k;
+    const inNiche = n => dashNiche === 'all' || (dashNiche === 'none' ? !n : n === dashNiche);
     const use = (c, label) => { if (!c.data) { (c.error ? missing : waiting).push(label); return null; } if (c.error) missing.push(label + ' (mostrando o último valor lido)'); return c.data; };
-    if (wanted('newsbreak')) {
-      const accts = activeAccounts();
-      if (dashNiche === 'all') accts.forEach(a => { const g = aggregate(data[a.key] || {}, dates); add(line('newsbreak', a.key, a.label), g.cost, g.faturamento, g.ic, g.venda); });
-      else {
-        const d = use(dashGet('dash/nb' + q), 'NewsBreak');
-        if (d) {
-          (d.failedAccounts || []).forEach(k => missing.push('NewsBreak ' + ((accts.find(a => a.key === k) || {}).label || k)));
-          accts.forEach(a => { const r = line('newsbreak', a.key, a.label); d.campaigns.filter(c => c.accountKey === a.key && inNiche(c.niche)).forEach(c => add(r, c.cost, c.faturamento, c.ic, c.venda)); });
-        }
+    const accounts = [];
+    [['mgid', mgidState, 'MGID'], ['taboola', taboolaState, 'Taboola']].forEach(([k, st, label]) => { if (!st.loaded) (st.failed ? missing : waiting).push(label); });
+
+    // NewsBreak
+    const nb = use(dashGet('dash/nb' + q), 'NewsBreak'), nbAccts = activeAccounts();
+    nbAccts.forEach(a => accounts.push({ src: 'newsbreak', acc: a.key, name: a.label }));
+    if (nb) {
+      (nb.failedAccounts || []).forEach(k => missing.push('NewsBreak ' + ((nbAccts.find(a => a.key === k) || {}).label || k)));
+      nb.campaigns.forEach(c => { campMeta['newsbreak|' + c.id] = { src: 'newsbreak', acc: c.accountKey, camp: c.id, name: c.name || ('ID ' + c.id), niche: c.niche }; });
+      (nb.days || []).forEach(d => { const m = campMeta['newsbreak|' + d.c]; if (m && nbAccts.some(a => a.key === m.acc)) camps.push(Object.assign({}, m, { date: d.date, cost: d.cost, fat: d.faturamento, venda: d.venda, ic: d.ic, click: d.click, impr: d.impression })); });
+    }
+    // MGID
+    if (mgidState.configured) {
+      const mg = mgidState.ok ? use(dashGet('dash/mgid' + q), 'MGID') : (missing.push('MGID'), null);
+      if (mg) {
+        mg.accounts.forEach(a => { accounts.push({ src: 'mgid', acc: a.id, name: a.name }); if (!a.ok) missing.push('MGID ' + a.name); });
+        mg.campaigns.forEach(c => { campMeta['mgid|' + c.id] = { src: 'mgid', acc: c.accountId, camp: c.id, name: c.name, niche: mgNicheOfName(c.name) }; });
+        mg.days.forEach(d => { const m = campMeta['mgid|' + d.c]; if (m) camps.push(Object.assign({}, m, { date: d.date, cost: d.cost, fat: d.faturamento, venda: d.venda, ic: d.ic, click: d.click, impr: d.impression })); });
       }
     }
-    [['mgid', mgidState, 'MGID'], ['taboola', taboolaState, 'Taboola']].forEach(([k, st, label]) => { if (wanted(k) && !st.loaded) (st.failed ? missing : waiting).push(label); });
-    if (wanted('mgid') && mgidState.configured) {
-      const d = mgidState.ok ? use(dashGet('mgid/overview' + q), 'MGID') : (missing.push('MGID'), null);
-      if (d) d.accounts.forEach(a => {
-        if (a.ok === false) { missing.push('MGID ' + a.name); return; }
-        const r = line('mgid', a.id, a.name);
-        a.campaigns.filter(c => inNiche(mgNicheOfName(c.name))).forEach(c => add(r, c.spent, c.revenue, c.ic, d.revenueSource === 'redtrack' ? c.rtVenda : c.conversions));
-        if (r.venda && !r.fat) r.noValue = r.venda;
-      });
-    }
-    if (wanted('taboola') && taboolaState.configured) {
-      const d = taboolaState.ok ? use(dashGet('taboola/overview' + q), 'Taboola') : (missing.push('Taboola'), null);
-      if (d) d.accounts.forEach(a => {
+    // Taboola: totals of the period only (no day by day yet)
+    if (taboolaState.configured) {
+      const tb = taboolaState.ok ? use(dashGet('taboola/overview?from=' + from + '&to=' + to), 'Taboola') : (missing.push('Taboola'), null);
+      if (tb) tb.accounts.forEach(a => {
+        accounts.push({ src: 'taboola', acc: a.id, name: a.name });
         if (a.ok === false) { missing.push('Taboola ' + a.name); return; }
-        const r = line('taboola', a.id, a.name);
-        a.campaigns.filter(c => inNiche(ctNicheOf(c.name))).forEach(c => add(r, c.spent, c.revenue, 0, c.conversions));
-        if (r.venda && !r.fat) r.noValue = r.venda;
+        a.campaigns.forEach(c => { const m = campMeta['taboola|' + c.id] = { src: 'taboola', acc: a.id, camp: c.id, name: c.name, niche: ctNicheOf(c.name) }; camps.push(Object.assign({}, m, { date: '', cost: c.spent, fat: c.revenue, venda: c.conversions, ic: 0, click: c.clicks, impr: c.impressions })); });
       });
     }
-    return { rows, missing, waiting };
+    // money per account per day. NewsBreak without a niche filter uses the same figures as the NewsBreak tab (they include RedTrack where it is linked).
+    if (dashNiche === 'all') {
+      const impr = {}; camps.forEach(r => { if (r.src === 'newsbreak') impr[r.acc + '|' + r.date] = (impr[r.acc + '|' + r.date] || 0) + r.impr; });
+      nbAccts.forEach(a => dateSpan(chartFrom, to).forEach(d => { const r = (data[a.key] || {})[d]; if (r) days.push({ src: 'newsbreak', acc: a.key, date: d, cost: r.cost || 0, fat: r.faturamento || 0, venda: r.venda || 0, ic: r.ic || 0, click: r.click || 0, impr: impr[a.key + '|' + d] || 0 }); }));
+      camps.forEach(r => { if (r.src !== 'newsbreak') days.push(r); });
+    } else camps.forEach(r => { if (inNiche(r.niche)) days.push(r); });
+    const pass = r => wanted(r.src) && (dashAcc === 'all' || dashAcc === r.src + '|' + r.acc);
+    return { from, to, chartFrom, accounts, missing, waiting, campMeta, inNiche, pass,
+      days: days.filter(pass), camps: camps.filter(r => pass(r) && inNiche(r.niche)), allDays: days };
   }
+  function dateSpan(a, b){ const out = []; for (let d = a; d <= b && out.length < 120; d = shiftDateKey(d, 1)) out.push(d); return out; }
+
+  // ---- little charts (SVG, hover shows the numbers) ----
+  function dashAxis(max, min, W, H, pad){
+    const y = v => pad.t + (H - pad.t - pad.b) * (max - v) / ((max - min) || 1);
+    const ticks = min < 0 ? [max, 0, min] : [max, max / 2, 0];
+    return { y, grid: ticks.map(v => '<line class="chart-grid" x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/><text class="chart-label" x="' + (pad.l - 8) + '" y="' + (y(v) + 3).toFixed(1) + '" text-anchor="end">' + dashShort(v) + '</text>').join('') };
+  }
+  const dashShort = v => (v < 0 ? '-$' : '$') + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : Math.round(Math.abs(v)));
+  // series: [{label, cls, values}] side by side; `signed` colours each bar by its sign
+  function dashBars(labels, series, opts){
+    const o = opts || {}, W = o.w || 640, H = o.h || 210, pad = { l: 50, r: 8, t: 10, b: 22 };
+    const all = series.flatMap(s => s.values), max = Math.max(1, ...all) * 1.1, min = Math.min(0, ...all) * 1.1;
+    const ax = dashAxis(max, min, W, H, pad), slot = (W - pad.l - pad.r) / labels.length, bw = Math.max(2, Math.min(18, (slot * 0.74) / series.length - 2));
+    const step = Math.ceil(labels.length / (o.maxLabels || 12));
+    let bars = '', xs = '';
+    labels.forEach((lb, i) => {
+      const x0 = pad.l + slot * i + (slot - (bw + 2) * series.length) / 2;
+      series.forEach((s, k) => {
+        const v = s.values[i]; if (!v) return;
+        const top = ax.y(Math.max(v, 0)), h = Math.max(1.5, Math.abs(ax.y(v) - ax.y(0)));
+        bars += '<rect class="' + (o.signed ? (v >= 0 ? 'bar-good' : 'bar-bad') : s.cls) + '" x="' + (x0 + k * (bw + 2)).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2"/>';
+      });
+      bars += '<rect class="bar-hit" x="' + (pad.l + slot * i).toFixed(1) + '" y="' + pad.t + '" width="' + slot.toFixed(1) + '" height="' + (H - pad.t - pad.b) + '"><title>' + ccEsc(lb + '\n' + series.map(s => s.label + ': ' + (s.fmt || fmtUSD)(s.values[i])).join('\n')) + '</title></rect>';
+      if (i % step === 0) xs += '<text class="chart-label" x="' + (pad.l + slot * i + slot / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + ccEsc(lb) + '</text>';
+    });
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">' + ax.grid + bars + xs + '</svg>';
+  }
+  const dashLegend = list => '<div class="dash-legend">' + list.map(s => '<span><i class="' + s[1] + '"></i>' + s[0] + '</span>').join('') + '</div>';
+  const dashPanel = (title, body, side) => '<section class="panel dash-panel"><div class="panel-head"><h2>' + title + '</h2>' + (side ? '<span>' + side + '</span>' : '') + '</div>' + body + '</section>';
+  const dashNothing = txt => '<div class="empty-state">' + (txt || 'Nada neste período.') + '</div>';
+
+  // one table for every breakdown: same columns, sortable where asked
+  const dashBlind = r => r.venda > 0 && !r.fat;
+  const DASH_COLS = [
+    ['cost', 'Gasto', r => fmtUSD(r.cost), r => r.cost],
+    ['fat', 'Faturamento', r => dashBlind(r) ? '<span class="cell-muted">sem valor</span>' : fmtUSD(r.fat), r => r.fat],
+    ['lucro', 'Lucro', r => dashBlind(r) ? '–' : '<span class="' + (r.fat - r.cost > 0.004 ? 'val-good' : r.fat - r.cost < -0.004 ? 'val-bad' : '') + '">' + fmtUSD(r.fat - r.cost) + '</span>', r => r.fat - r.cost],
+    ['roas', 'ROAS', r => dashBlind(r) || !r.cost ? '–' : (r.fat / r.cost).toFixed(2) + 'x', r => r.cost ? r.fat / r.cost : -1],
+    ['venda', 'Vendas', r => dashInt(r.venda), r => r.venda],
+    ['cpa', 'CPA', r => r.venda ? fmtUSD(r.cost / r.venda) : '–', r => r.venda ? r.cost / r.venda : 0],
+    ['ic', 'IC', r => dashInt(r.ic), r => r.ic],
+    ['custoIc', 'Custo/IC', r => r.ic ? fmtUSD(r.cost / r.ic) : '–', r => r.ic ? r.cost / r.ic : 0],
+    ['click', 'Cliques', r => r.click ? dashInt(r.click) : '–', r => r.click],
+    ['cpc', 'CPC', r => r.click ? fmtUSD(r.cost / r.click) : '–', r => r.click ? r.cost / r.click : 0],
+    ['ctr', 'CTR', r => r.impr ? dashPct(r.click / r.impr * 100) : '–', r => r.impr ? r.click / r.impr : 0],
+  ];
+  function dashTable(first, rows, opts){
+    const o = opts || {};
+    if (!rows.length) return dashNothing();
+    const total = rows.reduce(dashAdd, dashZero());
+    const th = c => '<th' + (o.sort ? ' data-dash-sort="' + c[0] + '" class="sortable"' : '') + '>' + c[1] + (o.sort === c[0] ? ' ↓' : '') + '</th>';
+    return '<div class="table-scroll"><table class="ctable dash-table"><thead><tr><th class="l dash-first">' + first + '</th>' + DASH_COLS.map(th).join('') + '</tr></thead><tbody>' +
+      rows.map(r => '<tr><td class="l dash-first"><div class="ctable-name" title="' + ccEsc(r.label) + '">' + ccEsc(r.label) + '</div>' + (r.sub ? '<div class="ctable-sub">' + ccEsc(r.sub) + '</div>' : '') + '</td>' + DASH_COLS.map(c => '<td class="r num">' + c[2](r) + '</td>').join('') + '</tr>').join('') +
+      '</tbody>' + (rows.length > 1 && !o.noTotal ? '<tfoot><tr><td class="l dash-first">Total</td>' + DASH_COLS.map(c => '<td class="r num">' + c[2](total) + '</td>').join('') + '</tr></tfoot>' : '') + '</table></div>';
+  }
+
+  let dashSort = 'cost', dashAllCamps = false, dashBoxHtml = '';
+  let dashHide = loadPref('dashHide', '0') === '1';
   function renderDashAll(){
     const filters = document.getElementById('dashFilters'), box = document.getElementById('dashAllBox');
+    document.body.dataset.dashHide = dashHide ? '1' : '';
     filters.hidden = !dashAll;
     if (!dashAll || view !== 'painel') return;
     const dates = periodDates(period);
     if (!dates.length) return;
-    const srcLabel = k => (TRAFFIC_SOURCES.find(x => x.key === k) || {}).label || k;
     const srcKeys = ['newsbreak'].concat(mgidState.configured ? ['mgid'] : [], taboolaState.configured ? ['taboola'] : []);
     if (dashSrc !== 'all' && srcKeys.indexOf(dashSrc) === -1) dashSrc = 'all';
-    const R = dashRows(dates);
-    const key = r => r.src + '|' + r.acc;
-    if (dashAcc !== 'all' && !R.waiting.length && !R.rows.some(r => key(r) === dashAcc)) dashAcc = 'all';
-    const rows = R.rows.filter(r => dashAcc === 'all' || key(r) === dashAcc);
-    const t = { cost: 0, fat: 0, ic: 0, venda: 0 };
-    rows.forEach(r => { t.cost += r.cost; t.fat += r.fat; t.ic += r.ic; t.venda += r.venda; });
+    const D = dashData(dates);
+    const inPeriod = r => r.date === '' || (r.date >= D.from && r.date <= D.to);
+    const rows = D.days.filter(inPeriod), camps = D.camps.filter(inPeriod);
+    const t = rows.reduce(dashAdd, dashZero());
     const whole = dashSrc === 'all' && dashAcc === 'all' && dashNiche === 'all';
     const fixed = whole ? dates.reduce((a, d) => a + costsByDate(d), 0) : 0;
-    // filters (never rebuilt while one of them is open)
+    const accName = (src, acc) => (D.accounts.find(a => a.src === src && a.acc === acc) || {}).name || acc;
+
     if (!(document.activeElement && filters.contains(document.activeElement))) {
       const opt = (v, label, cur) => '<option value="' + ccEsc(v) + '"' + (v === cur ? ' selected' : '') + '>' + ccEsc(label) + '</option>';
-      const accs = R.rows.slice();
       const niches = topNiches().slice(); if (dashNiche !== 'all' && dashNiche !== 'none' && niches.indexOf(dashNiche) === -1) niches.push(dashNiche);
       filters.innerHTML =
-        '<select class="camp-search" data-dash="src" title="Fonte">' + opt('all', 'Todas as fontes', dashSrc) + srcKeys.map(k => opt(k, srcLabel(k), dashSrc)).join('') + '</select>' +
-        '<select class="camp-search" data-dash="acc" title="Conta">' + opt('all', 'Todas as contas', dashAcc) + accs.map(r => opt(key(r), r.name + ' · ' + srcLabel(r.src), dashAcc)).join('') + '</select>' +
-        '<select class="camp-search" data-dash="niche" title="Nicho">' + opt('all', 'Todos os nichos', dashNiche) + niches.map(n => opt(n, n, dashNiche)).join('') + opt('none', 'Sem nicho', dashNiche) + '</select>';
+        '<select class="camp-search" data-dash="src" title="Fonte">' + opt('all', 'Todas as fontes', dashSrc) + srcKeys.map(k => opt(k, DASH_SRC_NAME(k), dashSrc)).join('') + '</select>' +
+        '<select class="camp-search" data-dash="acc" title="Conta">' + opt('all', 'Todas as contas', dashAcc) + D.accounts.filter(a => dashSrc === 'all' || a.src === dashSrc).map(a => opt(a.src + '|' + a.acc, a.name + ' · ' + DASH_SRC_NAME(a.src), dashAcc)).join('') + '</select>' +
+        '<select class="camp-search" data-dash="niche" title="Nicho">' + opt('all', 'Todos os nichos', dashNiche) + niches.map(n => opt(n, n, dashNiche)).join('') + opt('none', 'Sem nicho', dashNiche) + '</select>' +
+        '<button type="button" class="select-all-btn" data-dash-hide>' + (dashHide ? 'Mostrar valores' : 'Ocultar valores') + '</button>';
       filters.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
         const k = sel.dataset.dash;
         if (k === 'src') { dashSrc = sel.value; dashAcc = 'all'; savePref('dashSrc', dashSrc); } else if (k === 'acc') dashAcc = sel.value; else { dashNiche = sel.value; savePref('dashNiche', dashNiche); }
         sel.blur(); renderDashAll();
       }));
+      filters.querySelector('[data-dash-hide]').addEventListener('click', e => { dashHide = !dashHide; savePref('dashHide', dashHide ? '1' : '0'); e.target.blur(); renderDashAll(); });
     }
-    if (R.waiting.length) document.getElementById('dashKpis').innerHTML = '<div class="kpi" style="grid-column:1 / -1;"><div class="kpi-sub">Somando ' + R.waiting.join(' e ') + '…</div></div>';
-    else dashKpis(t, fixed);
-    const blind = rows.filter(r => r.noValue);
-    const blindText = blind.map(r => r.noValue + (r.noValue === 1 ? ' venda' : ' vendas') + ' do ' + srcLabel(r.src) + ' (' + r.name + ')').join(' e ');
-    const shown = rows.filter(r => r.cost > 0 || r.fat > 0 || r.venda > 0).sort((a, b) => b.cost - a.cost);
-    const cells = r => {
-      const profit = r.noValue ? 0 : r.fat - r.cost, unknown = '<span class="cell-muted" title="As vendas chegaram sem valor">sem valor</span>';
-      return '<td class="r num">' + fmtUSD(r.cost) + '</td><td class="r num">' + (r.noValue ? unknown : fmtUSD(r.fat)) + '</td>' +
-        '<td class="r num"' + (profit ? ' style="color:var(--' + (profit > 0 ? 'good' : 'bad') + ')"' : '') + '>' + (r.noValue ? '–' : fmtUSD(profit)) + '</td>' +
-        '<td class="r num">' + (r.cost && !r.noValue ? (r.fat / r.cost).toFixed(2) + 'x' : '–') + '</td><td class="r num">' + r.ic + '</td><td class="r num">' + r.venda + '</td><td class="r num">' + (r.venda ? fmtUSD(r.cost / r.venda) : '–') + '</td>';
-    };
-    const idle = rows.length - shown.length;
-    box.innerHTML = (R.missing.length ? '<div class="dash-note warn">Fora da soma agora: ' + ccEsc(R.missing.join(', ')) + '.</div>' : '') +
-      (blind.length && !R.waiting.length ? '<div class="dash-note warn">Atenção: ' + ccEsc(blindText) + ' chegaram sem valor. Faturamento, lucro e ROAS estão menores que o real.</div>' : '') +
-      (R.waiting.length ? '' : '<section class="panel"><div class="panel-head"><h2>Por conta — ' + ccEsc(periodLabelOf(period)) + '</h2><span>valores em USD</span></div>' +
-        (shown.length ? '<div class="table-scroll"><table class="ctable" style="min-width:860px"><thead><tr><th class="l" style="width:24%">Conta</th><th>Gasto</th><th>Faturamento</th><th>Lucro</th><th>ROAS</th><th>IC</th><th>Vendas</th><th>CPA</th></tr></thead><tbody>' +
-          shown.map(r => '<tr><td class="l"><div class="ctable-name">' + ccEsc(r.name) + '</div><div class="ctable-sub">' + ccEsc(srcLabel(r.src)) + '</div></td>' + cells(r) + '</tr>').join('') +
-          '</tbody>' + (shown.length > 1 ? '<tfoot><tr><td class="l">Total</td>' + cells(t) + '</tr></tfoot>' : '') + '</table></div>' : '<div class="empty-state">Nada gasto neste período com esse filtro.</div>') +
-        '</section>' + (idle ? '<div class="dash-note">' + idle + (idle === 1 ? ' conta sem movimento fica oculta.' : ' contas sem movimento ficam ocultas.') + '</div>' : ''));
+    const kpis = document.getElementById('dashKpis');
+    if (D.waiting.length) {
+      kpis.innerHTML = '<div class="kpi" style="grid-column:1 / -1;"><div class="kpi-sub">Somando ' + ccEsc(D.waiting.join(' e ')) + '…</div></div>';
+      box.innerHTML = dashBoxHtml = ''; return;
+    }
+    dashKpis(t, fixed);
+
+    // sales that came without a value would make profit look worse than it is: say it
+    const accRows = dashGroup(rows, r => r.src + '|' + r.acc);
+    accRows.forEach(r => { r.label = accName(r.first.src, r.first.acc); r.sub = DASH_SRC_NAME(r.first.src); if (r.first.src !== 'newsbreak' && r.venda && !r.fat) r.noValue = r.venda; });
+    const blind = accRows.filter(r => r.noValue);
+    const blindSales = blind.reduce((x, r) => x + r.noValue, 0);
+    // ---- small numbers ----
+    const profit = t.fat - t.cost - fixed;
+    const spentCamps = dashGroup(camps, r => r.src + '|' + r.camp).filter(c => c.cost > 0);
+    const mini = [
+      ['Ticket médio', t.venda - blindSales > 0 ? fmtUSD(t.fat / (t.venda - blindSales)) : '–'],
+      ['ROI', t.cost ? dashPct(profit / t.cost * 100) : '–'],
+      ['Margem', t.fat ? dashPct(profit / t.fat * 100) : '–'],
+      ['Lucro por dia', fmtUSD(profit / dates.length)],
+      ['Gasto por dia', fmtUSD(t.cost / dates.length)],
+      ['Vendas por dia', (t.venda / dates.length).toLocaleString('pt-BR', { maximumFractionDigits: 1 })],
+      ['Checkouts (IC)', dashInt(t.ic)],
+      ['Custo por IC', t.ic ? fmtUSD(t.cost / t.ic) : '–'],
+      ['IC → venda', dashPct(t.ic ? t.venda / t.ic * 100 : null)],
+      ['Clique → IC', dashPct(t.click ? t.ic / t.click * 100 : null)],
+      ['Cliques', dashInt(t.click)],
+      ['CPC', t.click ? fmtUSD(t.cost / t.click) : '–'],
+      ['Impressões', t.impr ? dashInt(t.impr) : '–'],
+      ['CTR', t.impr ? dashPct(t.click / t.impr * 100) : '–'],
+      ['CPM', t.impr ? fmtUSD(t.cost / t.impr * 1000) : '–'],
+      ['Campanhas com gasto', dashInt(spentCamps.length)],
+    ];
+    const miniHtml = '<div class="mini-grid">' + mini.map(m => '<div class="mini"><div class="kpi-label">' + m[0] + '</div><div class="mini-value num">' + m[1] + '</div></div>').join('') + '</div>';
+
+    const notes = (D.missing.length ? '<div class="dash-note warn">Fora da soma agora: ' + ccEsc(D.missing.join(', ')) + '.</div>' : '') +
+      (blind.length ? '<div class="dash-note warn">Atenção: ' + ccEsc(blind.map(r => r.noValue + (r.noValue === 1 ? ' venda' : ' vendas') + ' do ' + r.sub + ' (' + r.label + ')').join(' e ')) + ' chegaram sem valor. Faturamento, lucro e ROAS estão menores que o real.</div>' : '');
+
+    // ---- goals of the day (whole dashboard, no filters) ----
+    const today = todayKey();
+    let goals = '';
+    if (D.to === today) {
+      const g = D.allDays.filter(r => r.date === today).reduce(dashAdd, dashZero());
+      const bar = (key, label, value) => {
+        const goal = parseFloat(loadPref(key, '')) || 0, pct = goal ? Math.max(0, Math.min(100, value / goal * 100)) : 0;
+        return '<div class="goal"><div class="goal-top"><span>' + label + ' <b class="num">' + fmtUSD(value) + '</b></span><label>meta $<input type="number" min="0" step="100" data-dash-goal="' + key + '" value="' + (goal || '') + '" placeholder="definir"></label></div>' +
+          '<div class="goal-track"><i style="width:' + pct.toFixed(1) + '%"></i></div><div class="kpi-sub num">' + (goal ? dashPct(value / goal * 100) + (value < goal ? ' · faltam ' + fmtUSD(goal - value) : ' · meta batida') : 'sem meta') + '</div></div>';
+      };
+      goals = dashPanel('Meta de hoje', '<div class="goal-row">' + bar('goalFat', 'Faturamento', g.fat) + bar('goalLucro', 'Lucro', g.fat - g.cost - costsByDate(today)) + '</div>');
+    }
+
+    // ---- by day ----
+    const chartDays = dates.length >= 7 ? dates : dateSpan(shiftDateKey(D.to, -13), D.to);
+    const byDay = {}; dashGroup(D.days.filter(r => r.date), r => r.date).forEach(r => { byDay[r.key] = r; });
+    const dv = f => chartDays.map(d => byDay[d] ? f(byDay[d], d) : 0);
+    const dayLabels = chartDays.map(d => d.slice(8) + '/' + d.slice(5, 7));
+    const dayRange = dates.length >= 7 ? periodLabelOf(period) : 'últimos 14 dias';
+    const charts = '<div class="dash-two">' +
+      dashPanel('Faturamento e gasto por dia', dashLegend([['Faturamento', 'bar-fat'], ['Gasto', 'bar-cost']]) + '<div class="chart-wrap">' + dashBars(dayLabels, [{ label: 'Faturamento', cls: 'bar-fat', values: dv(r => r.fat) }, { label: 'Gasto', cls: 'bar-cost', values: dv(r => r.cost) }]) + '</div>', dayRange) +
+      dashPanel('Lucro por dia', dashLegend([['Lucro', 'bar-good'], ['Prejuízo', 'bar-bad']]) + '<div class="chart-wrap">' + dashBars(dayLabels, [{ label: 'Lucro', values: dv((r, d) => r.fat - r.cost - (whole ? costsByDate(d) : 0)) }], { signed: true }) + '</div>', dayRange) +
+      '</div>';
+
+    // ---- by hour (Brasília) ----
+    const hFrom = [D.from, shiftDateKey(D.to, -30)].sort()[1];
+    const hq = dashGet('dash/hours?from=' + hFrom + '&to=' + D.to);
+    let hours;
+    if (!hq.data) hours = dashPanel('Hora a hora', dashNothing(hq.error ? 'Não consegui ler as horas agora.' : 'Carregando as horas…'));
+    else {
+      const hr = Array.from({ length: 24 }, dashZero);
+      hq.data.rows.forEach(r => { const m = D.campMeta[r.src + '|' + r.c]; if (!m || !D.pass(m) || !D.inNiche(m.niche)) return; dashAdd(hr[r.hour], { cost: r.cost, fat: r.faturamento, venda: r.venda, ic: r.ic }); });
+      const labels = hr.map((x, i) => String(i).padStart(2, '0') + 'h');
+      const lost = (hq.data.failed || []).length ? ' · sem ' + hq.data.failed.join(' e ') : '';
+      if (!hr.some(x => x.cost || x.fat || x.venda)) hours = dashPanel('Hora a hora', dashNothing('A fonte não informou as horas deste período' + lost + '.'));
+      else {
+        const last = D.from === today ? hr.reduce((m, x, i) => x.cost || x.fat || x.venda ? i : m, 0) : 23;
+        let acc = 0; const cum = hr.map((x, i) => { acc += x.fat - x.cost; return i <= last ? acc : 0; });
+        hours = '<div class="dash-two">' +
+          dashPanel('Faturamento e gasto por hora', dashLegend([['Faturamento', 'bar-fat'], ['Gasto', 'bar-cost']]) + '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Faturamento', cls: 'bar-fat', values: hr.map(x => x.fat) }, { label: 'Gasto', cls: 'bar-cost', values: hr.map(x => x.cost) }]) + '</div>', 'horário de Brasília' + lost) +
+          dashPanel('Vendas por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Vendas', cls: 'bar-fat', values: hr.map(x => x.venda), fmt: dashInt }]).replace(/>\$/g, '>') + '</div>', 'quantidade') +
+          dashPanel('Lucro por hora', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Lucro', values: hr.map(x => x.fat - x.cost) }], { signed: true }) + '</div>') +
+          dashPanel('Lucro acumulado ao longo do dia', '<div class="chart-wrap">' + dashBars(labels, [{ label: 'Acumulado', values: cum }], { signed: true }) + '</div>') +
+          '</div>';
+      }
+    }
+
+    // ---- funnel and weekday ----
+    const steps = [['Impressões', t.impr], ['Cliques', t.click], ['Checkouts (IC)', t.ic], ['Vendas', t.venda]];
+    const fmax = Math.max(1, ...steps.map(s => s[1]));
+    const funnel = '<div class="funnel">' + steps.map((s, i) => '<div class="fn-row"><span class="fn-name">' + s[0] + '</span><div class="fn-track"><i style="width:' + Math.max(s[1] ? 1.5 : 0, Math.sqrt(s[1] / fmax) * 100).toFixed(1) + '%"></i></div><b class="num">' + dashInt(s[1]) + '</b><span class="fn-rate num">' + (i && steps[i - 1][1] ? dashPct(s[1] / steps[i - 1][1] * 100) : '') + '</span></div>').join('') + '</div>';
+    const WEEK = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const wdDays = dates.length >= 7 ? dates : chartDays;
+    const wd = dashGroup(D.days.filter(r => r.date >= wdDays[0] && r.date <= D.to), r => String(new Date(r.date + 'T12:00:00Z').getUTCDay())).sort((a, b) => Number(a.key) - Number(b.key));
+    const weekHtml = wd.length ? '<div class="chart-wrap">' + dashBars(wd.map(r => WEEK[Number(r.key)].slice(0, 3)), [{ label: 'Faturamento', cls: 'bar-fat', values: wd.map(r => r.fat) }, { label: 'Gasto', cls: 'bar-cost', values: wd.map(r => r.cost) }]) + '</div>' : dashNothing();
+    const middle = '<div class="dash-two">' + dashPanel('Funil', funnel, periodLabelOf(period)) + dashPanel('Por dia da semana', dashLegend([['Faturamento', 'bar-fat'], ['Gasto', 'bar-cost']]) + weekHtml, dates.length >= 7 ? periodLabelOf(period) : 'últimos 14 dias') + '</div>';
+
+    // ---- breakdowns ----
+    const byCost = (a, b) => b.cost - a.cost, moved = r => r.cost > 0 || r.fat > 0 || r.venda > 0;
+    const srcRows = dashGroup(rows, r => r.src).filter(moved).sort(byCost);
+    srcRows.forEach(r => { r.label = DASH_SRC_NAME(r.key); });
+    const nicheRows = dashGroup(camps, r => r.niche || '').filter(moved).sort(byCost);
+    nicheRows.forEach(r => { r.label = r.key || 'Sem nicho'; });
+    const campRows = dashGroup(camps, r => r.src + '|' + r.camp).filter(moved);
+    campRows.forEach(r => { r.label = r.first.name; r.sub = DASH_SRC_NAME(r.first.src) + ' · ' + accName(r.first.src, r.first.acc) + (r.first.niche ? ' · ' + r.first.niche : ''); });
+    const sortCol = DASH_COLS.find(c => c[0] === dashSort) || DASH_COLS[0];
+    campRows.sort((a, b) => sortCol[3](b) - sortCol[3](a));
+    const shownCamps = dashAllCamps ? campRows : campRows.slice(0, 15);
+    const dayRows = dates.length >= 2 ? dates.slice().reverse() : chartDays.slice().reverse();
+    const detail = dayRows.map(d => byDay[d]).filter(r => r && moved(r)).map(r => Object.assign({}, r, { label: fmtDateShort(r.key), sub: WEEK[new Date(r.key + 'T12:00:00Z').getUTCDay()] }));
+
+    const html = notes + miniHtml + goals + charts + hours + middle +
+      dashPanel('Por fonte', dashTable('Fonte', srcRows)) +
+      dashPanel('Por nicho', dashTable('Nicho', nicheRows)) +
+      dashPanel('Por conta', dashTable('Conta', accRows.filter(moved).sort(byCost))) +
+      dashPanel('Campanhas', dashTable('Campanha', shownCamps, { sort: sortCol[0], noTotal: shownCamps.length < campRows.length }) + (campRows.length > 15 ? '<button type="button" class="select-all-btn" data-dash-more style="margin:10px 18px 14px;">' + (dashAllCamps ? 'Mostrar só 15' : 'Ver todas as ' + campRows.length) + '</button>' : ''), campRows.length + ' com movimento') +
+      dashPanel('Detalhe por dia', dashTable('Dia', detail), dates.length >= 2 ? periodLabelOf(period) : 'últimos 14 dias');
+    if (html === dashBoxHtml) return;
+    const typing = document.activeElement && box.contains(document.activeElement) && document.activeElement.matches('input');
+    if (typing) return;
+    const scrolls = Array.from(box.querySelectorAll('.table-scroll')).map(e => e.scrollLeft);
+    box.innerHTML = dashBoxHtml = html;
+    box.querySelectorAll('.table-scroll').forEach((e, i) => { e.scrollLeft = scrolls[i] || 0; });
+    box.querySelectorAll('[data-dash-sort]').forEach(th => th.addEventListener('click', () => { dashSort = th.dataset.dashSort; renderDashAll(); }));
+    const more = box.querySelector('[data-dash-more]'); if (more) more.addEventListener('click', () => { dashAllCamps = !dashAllCamps; renderDashAll(); });
+    box.querySelectorAll('[data-dash-goal]').forEach(inp => inp.addEventListener('change', () => { savePref(inp.dataset.dashGoal, inp.value); inp.blur(); renderDashAll(); }));
   }
 
   function renderTabs(){
