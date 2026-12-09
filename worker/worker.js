@@ -1529,12 +1529,12 @@ async function pushTargets(env, type, onlyId) {
   return out;
 }
 
-async function sendPush(env, title, text, type, onlyId, soundType) {
+async function sendPush(env, title, text, type, onlyId, soundType, play) {
   const targets = await pushTargets(env, type || "test", onlyId);
   if (!targets.length) return { ok: false, error: "not_configured" };
   const results = await Promise.all(targets.map(async (t) => {
     try {
-      const resp = await fetch(t.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, text, sound: t.sounds[soundType || type] || undefined }) });
+      const resp = await fetch(t.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, text, sound: (typeof play === "string" ? play : t.sounds[soundType || type]) || undefined }) });
       return { id: t.id, ok: resp.ok, status: resp.status };
     } catch (e) { return { id: t.id, ok: false, error: "network" }; }
   }));
@@ -4950,7 +4950,7 @@ async function handleRequest(request, env) {
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
-      const r = await sendPush(env, "Teste do aviso", "Se você viu isso, o aviso do RASTRO está funcionando.", "test", String((body && body.id) || "-"), PUSH_TYPES.includes(body && body.sound) ? body.sound : undefined);
+      const r = await sendPush(env, "Teste do aviso", "Se você viu isso, o aviso do RASTRO está funcionando.", "test", String((body && body.id) || "-"), PUSH_TYPES.includes(body && body.sound) ? body.sound : undefined, body && typeof body.play === "string" && body.play.length <= 60 ? body.play : undefined);
       return json(r, 200, origin);
     }
 
