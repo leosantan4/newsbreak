@@ -1454,7 +1454,7 @@ async function triggerSync(env) {
   return { ok: true };
 }
 
-// ---- Push alerts for rejected ads (Pushcut). Inert unless the secret PUSHCUT_URL is set on the Worker. ----
+// ---- Push alerts for rejected ads (Pushcut). Inert until someone is added in Notificações. ----
 function pushReason(txt) {
   const raw = String(txt || "").trim();
   const t = raw.toLowerCase();
@@ -1487,7 +1487,7 @@ function rejectedActiveAds(data) {
   return out;
 }
 
-// ---- Push recipients: the server default (secret PUSHCUT_URL) + people who paste their own Pushcut URL in the app. ----
+// ---- Push recipients: only people added in Notificações (each pastes their own Pushcut URL). The old server default is no longer used. ----
 const PUSH_TYPES = ["rejections", "rules", "balance", "sales", "session"];
 // A different Pushcut sound for each type, so the phone says what happened. "" = leave whatever is set inside the Pushcut app.
 const PUSH_SOUND_DEFAULT = { sales: "jobDone", rejections: "problem", rules: "question", balance: "loud", session: "subtle" };
@@ -1498,10 +1498,6 @@ function soundsOf(saved) {
   const okName = (v) => typeof v === "string" && (PUSH_SOUND_OPTIONS.includes(v) || (v.trim().length > 0 && v.length <= 60));
   for (const t of PUSH_TYPES) out[t] = saved && okName(saved[t]) ? saved[t] : PUSH_SOUND_DEFAULT[t];
   return out;
-}
-// The server default recipient (secret PUSHCUT_URL) has no entry in push_recipients, so its sounds live in their own key.
-async function loadDefaultSounds(env) {
-  try { return JSON.parse((await env.COSTS_KV.get("push_default_sounds")) || "{}"); } catch { return {}; }
 }
 async function loadRecipients(env) {
   const raw = await env.COSTS_KV.get("push_recipients");
@@ -1524,15 +1520,9 @@ function recipientWants(r, type) {
   const t = r.types || {};
   return type === "test" ? true : t[type] !== false;
 }
-// The server default can be turned into a normal user (same address, copied on the server). While that user exists the default stays out, so nobody gets it twice.
-function rootIsUser(env, recs) {
-  return !!env.PUSHCUT_URL && recs.some((r) => r.url === env.PUSHCUT_URL);
-}
 async function pushTargets(env, type, onlyId) {
   const out = [];
-  const recs = await loadRecipients(env);
-  if (env.PUSHCUT_URL && !rootIsUser(env, recs) && (!onlyId || onlyId === "default")) out.push({ id: "default", url: env.PUSHCUT_URL, sounds: soundsOf(await loadDefaultSounds(env)) });
-  for (const r of recs) {
+  for (const r of await loadRecipients(env)) {
     if (onlyId) { if (r.id === onlyId) out.push({ id: r.id, url: r.url, sounds: soundsOf(r.sounds) }); }
     else if (recipientWants(r, type)) out.push({ id: r.id, url: r.url, sounds: soundsOf(r.sounds) });
   }
@@ -4920,7 +4910,7 @@ async function handleRequest(request, env) {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       const recs = await loadRecipients(env);
-      return json({ serverDefault: !!env.PUSHCUT_URL && !rootIsUser(env, recs), defaultSounds: soundsOf(await loadDefaultSounds(env)), recipients: recs.map((r) => ({ id: r.id, name: r.name, urlMasked: maskPushUrl(r.url), enabled: r.enabled !== false, types: { rejections: (r.types || {}).rejections !== false, rules: (r.types || {}).rules !== false, balance: (r.types || {}).balance !== false, sales: (r.types || {}).sales !== false, session: (r.types || {}).session !== false }, sounds: soundsOf(r.sounds), createdAt: r.createdAt })) }, 200, origin);
+      return json({ recipients: recs.map((r) => ({ id: r.id, name: r.name, urlMasked: maskPushUrl(r.url), enabled: r.enabled !== false, types: { rejections: (r.types || {}).rejections !== false, rules: (r.types || {}).rules !== false, balance: (r.types || {}).balance !== false, sales: (r.types || {}).sales !== false, session: (r.types || {}).session !== false }, sounds: soundsOf(r.sounds), createdAt: r.createdAt })) }, 200, origin);
     }
 
     if (url.pathname === "/push/recipients" && request.method === "POST") {
@@ -4928,21 +4918,6 @@ async function handleRequest(request, env) {
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
-      if (body && body.id === "default" && body.adopt) {
-        const who = String(body.name || "").trim().slice(0, 60);
-        if (!who) return json({ error: "name_required" }, 400, origin);
-        const list = await loadRecipients(env);
-        if (env.PUSHCUT_URL && !rootIsUser(env, list)) {
-          list.push({ id: crypto.randomUUID(), name: who, url: env.PUSHCUT_URL, enabled: true, types: Object.fromEntries(PUSH_TYPES.map((t) => [t, true])), sounds: soundsOf(await loadDefaultSounds(env)), createdAt: Date.now() });
-          await env.COSTS_KV.put("push_recipients", JSON.stringify(list));
-        }
-        return json({ ok: true }, 200, origin);
-      }
-      // Server default recipient: otherwise only its sounds can be changed.
-      if (body && body.id === "default") {
-        await env.COSTS_KV.put("push_default_sounds", JSON.stringify(soundsOf(body.sounds)));
-        return json({ ok: true }, 200, origin);
-      }
       const recs = await loadRecipients(env);
       const idx = body && body.id ? recs.findIndex((r) => r.id === body.id) : -1;
       const name = String((body && body.name) || "").trim().slice(0, 60);
@@ -4975,7 +4950,7 @@ async function handleRequest(request, env) {
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
-      const r = await sendPush(env, "Teste do aviso", "Se você viu isso, o aviso do RASTRO está funcionando.", "test", String((body && body.id) || "default"), PUSH_TYPES.includes(body && body.sound) ? body.sound : undefined);
+      const r = await sendPush(env, "Teste do aviso", "Se você viu isso, o aviso do RASTRO está funcionando.", "test", String((body && body.id) || "-"), PUSH_TYPES.includes(body && body.sound) ? body.sound : undefined);
       return json(r, 200, origin);
     }
 

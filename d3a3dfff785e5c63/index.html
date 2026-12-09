@@ -7163,7 +7163,7 @@
       const msg = document.getElementById('pushTestMsg'); msg.textContent = 'Enviando…';
       fetch('https://newbreak-costs-api.prof-leosantana.workers.dev/push-test', { method: 'POST', headers: { 'X-Access-Key': COSTS_API_KEY } })
         .then(r => r.json())
-        .then(j => { msg.textContent = j.ok ? 'Enviado! Confira o celular.' : (j.error === 'not_configured' ? 'Ainda não configurado: falta cadastrar o endereço do Pushcut no servidor.' : 'O Pushcut recusou o envio (status ' + (j.status || '?') + '). Confira o endereço cadastrado.'); })
+        .then(j => { msg.textContent = j.ok ? 'Enviado! Confira o celular.' : (j.error === 'not_configured' ? 'Ninguém cadastrado: adicione seu endereço do Pushcut em Notificações.' : 'O Pushcut recusou o envio (status ' + (j.status || '?') + '). Confira o endereço cadastrado.'); })
         .catch(() => { msg.textContent = 'Sem conexão com o servidor.'; });
     });
     const nb = document.getElementById('enableNotifBtn');
@@ -7430,7 +7430,7 @@
 
   // ---------- Notificações (destinatários do Pushcut) ----------
   const NOTIF_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/push';
-  let notifData = { serverDefault: false, recipients: [] }, notifLoaded = false;
+  let notifData = { recipients: [] }, notifLoaded = false;
   function notifApi(path, method, body){
     return fetch(NOTIF_API + path, { method: method || 'GET', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: body ? JSON.stringify(body) : undefined })
       .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || 'falhou'); return j; }));
@@ -7455,12 +7455,10 @@
       NOTIF_SOUNDS.map(([v, n]) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + n + '</option>').join('') +
       '<option value="__custom">Meu som (digitar o nome)…</option>';
   }
-  // One line per type: receive it (not for the server default, which gets everything), its sound, and hear it on the phone.
+  // One line per type: receive it, its sound, and hear it on the phone.
   function notifTypeRows(id, types, sounds){
     return '<div class="notif-grid">' + NOTIF_TYPES.map(([t, label]) =>
-      '<div class="notif-line">' + (types
-        ? '<label class="notif-type"><input type="checkbox" data-notif-type="' + t + '" data-id="' + ccEsc(id) + '"' + (types[t] !== false ? ' checked' : '') + '> ' + label + '</label>'
-        : '<span class="notif-type">' + label + '</span>') +
+      '<div class="notif-line"><label class="notif-type"><input type="checkbox" data-notif-type="' + t + '" data-id="' + ccEsc(id) + '"' + ((types || {})[t] !== false ? ' checked' : '') + '> ' + label + '</label>' +
       '<select data-notif-sound="' + t + '" data-id="' + ccEsc(id) + '" aria-label="Som: ' + label + '">' + notifSoundOptions((sounds || {})[t]) + '</select>' +
       '<button type="button" class="notif-play" data-notif-test="' + ccEsc(id) + '" data-sound="' + t + '" title="Tocar no celular">▶</button></div>').join('') + '</div>';
   }
@@ -7468,7 +7466,6 @@
     const el = document.getElementById('notifList');
     if (!el) return;
     const rows = [];
-    if (notifData.serverDefault) rows.push('<div class="notif-row"><div><div class="rule-name">Aviso padrão do servidor</div><div class="rule-line">Configurado na Cloudflare (recebe tudo).</div></div><div class="rule-actions"><span class="cell-muted notif-res" data-res="default"></span><button type="button" data-notif-adopt>Virar usuário</button><button type="button" data-notif-test="default">Enviar teste</button></div>' + (notifData.defaultSounds ? notifTypeRows('default', null, notifData.defaultSounds) : '') + '</div>');
     notifData.recipients.forEach(r => rows.push(
       '<div class="notif-row' + (r.enabled ? '' : ' off') + '"><div>' +
       '<div class="rule-name">' + ccEsc(r.name) + '</div>' +
@@ -7489,14 +7486,8 @@
         value = String((await uiPrompt('Nome do som, igual aparece no app Pushcut', '')) || '').trim().slice(0, 60);
         if (!value) { renderNotifs(); return; }
       }
-      const id = c.dataset.id, r = id === 'default' ? null : notifData.recipients.find(x => x.id === id);
-      const before = (r ? r.sounds : notifData.defaultSounds) || {};
-      const sounds = { ...before, [c.dataset.notifSound]: value };
-      (r ? save(id, { sounds }) : notifApi('/recipients', 'POST', { id, sounds }).then(loadNotifs)).catch(() => { c.value = before[c.dataset.notifSound]; });
-    }));
-    el.querySelectorAll('[data-notif-adopt]').forEach(b => b.addEventListener('click', async () => {
-      const name = String((await uiPrompt('Seu nome', '')) || '').trim();
-      if (name) notifApi('/recipients', 'POST', { id: 'default', adopt: true, name }).then(loadNotifs).catch(e => uiAlert(notifErrorText(e.message)));
+      const id = c.dataset.id, before = (notifData.recipients.find(x => x.id === id) || {}).sounds || {};
+      save(id, { sounds: { ...before, [c.dataset.notifSound]: value } }).catch(() => { c.value = before[c.dataset.notifSound]; });
     }));
     el.querySelectorAll('[data-notif-del]').forEach(b => b.addEventListener('click', async () => {
       const r = notifData.recipients.find(x => x.id === b.dataset.notifDel);
