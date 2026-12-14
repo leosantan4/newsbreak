@@ -557,13 +557,14 @@ async function rtMirrorDay(env, m, day, fresh) {
   try { hit = JSON.parse((await env.COSTS_KV.get(ck)) || "null"); } catch { /* ignore a broken entry */ }
   if (hit && Date.now() - hit.ts <= fresh) return { hit };
   try {
-    rtMirrorBusy[day] = rtMirrorBusy[day] || (async () => {
+    const busy = (env.__pid || "") + "|" + day;
+    rtMirrorBusy[busy] = rtMirrorBusy[busy] || (async () => {
       const rows = await rtMirrorReport(m, day, day, "sub1");
       const got = { ts: Date.now(), rows: rows.filter((r) => /^\d{3,25}$/.test(String(r.key)) && (r.purchases || r.revenue)).map((r) => [String(r.key), Number(r.purchases) || 0, Number(r.revenue) || 0]) };
       await env.COSTS_KV.put(ck, JSON.stringify(got), { expirationTtl: 3456000 });
       return got;
-    })().finally(() => { delete rtMirrorBusy[day]; });
-    return { hit: await rtMirrorBusy[day], asked: true };
+    })().finally(() => { delete rtMirrorBusy[busy]; });
+    return { hit: await rtMirrorBusy[busy], asked: true };
   } catch (e) { return { hit, asked: true, error: String((e && e.message) || e).slice(0, 80) }; }
 }
 async function rtMirrorDays(env, m, from, to) {
@@ -2257,7 +2258,7 @@ async function computeMgidSites(env, from, to, connId, campaignId, fast) {
 
 // ---- MGID: criar campanha (imagens da galeria -> media library, campanha, anúncios = teasers) ----
 function mgOkLibUrl(u) {
-  try { const x = new URL(String(u)); return x.protocol === "https:" && /\.workers\.dev$/.test(x.hostname) && /^\/library\/[^\/]{1,120}\/file$/.test(x.pathname); } catch { return false; }
+  try { const x = new URL(String(u)); return x.protocol === "https:" && /\.workers\.dev$/.test(x.hostname) && /^(\/p\/[a-z0-9-]+)?\/library\/[^\/]{1,120}\/file$/.test(x.pathname); } catch { return false; }
 }
 function mgIdOf(r) { const v = r && (r.id != null ? r.id : (r.data && r.data.id)); return v != null ? String(v) : ""; }
 // one teaser at a time; a failure of one does not stop the others (the caller shows which ones failed and can retry only those)
@@ -3170,12 +3171,8 @@ function fileResponse(range, bytes, headers) {
   return new Response(bytes.slice(start, end + 1), { status: 206, headers: { ...h, "Content-Range": `bytes ${start}-${end}/${size}` } });
 }
 
-export default {
-  // Cron (every minute): keeps the live campaigns snapshot warm, so the page never waits on a cold read.
-  async scheduled(event, env, ctx) {
-    // the old */30 trigger on this Worker never had a handler; only the every-minute one does the work
-    if (event && event.cron && event.cron !== "* * * * *") return;
-    ctx.waitUntil((async () => {
+// one pass of the every-minute work, for whatever project this env belongs to
+async function runCycle(event, env) {
       const started = Date.now();
       let note = "ok";
       try {
@@ -3208,9 +3205,175 @@ export default {
       try { const tr = await runTaboolaRules(env); if (tr && tr.ran) note += "; tb_regras_eval:" + tr.evaluated + " tb_acoes:" + tr.actions; } catch (e) { note += "; tb_regras_erro:" + String((e && e.message) || e).slice(0, 120); }
       try { const mr = await runMgidRules(env); if (mr && mr.ran) note += "; mg_regras_eval:" + mr.evaluated + " mg_acoes:" + mr.actions; } catch (e) { note += "; mg_regras_erro:" + String((e && e.message) || e).slice(0, 120); }
       await env.COSTS_KV.put("cron_heartbeat", JSON.stringify({ at: started, ms: Date.now() - started, note }));
-    })());
+}
+
+// ---- Login and projects. Only on a server with LOGIN_HUB set; without it none of this runs. ----
+// Every project sees only its own data: "main" is this storage as it always was, "pareto" is PARETO's own storage,
+// and every new project lives under "proj:<id>:". A request to /p/<id>/... runs the same code as always, with an env that
+// can reach that project and nothing else (keys and tokens kept on the server belong to "main" only).
+const AUTH_DAYS = 30;
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const utf8 = (s) => new TextEncoder().encode(s);
+async function sha256Hex(t) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(t)))].map((b) => b.toString(16).padStart(2, "0")).join(""); }
+async function passHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", utf8(password), "PBKDF2", false, ["deriveBits"]);
+  return b64u(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unb64u(salt), iterations: 100000 }, key, 256));
+}
+async function hmacText(secret, data) {
+  const key = await crypto.subtle.importKey("raw", unb64u(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64u(await crypto.subtle.sign("HMAC", key, utf8(data)));
+}
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+async function authUser(env) { try { return JSON.parse((await env.COSTS_KV.get("auth:user")) || "null"); } catch { return null; } }
+async function makeToken(user) {
+  const payload = b64u(utf8(JSON.stringify({ u: user.name, exp: Date.now() + AUTH_DAYS * 86400000 })));
+  return payload + "." + (await hmacText(user.secret, payload));
+}
+async function checkToken(env, token) {
+  const [payload, sig] = String(token || "").split(".");
+  if (!payload || !sig) return null;
+  const user = await authUser(env);
+  if (!user || !sameText(sig, await hmacText(user.secret, payload))) return null;
+  try { const d = JSON.parse(new TextDecoder().decode(unb64u(payload))); return d.exp > Date.now() ? d : null; } catch { return null; }
+}
+
+async function loadProjects(env) {
+  const raw = await env.COSTS_KV.get("auth:projects");
+  if (raw) { try { return JSON.parse(raw); } catch {} }
+  return [{ id: "main", name: "Troya" }, ...(env.PARETO_KV ? [{ id: "pareto", name: "PARETO" }] : [])];
+}
+function prefixedKV(kv, prefix) {
+  return {
+    get: (k, o) => kv.get(prefix + k, o),
+    put: (k, v, o) => kv.put(prefix + k, v, o),
+    delete: (k) => kv.delete(prefix + k),
+    getWithMetadata: (k, o) => kv.getWithMetadata(prefix + k, o),
+    list: async (o) => {
+      const r = await kv.list({ ...(o || {}), prefix: prefix + ((o && o.prefix) || "") });
+      return { ...r, keys: r.keys.map((x) => ({ ...x, name: x.name.slice(prefix.length) })) };
+    },
+  };
+}
+function projectEnv(env, id, key) {
+  if (id === "main") return Object.create(env, { ACCESS_KEY: { value: key }, __pid: { value: "main" } });
+  return { COSTS_KV: id === "pareto" ? env.PARETO_KV : prefixedKV(env.COSTS_KV, "proj:" + id + ":"), ACCESS_KEY: key, ALLOWED_ORIGIN: env.ALLOWED_ORIGIN, __pid: id };
+}
+
+async function authRoute(request, env, path) {
+  const origin = env.ALLOWED_ORIGIN, method = request.method;
+  const reply = (data, status) => json(data, status || 200, origin);
+  let body = {};
+  if (method === "POST") { try { body = (await request.json()) || {}; } catch { return reply({ error: "invalid_json" }, 400); } }
+  const user = await authUser(env);
+
+  if (path === "/auth/status" && method === "GET") return reply({ ok: true, configured: !!user });
+
+  // first password (or a new one after forgetting it): needs the activation code, which works once
+  if (path === "/auth/setup" && method === "POST") {
+    if (!env.SETUP_HASH) return reply({ error: "not_found" }, 404);
+    const h = await sha256Hex(String(body.code || "").trim());
+    if (!sameText(h, env.SETUP_HASH)) return reply({ error: "codigo_invalido" }, 403);
+    if ((await env.COSTS_KV.get("auth:setup_used")) === h) return reply({ error: "codigo_usado" }, 409);
+    const name = String(body.user || "").trim().slice(0, 60), password = String(body.password || "");
+    if (!name) return reply({ error: "usuario_obrigatorio" }, 400);
+    if (password.length < 8) return reply({ error: "senha_curta" }, 400);
+    const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const next = { name, salt, hash: await passHash(password, salt), secret: b64u(crypto.getRandomValues(new Uint8Array(32))), createdAt: Date.now() };
+    await env.COSTS_KV.put("auth:user", JSON.stringify(next));
+    await env.COSTS_KV.put("auth:setup_used", h);
+    return reply({ ok: true, token: await makeToken(next), user: name, projects: await loadProjects(env) });
+  }
+
+  if (path === "/auth/login" && method === "POST") {
+    const failKey = "auth:fail:" + (request.headers.get("CF-Connecting-IP") || "?");
+    const fails = Number(await env.COSTS_KV.get(failKey)) || 0;
+    if (fails >= 8) return reply({ error: "muitas_tentativas" }, 429);
+    const name = String(body.user || "").trim().toLowerCase();
+    const ok = !!user && name === user.name.toLowerCase() && sameText(await passHash(String(body.password || ""), user.salt), user.hash);
+    if (!ok) { await env.COSTS_KV.put(failKey, String(fails + 1), { expirationTtl: 900 }); return reply({ error: "login_invalido" }, 401); }
+    return reply({ ok: true, token: await makeToken(user), user: user.name, projects: await loadProjects(env) });
+  }
+
+  if (!(await checkToken(env, request.headers.get("X-Access-Key")))) return reply({ error: "unauthorized" }, 401);
+  if (path === "/auth/projects" && method === "GET") return reply({ ok: true, projects: await loadProjects(env) });
+
+  if ((path === "/auth/projects" || path === "/auth/projects/rename") && method === "POST") {
+    const list = await loadProjects(env);
+    const name = String(body.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!name) return reply({ error: "nome_obrigatorio" }, 400);
+    const taken = (skip) => list.some((p) => p.id !== skip && p.name.toLowerCase() === name.toLowerCase());
+    if (path.endsWith("/rename")) {
+      const p = list.find((x) => x.id === body.id);
+      if (!p) return reply({ error: "projeto_inexistente" }, 404);
+      if (taken(p.id)) return reply({ error: "nome_repetido" }, 409);
+      p.name = name;
+      await env.COSTS_KV.put("auth:projects", JSON.stringify(list));
+      return reply({ ok: true, project: p, projects: list });
+    }
+    if (taken()) return reply({ error: "nome_repetido" }, 409);
+    if (list.length >= 30) return reply({ error: "muitos_projetos" }, 400);
+    const slug = name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "projeto";
+    const id = slug + "-" + [...crypto.getRandomValues(new Uint8Array(3))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    // a new project starts with no rules: the default ones pause ad sets by themselves
+    await prefixedKV(env.COSTS_KV, "proj:" + id + ":").put("rules", "[]");
+    const project = { id, name, createdAt: Date.now() };
+    await env.COSTS_KV.put("auth:p:" + id, name);
+    list.push(project);
+    await env.COSTS_KV.put("auth:projects", JSON.stringify(list));
+    return reply({ ok: true, project, projects: list });
+  }
+  return reply({ error: "not_found" }, 404);
+}
+
+// returns null for anything that is not a login or project address: those keep working exactly as before
+async function hubRoute(request, env, ctx) {
+  const url = new URL(request.url), path = url.pathname, method = request.method, origin = env.ALLOWED_ORIGIN;
+  const isAuth = path.startsWith("/auth/");
+  const m = path.match(/^\/p\/([a-z0-9-]+)(\/.*)$/);
+  if (!isAuth && !m) return null;
+  if (method === "OPTIONS") return new Response(null, { headers: corsHeaders(origin) });
+  if (isAuth) return authRoute(request, env, path);
+  const [, pid, rest] = m;
+  // gallery files are loaded by <img> and <video>, which send no header; their ids are random
+  const openFile = method === "GET" && /^\/library\/[^/]+\/file$/.test(rest);
+  if (!openFile && !(await checkToken(env, request.headers.get("X-Access-Key")))) return json({ error: "unauthorized" }, 401, origin);
+  if (!(await loadProjects(env)).some((p) => p.id === pid) && !(await env.COSTS_KV.get("auth:p:" + pid))) return json({ error: "projeto_inexistente" }, 404, origin);
+  url.pathname = rest;
+  const key = crypto.randomUUID();
+  const inner = new Request(url.toString(), request);
+  inner.headers.set("X-Access-Key", key);
+  return withActionLog(inner, projectEnv(env, pid, key), ctx, handleRequest);
+}
+
+// The every-minute work for the projects created here. "main" runs as always; PARETO's own server keeps running PARETO's.
+async function runOtherProjects(event, env) {
+  for (const p of await loadProjects(env)) {
+    if (p.id === "main" || p.id === "pareto") continue;
+    const penv = projectEnv(env, p.id, crypto.randomUUID());
+    if (!(await penv.COSTS_KV.get("custom_accounts")) && !(await penv.COSTS_KV.get("connections"))) continue; // nothing to watch yet
+    try { await runCycle(event, penv); } catch { /* one project failing never stops the others */ }
+  }
+}
+
+export default {
+  // Cron (every minute): keeps the live campaigns snapshot warm, so the page never waits on a cold read.
+  async scheduled(event, env, ctx) {
+    // the old */30 trigger on this Worker never had a handler; only the every-minute one does the work
+    if (event && event.cron && event.cron !== "* * * * *") return;
+    ctx.waitUntil(runCycle(event, env));
+    if (env.LOGIN_HUB) ctx.waitUntil(runOtherProjects(event, env));
   },
   async fetch(request, env, ctx) {
+    if (env.LOGIN_HUB) {
+      const hubbed = await hubRoute(request, env, ctx);
+      if (hubbed) return hubbed;
+    }
     return withActionLog(request, env, ctx, handleRequest);
   },
 };
