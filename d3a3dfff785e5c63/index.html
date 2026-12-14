@@ -9606,6 +9606,44 @@
   document.getElementById('deletePastaBtn').addEventListener('click', deleteGalleryFolder);
   initGalleryMarquee();
 
+  // ---------- Shift+clique marca o intervalo (campanhas, conjuntos, anúncios, MGID, rejeições, regras) ----------
+  let rangeAnchor = null;
+  const setMany = (set, ids, on) => ids.forEach(id => { if (on) set.add(id); else set.delete(id); });
+  const RANGE_LISTS = [
+    ['data-ct-check', (ids, on) => { setMany(ctSel[campTab], ids, on); renderCampanhas(); }],
+    ['data-mg-check', (ids, on) => { setMany(mgSelSet(), ids, on); mgSelSync(); }],
+    ['data-rej-check', (ids, on) => { setMany(rejSelected, ids, on); renderRejeicoes(); }],
+    ['data-rule-pick', (ids, on) => { setMany(rulesSel, ids, on); renderRegras(); }],
+  ];
+  function rangeHit(e){
+    const row = e.target.closest && e.target.closest('tr, .rej-row, .rule-row');
+    if (!row) return null;
+    for (const [attr, apply] of RANGE_LISTS) {
+      const box = row.querySelector('[' + attr + ']');
+      if (!box) continue;
+      if (e.target === box) return { attr, apply, box, onBox: true };
+      // switches, fields and buttons keep doing only their own job; with Shift, the name selects instead of opening
+      const ctl = e.target.closest('button, label, input, select, textarea, a');
+      if (ctl && !(e.shiftKey && ctl.matches('[data-ct-open]'))) return null;
+      return { attr, apply, box, onBox: false };
+    }
+    return null;
+  }
+  document.addEventListener('mousedown', (e) => { if (e.shiftKey && rangeHit(e)) e.preventDefault(); }, true); // no text highlight
+  document.addEventListener('click', (e) => {
+    const hit = rangeHit(e);
+    if (!hit) return;
+    const key = hit.box.getAttribute(hit.attr);
+    const from = rangeAnchor && rangeAnchor.attr === hit.attr ? rangeAnchor.key : null;
+    rangeAnchor = { attr: hit.attr, key };
+    if (!e.shiftKey) return;
+    const keys = [...document.querySelectorAll('[' + hit.attr + ']')].filter(b => b.offsetParent !== null && !b.disabled).map(b => b.getAttribute(hit.attr));
+    const a = keys.indexOf(from), b = keys.indexOf(key);
+    const ids = a < 0 || b < 0 ? [key] : keys.slice(Math.min(a, b), Math.max(a, b) + 1);
+    if (hit.onBox) { const on = hit.box.checked; setTimeout(() => hit.apply(ids, on), 0); } // after the box's own change
+    else { e.preventDefault(); e.stopPropagation(); hit.apply(ids, true); }
+  }, true);
+
   // ---- envio: fila com nome editável, progresso por arquivo e total ----
   let upQueue = [], upFolder = null, upBusy = false, upBatch = null;
   const upEl = (id) => document.getElementById(id);
