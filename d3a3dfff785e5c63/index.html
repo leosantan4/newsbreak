@@ -285,7 +285,9 @@
   .select-all-btn{border:1px solid var(--line); background:var(--surface-raised); color:var(--ink); font:inherit; font-weight:500; font-size:11.5px; padding:6px 13px; border-radius:var(--radius-xs); cursor:pointer; flex:none; white-space:nowrap;}
   .select-all-btn:hover{border-color:var(--accent);}
   .rej-toolbar{display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px;}
-  .rej-bulk{display:flex; align-items:center; gap:10px; font-size:13px; font-weight:500;}
+  .rej-bulk{display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; font-weight:500;}
+  .rej-bulk[hidden]{display:none;}
+  .rej-bulk button:disabled{opacity:.45; cursor:not-allowed;}
   .rej-edit-btn{border:none; background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:600; font-size:12.5px; padding:8px 14px; border-radius:var(--radius-sm); cursor:pointer;}
   .rej-row{display:grid; grid-template-columns:24px 64px minmax(0,1fr); gap:14px; align-items:start; padding:14px 18px; border-top:1px solid var(--line);}
   .rej-row.ign{opacity:.5;}
@@ -2945,6 +2947,8 @@
             <div class="rej-bulk" id="rejBulk" hidden>
               <span id="rejSelCount"></span>
               <button type="button" class="select-all-btn" id="rejSelAllBtn"></button>
+              <button type="button" class="select-all-btn" id="rejPauseBtn" title="Pausar na NewsBreak todos os anúncios selecionados">Pausar selecionados</button>
+              <button type="button" class="select-all-btn danger" id="rejDelBtn" title="Excluir na NewsBreak todos os anúncios selecionados (não dá pra desfazer)">Excluir selecionados</button>
               <button type="button" class="select-all-btn" id="rejIgnBtn" title="Não notificar mais sobre os selecionados">Ignorar selecionados</button>
               <button type="button" class="rej-edit-btn" id="rejEditBtn">Editar selecionados</button>
             </div>
@@ -8009,7 +8013,7 @@
   let rejSelected = new Set();
   let rejPickIds = [];
   let rejPickFull = false;
-  let rejBusy = false;
+  let rejBusy = false, rejPausing = false;
 
   // Short, plain reason for the list ("uso de celebridade"); full NewsBreak text goes in the tooltip.
   function rejReason(txt){
@@ -8150,6 +8154,8 @@
     }));
     const selVis = vis.filter(a => rejSelected.has(a.id)).length;
     document.getElementById('rejIgnBtn').disabled = !selVis;
+    document.getElementById('rejPauseBtn').disabled = !selVis || rejPausing;
+    document.getElementById('rejDelBtn').disabled = !selVis || rejPausing;
     document.getElementById('rejBulk').hidden = !vis.length;
     document.getElementById('rejSelCount').textContent = selVis + ' selecionado' + (selVis === 1 ? '' : 's');
     document.getElementById('rejSelAllBtn').textContent = selVis === vis.length ? 'Desmarcar todos' : 'Marcar todos (' + vis.length + ')';
@@ -8158,6 +8164,26 @@
 
   document.getElementById('rejRefreshBtn').addEventListener('click', () => loadRejeicoes());
   document.getElementById('rejIgnBtn').addEventListener('click', () => { const ids = rejVisible().filter(a => rejSelected.has(a.id)).map(a => a.id); if (ids.length) setRejIgnored(ids, true); });
+  // bulk pause / delete of the ticked ads; delete goes through the same typed confirmation as everywhere else
+  document.getElementById('rejPauseBtn').addEventListener('click', async () => {
+    const ads = rejVisible().filter(a => rejSelected.has(a.id)), btn = document.getElementById('rejPauseBtn');
+    if (!ads.length || rejPausing) return;
+    if (!await uiConfirm('Pausar ' + (ads.length === 1 ? 'o anúncio selecionado' : 'os ' + ads.length + ' anúncios selecionados') + ' na NewsBreak?')) return;
+    const failed = []; rejPausing = true; renderRejeicoes();
+    for (let i = 0; i < ads.length; i++) {
+      btn.textContent = 'Pausando ' + (i + 1) + '/' + ads.length + '…';
+      try { await setEntityStatus(ads[i].accountKey, 'ad', ads[i].id, 'OFF'); rejSelected.delete(ads[i].id); }
+      catch (e) { failed.push(ads[i].name + ' · ' + ads[i].adAccountName); }
+    }
+    try { await loadLiveCampanhas(); } catch (e) { /* the list refreshes on the next cycle */ }
+    rejPausing = false; btn.textContent = 'Pausar selecionados';
+    rejRecompute(); renderRejeicoes();
+    if (failed.length) uiAlert((ads.length - failed.length) + ' de ' + ads.length + ' pausados. Não consegui pausar (continuam selecionados): ' + failed.join(', '));
+  });
+  document.getElementById('rejDelBtn').addEventListener('click', () => {
+    const ads = rejVisible().filter(a => rejSelected.has(a.id));
+    if (ads.length) ctOpenDelete(ads.map(a => ({ accountKey: a.accountKey, type: 'ad', id: a.id, name: a.name + ' · ' + a.adAccountName })));
+  });
   document.getElementById('rejSelAllBtn').addEventListener('click', () => {
     const vis = rejVisible();
     const all = vis.every(a => rejSelected.has(a.id));
