@@ -3611,7 +3611,23 @@
   function mgErrText(j){
     const m = { conversion_tracking_required: 'Falta o rastreamento: escolha o evento de Compra (Purchase) na seção Rastreamento.', invalid_conversion_tracking: 'Rastreamento inválido: escolha de novo o evento de Compra.', limits_unreadable: 'Não consegui ler o limite atual da campanha, então não mexi (para não apagar o limite total).', limit_is_clicks: 'Essa campanha limita por cliques, não por orçamento.', invalid_teasers: 'Algum anúncio está sem headline ou com imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_countries: 'Escolha pelo menos um país.', invalid_name: 'Nome da campanha inválido.', invalid_tracking: 'UTMs longos demais.', invalid_languages: 'Idiomas inválidos.', bidding_unreadable: 'Não consegui ler o lance atual da campanha, então não mexi.', invalid_budget: 'Orçamento inválido.', invalid_cpc: 'CPC inválido.', connection_not_found: 'Essa conta do MGID não está mais conectada.' };
     const d = String(j.detail || '').replace(/^mgid \S+ -> /, '');
-    return m[j.error] || (j.error === 'mgid_failed' ? 'O MGID não aceitou' + (d ? ': ' + d : '.') : friendlyError(j.error || 'falhou'));
+    return m[j.error] || (j.error === 'mgid_failed' ? mgPlainError(d) : friendlyError(j.error || 'falhou'));
+  }
+  // MGID answers with codes and English; say what is wrong and what to do
+  function mgPlainError(d){
+    const t = String(d || '');
+    const x = t.match(/at least (\d+)x your tCPA/i);
+    if (x) return 'O orçamento diário está baixo: o MGID exige pelo menos ' + x[1] + ' vezes o CPA alvo. Aumente o orçamento ou baixe o CPA.';
+    if (/\b(401|403)\b|unauthor|forbidden|invalid token/i.test(t)) return 'O MGID recusou o acesso. Confira o token da conta em Integrações.';
+    if (/\b429\b|too many/i.test(t)) return 'O MGID pediu pra esperar. Tente de novo em 1 minuto.';
+    if (/\b5\d\d\b|timeout|timed out/i.test(t)) return 'O MGID não respondeu agora. Tente de novo em alguns minutos.';
+    const field = t.match(/\{\s*"([^"]+)"\s*:\s*\[\s*"([^"]*)/);
+    if (field) {
+      const names = [[/dailyLimit|limit|budget/i, 'o orçamento diário'], [/price|bid|cpa|cpc/i, 'o CPA / lance'], [/name/i, 'o nome'], [/url|link/i, 'o link'], [/title|headline/i, 'o título'], [/image/i, 'a imagem'], [/description|text/i, 'a descrição'], [/countr|geo|region/i, 'os países'], [/language/i, 'os idiomas'], [/date|schedule|start|end/i, 'as datas'], [/conversion|sensor|event/i, 'o evento de conversão']];
+      const hit = names.find(n => n[0].test(field[1]));
+      return 'O MGID não aceitou ' + (hit ? hit[1] : 'o campo "' + field[1] + '"') + '. O que ele disse: ' + field[2];
+    }
+    return 'O MGID não aceitou' + (t ? ': ' + t : '.');
   }
   function mgRefresh(){ Object.keys(mgCache).forEach(k => { if (mgCache[k]) mgCache[k].at = 0; }); renderSourcePanels(); }
   const MG_CPC = c => c == null ? '–' : '$' + c.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -4080,7 +4096,7 @@
       step(1, 'Nicho', 'escolha o nicho — define o link e as imagens da galeria', nichePills) +
       step(2, 'Conta', 'conta do MGID que vai rodar a campanha', '<div class="form-grid"><div class="form-field span2">' + connSel + connPick + '</div>' + linkLine + '</div>') +
       step(3, 'Orçamento', 'quanto gastar por dia', '<div class="form-grid">' +
-        '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"></div><div></div>' +
+        '<div class="form-field"><label>Orçamento diário (USD)</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"><small id="mgcMinHint"></small></div><div></div>' +
         '</div>') +
       step(4, 'Cronograma', '<button type="button" class="mgc-chev" data-mgc-crono title="' + (mgc.cronoOpen ? 'Recolher' : 'Abrir') + '">' + (mgc.cronoOpen ? '▴' : '▾') + '</button>', !mgc.cronoOpen ? '' :
         '<div class="mgc-crono"><div class="mgc-ch">Selecione quando exibir anúncios</div>' +
@@ -4121,6 +4137,15 @@
       row('Rastreamento', mgcTrkLabel()) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos')) +
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
+    const mn = mgcMin(), hint = document.getElementById('mgcMinHint');
+    if (hint) { hint.textContent = mn ? 'Mínimo com CPA de US$ ' + mn.price + ': US$ ' + mn.min + ' por dia.' : ''; hint.style.color = mn && mn.low ? 'var(--bad)' : 'var(--muted)'; }
+    if (mn && mn.low) {
+      el.insertAdjacentHTML('beforeend', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"><button type="button" class="pill active" data-mgc-fix="budget">Usar orçamento US$ ' + mn.min + '</button>' +
+        (mn.cpa > 0 ? '<button type="button" class="pill" data-mgc-fix="price">Usar CPA US$ ' + mn.cpa + '</button>' : '') + '</div>');
+      el.querySelectorAll('[data-mgc-fix]').forEach(b => b.addEventListener('click', () => {
+        mgc[b.dataset.mgcFix] = String(b.dataset.mgcFix === 'budget' ? mn.min : mn.cpa); mgc.msg = ''; mgc.prog = null; mgcPaint(); mgcProgPaint();
+      }));
+    }
     const sb = document.querySelector('[data-mgc-brt="start"]'), eb = document.querySelector('[data-mgc-brt="end"]');
     if (sb) sb.textContent = '';
     if (eb) eb.textContent = '';
@@ -4131,6 +4156,14 @@
     el.innerHTML = mgcHtml(); mgcBind(el); mgcSumPaint();
   }
   function mgcSay(t, bad){ mgc.msg = t || ''; mgc.msgBad = !!bad; const m = document.getElementById('mgcMsg'); if (m) { m.textContent = mgc.msg; m.style.color = bad ? 'var(--bad)' : ''; } }
+  // MGID rule for target CPA campaigns: the daily budget must be at least 5 times the target CPA
+  function mgcMin(){
+    if (mgc.strategy !== 'targetCpa') return null;
+    const price = parseFloat(mgc.price), budget = parseFloat(mgc.budget);
+    if (!(price > 0)) return null;
+    const min = Math.ceil(price * 5), cpa = budget > 0 ? Math.floor(budget / 5 * 100) / 100 : 0;
+    return { price, budget, min, cpa, low: !(budget >= min) };
+  }
   function mgcValidate(){
     mgcSync();
     if (!mgc.niche) return 'Escolha o nicho (passo 1).';
@@ -4138,6 +4171,7 @@
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
     if (!(parseFloat(mgc.budget) >= 1)) return 'Orçamento diário inválido.';
     if (!(parseFloat(mgc.price) > 0)) return 'Valor da estratégia inválido (CPA ou lance).';
+    const mn = mgcMin(); if (mn && mn.low) return 'Orçamento baixo pra esse CPA: com CPA de US$ ' + mn.price + ', o mínimo é US$ ' + mn.min + ' por dia.';
     if (!mgc.showName.trim()) return 'Preencha o Nome de exibição (passo 6): o MGID não aceita sem ele.';
     if (mgc.strategy !== 'manualBidding' && !mgc.trk.buy) return 'Rastreamento: escolha o evento de Compra (a estratégia ' + (MGC_STRAT[mgc.strategy] || MGC_STRAT.targetCpa)[0] + ' precisa dele).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
@@ -7516,6 +7550,8 @@
     if (add) add.addEventListener('click', () => {
       const out = el.querySelector('#connAddRes'), name = el.querySelector('#connName').value.trim(), cid = el.querySelector('#connId').value.trim(), sec = el.querySelector('#connSecret').value.trim(), acc = el.querySelector('#connAcc').value.trim();
       if (!name || !cid || !sec || !acc) { out.textContent = 'Preencha o nome, o Client ID, o Client Secret e o Account ID.'; return; }
+      const wrong = [['Client ID', cid, 6, 200], ['Client Secret', sec, 8, 400], ['Account ID', acc, 3, 120]].map(f => /\s/.test(f[1]) ? f[0] + ' tem um espaço no meio' : f[1].length < f[2] ? f[0] + ' está curto demais (parece incompleto)' : f[1].length > f[3] ? f[0] + ' está longo demais (colou texto a mais?)' : '').filter(Boolean);
+      if (wrong.length) { out.textContent = wrong.join('. ') + '. Copie de novo só o código.'; return; }
       out.textContent = 'Salvando…'; add.disabled = true;
       connApi('', 'POST', { tool: 'taboola', name, clientId: cid, clientSecret: sec, accountId: acc }).then(r => {
         out.textContent = 'Salva. Testando…';
