@@ -1274,6 +1274,8 @@
     <a class="nav-item" data-view="painel" href="#painel"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>Dashboard</a>
     <a class="nav-item" data-view="criar" href="#criar"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>Criar Campanha</a>
     <a class="nav-item" data-view="campanhas" href="#campanhas"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Campanhas</a>
+    <a class="nav-item" data-view="criativos" href="#criativos"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg></span>Criativos</a>
+    <a class="nav-item" data-view="ativos" href="#ativos"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span>Ativos</a>
     <div class="sidenav-group-label">Financeiro</div>
     <a class="nav-item" data-view="dre" href="#dre"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></span>DRE Mensal</a>
     <a class="nav-item" data-view="custos" href="#custos"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.1 1.6 2.8 2 2.8.8 2.8 2-1.2 2-2.8 2c-1.3 0-2.4-.5-2.9-1.5M12 6.5v11"/></svg></span>Custos Fixos</a>
@@ -1924,6 +1926,19 @@
   @media (max-width:720px){ .integ-row{grid-template-columns:1fr;} }
 
   /* ===== Seletor de fonte compartilhado ===== */
+  /* ---------- Facebook ---------- */
+  .fb-root{padding:14px 18px 18px;} .fb-root .dre-intro{padding:0; margin:8px 0;} .fb-root .integ-subhead{padding-left:0; padding-right:0;} .fb-good{color:var(--good);} .fb-bad{color:var(--bad) !important;} .fb-s{font-size:12px; margin-top:2px;} .fb-n{font-weight:500; min-width:180px; white-space:normal !important; overflow-wrap:anywhere;}
+  .fb-root .table-scroll{margin:0 -18px;} .fb-t{font-size:13px;} .fb-t th, .fb-t td{padding-left:8px; padding-right:8px;} .fb-t th:first-child, .fb-t td:first-child{padding-left:18px; text-align:left;} .fb-t th:nth-child(2), .fb-t td:nth-child(2):not(.num){text-align:left;} .fb-t th.r{text-align:right !important;} .fb-t td.num{text-align:right; white-space:nowrap;}
+  .fb-t tfoot td{font-weight:600; border-top:1px solid var(--line); padding-top:11px; padding-bottom:11px; white-space:nowrap;} .fb-left th, .fb-left td{text-align:left !important;}
+  .fb-sort{border:0; background:none; padding:0; font:inherit; color:inherit; text-transform:inherit; letter-spacing:inherit; cursor:pointer;}
+  .fb-kpis{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; margin:12px 0 16px;} .fb-kpis.fb-k4{grid-template-columns:repeat(4,minmax(0,1fr));} .fb-kpis .kpi{grid-column:auto !important;} .fb-kpis .kpi-value{font-size:20px;}
+  .fb-2{display:grid; grid-template-columns:minmax(0,1.7fr) minmax(0,1fr); gap:16px; margin-bottom:16px; align-items:start;} .fb-box{border:1px solid var(--line); border-radius:14px; padding:14px 18px; min-width:0;} .fb-box h3{margin:0 0 10px; font-size:15px; font-weight:600;}
+  .fb-chart{display:block; width:100%;} .fb-l1, .fb-l2{fill:none; stroke-width:2.2; stroke:var(--good);} .fb-l2{stroke:var(--muted); stroke-dasharray:5 4;} .fb-d1{fill:var(--good);} .fb-d2{fill:var(--muted);} .fb-legend{display:flex; gap:18px; font-size:12px; color:var(--muted);} .fb-legend i{display:inline-block; width:14px; border-top:2.5px solid var(--good); margin-right:6px; vertical-align:middle;} .fb-legend i.b{border-top:2.5px dashed var(--muted);}
+  .fb-att{display:block; width:100%; border:0; border-bottom:1px solid var(--line); background:none; color:var(--ink); font:inherit; text-align:left; padding:10px 0; cursor:pointer;} .fb-att:last-child{border:0;} .fb-att b{display:block; font-weight:500; overflow-wrap:anywhere;} .fb-att span{font-size:12.5px; color:var(--muted);}
+  .fb-fun div{display:grid; grid-template-columns:1fr auto; gap:4px; margin-bottom:14px;} .fb-fun i{grid-column:1/-1; height:10px; border-radius:4px; background:var(--ink);} .fb-fun small{grid-column:1/-1; color:var(--muted);}
+  .fb-bm{border-bottom:1px solid var(--line);} .fb-bmh{display:flex; flex-wrap:wrap; align-items:center; gap:12px; width:100%; border:0; background:none; color:var(--ink); font:inherit; text-align:left; padding:14px 0; cursor:pointer;} .fb-bmh .cell-muted{margin-left:auto; font-size:12.5px;} .fb-bmb{padding:0 0 16px 18px;} .fb-bmb .table-scroll{margin:10px 0 0;}
+  @media (max-width:1100px){ .fb-kpis{grid-template-columns:repeat(3,minmax(0,1fr));} .fb-2{grid-template-columns:minmax(0,1fr);} }
+  @media (max-width:700px){ .fb-kpis, .fb-kpis.fb-k4{grid-template-columns:1fr 1fr;} }
   .src-other-panel{display:none;}
   body[data-source-other="1"] #painelView > *:not(.dash-head):not(.source-pills):not(.src-other-panel),
   body[data-source-other="1"] #rejeicoesView > *:not(.source-pills):not(.src-other-panel),
@@ -2924,6 +2939,14 @@
         </section>
     </div>
 
+    <div id="criativosView" hidden>
+        <section class="panel"><div class="step-head"><div class="step-head-left"><span class="step-title">Criativos do Facebook</span></div><span class="step-desc">O resultado de cada anúncio, somando todas as campanhas em que ele roda.</span></div><div id="criativosBody"></div></section>
+    </div>
+
+    <div id="ativosView" hidden>
+        <section class="panel"><div class="step-head"><div class="step-head-left"><span class="step-title">Ativos do Facebook</span></div><span class="step-desc">BMs, contas, páginas, pixels e apps que a conexão enxerga.</span></div><div id="ativosBody"></div></section>
+    </div>
+
     <div id="integracoesView" hidden>
         <section class="panel">
           <div class="step-head">
@@ -3281,6 +3304,7 @@
     { key: 'adskeeper', label: 'Adskeeper', connected: false },
     { key: 'revcontent', label: 'RevContent', connected: false },
     { key: 'taboola', label: 'Taboola', connected: false },
+    { key: 'facebook', label: 'Facebook', connected: false },
     { key: 'outbrain', label: 'Outbrain', connected: false },
   ];
   // One shared "source" (fonte de tráfego) for every source-scoped screen: Dashboard, Criar Campanha, Campanhas, Rejeições, Regras.
@@ -3292,10 +3316,16 @@
   let mgidState = { configured: false, ok: false, accounts: [] };
   const MGID_STATUS_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/mgid/status';
   const SOURCE_SCOPED_VIEWS = ['painel', 'criar', 'campanhas', 'rejeicoes', 'regras'];
-  const VIEW_TITLES = { dre: 'DRE Mensal', custos: 'Custos Fixos', saldo: 'Saldo', links: 'Links das contas', galeria: 'Galeria de ads', mapa: 'Mapa de Vendas', vturb: 'VSL', log: 'Log', notificacoes: 'Notificações', integracoes: 'Integrações' };
-  function sourceDot(x){ return x.key === 'newsbreak' || (x.key === 'mgid' && mgidState.configured && mgidState.ok) ? 'on' : x.key === 'taboola' && taboolaState.configured && taboolaState.ok ? 'part' : ''; }
+  const VIEW_TITLES = { dre: 'DRE Mensal', custos: 'Custos Fixos', saldo: 'Saldo', links: 'Links das contas', galeria: 'Galeria de ads', mapa: 'Mapa de Vendas', vturb: 'VSL', log: 'Log', notificacoes: 'Notificações', integracoes: 'Integrações', criativos: 'Criativos', ativos: 'Ativos' };
+  function sourceDot(x){ return x.key === 'newsbreak' || (x.key === 'mgid' && mgidState.configured && mgidState.ok) || (x.key === 'facebook' && fbState.configured && fbState.ok) ? 'on' : x.key === 'taboola' && taboolaState.configured && taboolaState.ok ? 'part' : ''; }
   function sourcePanelText(key, what){
     const x = TRAFFIC_SOURCES.find(t => t.key === key) || { label: key };
+    if (key === 'facebook') {
+      if (!fbState.loaded) return fbState.failed ? 'Não consegui falar com o servidor para ler o Face. Atualize a página.' : 'Verificando a conexão com o Face…';
+      if (!fbState.configured) return 'O Face ainda não está conectado. A conexão é feita em Integrações > Facebook.';
+      if (!fbState.ok) return 'A conexão com o Face parou: ' + ((fbState.connections[0] || {}).error || 'confira em Integrações.');
+      return what + ' do Face ainda não está disponível: por enquanto o RASTRO só lê os dados.';
+    }
     if (key === 'mgid') {
       if (!mgidState.configured) return 'Falta conectar o MGID: cole o token e o ID do cliente em Integrações e clique em Testar.';
       if (!mgidState.ok) return 'Os dados do MGID estão salvos, mas o MGID não aceitou' + (mgidState.status ? ' (status ' + mgidState.status + ')' : '') + '. Confira o token e o ID em Integrações.';
@@ -4903,13 +4933,207 @@
   }
   // ---------- /Taboola Regras ----------
 
+  // ---------- Facebook: somente leitura (Dashboard, Campanhas, Criativos, Ativos, Rejeições). Nada aqui muda algo na Meta. ----------
+  const FB_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/meta/';
+  let fbState = { configured: false, ok: false, connections: [] };
+  let fbTab = 'camp', fbCamp = null, fbSearch = '', fbStatusF = 'all', fbAcct = '', fbSort = 'spend', fbDir = -1, fbBm = null, fbBmTab = 'accounts';
+  const fbCache = {};
+  const FB_STATUS = { ACTIVE: ['Ativa', 'act'], PAUSED: ['Pausada', ''], CAMPAIGN_PAUSED: ['Campanha pausada', ''], ADSET_PAUSED: ['Conjunto pausado', ''], IN_PROCESS: ['Processando', ''], PENDING_REVIEW: ['Em análise', ''], PREAPPROVED: ['Pré-aprovado', ''], PENDING_BILLING_INFO: ['Falta pagamento', 'warn'], WITH_ISSUES: ['Com problema', 'warn'], DISAPPROVED: ['Reprovado', 'warn'], ARCHIVED: ['Arquivada', ''], DELETED: ['Arquivada ou excluída', ''] };
+  const FB_STRATEGY = { LOWEST_COST_WITHOUT_CAP: 'Automático', LOWEST_COST_WITH_BID_CAP: 'Bid Cap', COST_CAP: 'Cost Cap', LOWEST_COST_WITH_MIN_ROAS: 'ROAS mínimo' };
+  const FB_VIEWS = ['criativos', 'ativos'];
+  function fbReady(){ return campSource === 'facebook' && fbState.configured && fbState.ok; }
+  const fbM = (v, cur) => v == null || !isFinite(v) ? '–' : !cur || cur === 'USD' ? fmtUSD(v) : cur + ' ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fbN = (v, d) => v == null || !isFinite(v) ? '–' : v.toLocaleString('pt-BR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  const fbDiv = (a, b) => b ? a / b : null;
+  function fbRefresh(){ if (fbReady() || FB_VIEWS.indexOf(view) !== -1) renderSourcePanels(); }
+  function fbGet(kind, params, noDates){
+    const d = periodDates(period), q = new URLSearchParams(Object.assign(noDates ? {} : { from: d[0], to: d[d.length - 1] }, params || {})), key = kind + '?' + q;
+    const c = fbCache[key] = fbCache[key] || {};
+    if (!c.loading && !(c.at && Date.now() - c.at < 90000)) {
+      c.loading = true;
+      fetch(FB_API + key, { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
+        .then(r => r.json().then(j => { if (!r.ok || j.error) throw new Error(j.message || 'O servidor não conseguiu ler o Face agora.'); return j; }))
+        .then(j => { c.data = j; c.error = null; })
+        .catch(e => { c.error = e instanceof TypeError ? 'Sem conexão com o servidor.' : e.message; })
+        .finally(() => { c.at = Date.now(); c.loading = false; if (!document.activeElement || !document.activeElement.matches('.fb-root input, .fb-root select')) fbRefresh(); });
+    }
+    return c;
+  }
+  const fbWait = (c, what) => '<div class="empty-state">' + ccEsc(c.error || 'Carregando ' + what + '…') + '</div>';
+  // what could not be read is always said, never shown as zero
+  function fbWarn(d, failed){
+    const l = (d.errors || []).concat(failed || []);
+    return (l.length ? '<p class="dre-intro fb-bad">Fora dos números, porque não consegui ler: ' + l.slice(0, 4).map(e => '<b>' + ccEsc(e.name) + '</b> (' + ccEsc(e.error) + ')').join(' · ') + (l.length > 4 ? ' e mais ' + (l.length - 4) : '') + '</p>' : '') +
+      (d.skipped ? '<p class="dre-intro fb-bad">' + d.skipped + ' conta(s) ficaram de fora: o limite é de 60 por vez.</p>' : '');
+  }
+  const fbFrom = (d) => '<p class="dre-intro">' + (d.sales === 'redtrack' ? 'Vendas e receita do RedTrack. Quando a Meta conta diferente, o número dela aparece embaixo.' : 'Vendas e receita contadas pela Meta, porque o RedTrack não respondeu ou não está conectado.') + ' O dia segue o fuso de cada conta.</p>';
+  const fbPeriod = () => '<div class="tabs period">' + PERIODS.map(p => '<button type="button" class="tab small' + (period === p.key ? ' active' : '') + '" data-fb-period="' + p.key + '">' + p.label + '</button>').join('') + '</div>';
+  // RedTrack revenue is in dollars: with an account in another currency there is no honest ROAS or profit
+  function fbCalc(x, cur, src){
+    const same = src !== 'redtrack' || cur === 'USD';
+    return { cpc: fbDiv(x.spend, x.clicks), cic: fbDiv(x.spend, x.ic), cpa: fbDiv(x.spend, x.sales), roas: same ? fbDiv(x.revenue, x.spend) : null, profit: same ? x.revenue - x.spend : null, revCur: src === 'redtrack' ? 'USD' : cur };
+  }
+  function fbSum(l){ const t = { spend: 0, clicks: 0, ic: 0, sales: 0, revenue: 0, metaSales: 0 }; l.forEach(x => { for (const k in t) t[k] += x[k] || 0; }); return t; }
+  const fbBy = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return [...m]; };
+  const FB_COLS = [['spend', 'Gasto'], ['cpc', 'CPC'], ['ic', 'IC'], ['cic', 'Custo/IC'], ['sales', 'Vendas'], ['cpa', 'CPA'], ['revenue', 'Receita'], ['profit', 'Lucro'], ['roas', 'ROAS']];
+  const fbHead = () => FB_COLS.map(c => '<th><button type="button" class="fb-sort" data-fb-sort="' + c[0] + '">' + c[1] + (fbSort === c[0] ? (fbDir < 0 ? ' ↓' : ' ↑') : '') + '</button></th>').join('');
+  function fbCells(x, cur, src){
+    const r = fbCalc(x, cur, src);
+    return [fbM(x.spend, cur), fbM(r.cpc, cur), fbN(x.ic), fbM(r.cic, cur), fbN(x.sales) + (src === 'redtrack' && x.metaSales !== x.sales ? '<div class="cell-muted fb-s">Meta: ' + fbN(x.metaSales) + '</div>' : ''), fbM(r.cpa, cur), fbM(x.revenue, r.revCur), r.profit == null ? '–' : '<span class="' + (r.profit < 0 ? 'fb-bad' : 'fb-good') + '">' + fbM(r.profit, r.revCur) + '</span>', fbN(r.roas, 2)].map(v => '<td class="num">' + v + '</td>').join('');
+  }
+  function fbSorted(l, src){
+    const v = x => fbSort in x ? x[fbSort] : fbCalc(x, x.currency, src)[fbSort];
+    return l.slice().sort((a, b) => { const x = v(a), y = v(b); return x == null || y == null ? (x == null) - (y == null) : (x - y) * fbDir; });
+  }
+  const fbFoot = (l, src, before) => l.length ? '<tfoot>' + fbBy(l, x => x.currency).map(g => '<tr><td>Total e média' + (g[0] === 'USD' ? '' : ' (' + ccEsc(g[0]) + ')') + '</td>' + '<td></td>'.repeat(before - 1) + fbCells(fbSum(g[1]), g[0], src) + '</tr>').join('') + '</tfoot>' : '';
+  const fbChip = (s) => { const x = FB_STATUS[s] || [s, '']; return '<span class="rule-chip ' + x[1] + '">' + ccEsc(x[0]) + '</span>'; };
+  const fbTable = (head, body, foot) => '<div class="table-scroll"><table class="fb-t"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody>' + (foot || '') + '</table></div>';
+  const fbCamps = (d) => [].concat.apply([], d.accounts.map(a => a.campaigns.map(c => Object.assign({ acc: a.id, accName: a.name, currency: a.currency }, c))));
+  const fbBudget = (x) => x.daily != null ? fbM(x.daily, x.currency) : x.lifetime != null ? fbM(x.lifetime, x.currency) + '<div class="cell-muted fb-s">total</div>' : null;
+
+  function fbChart(){
+    const c = fbGet('series', { from: shiftDateKey(todayKey(), -6), to: todayKey() });
+    if (!c.data) return fbWait(c, 'os últimos 7 dias');
+    const d = c.data.days, mx = Math.max.apply(null, d.map(x => Math.max(x.spend, x.revenue)).concat(1)) * 1.1, X = i => 60 + i * 103, Y = v => 180 - v / mx * 160;
+    const path = k => d.map((x, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(x[k]).toFixed(1)).join(' ');
+    return '<svg class="fb-chart" viewBox="0 0 720 210" role="img" aria-label="Gasto e receita dos últimos 7 dias">' + [0, .5, 1].map(f => '<line class="chart-grid" x1="60" x2="690" y1="' + Y(mx * f) + '" y2="' + Y(mx * f) + '"/><text class="chart-label" x="52" y="' + (Y(mx * f) + 3) + '" text-anchor="end">' + fbN(mx * f) + '</text>').join('') +
+      d.map((x, i) => '<text class="chart-label" x="' + X(i) + '" y="201" text-anchor="middle">' + x.day.slice(8) + '/' + x.day.slice(5, 7) + '</text>').join('') + '<path class="fb-l1" d="' + path('revenue') + '"/><path class="fb-l2" d="' + path('spend') + '"/>' +
+      d.map((x, i) => [['revenue', 'Receita', 1], ['spend', 'Gasto', 2]].map(k => '<circle class="fb-d' + k[2] + '" cx="' + X(i) + '" cy="' + Y(x[k[0]]) + '" r="3.5"><title>' + k[1] + ': ' + fmtUSD(x[k[0]]) + '</title></circle>').join('')).join('') +
+      '</svg><div class="fb-legend"><span><i></i>Receita</span><span><i class="b"></i>Gasto</span></div>' + (c.data.otherCurrency ? '<p class="dre-intro">O gráfico soma só as contas em dólar.</p>' : '') + fbWarn(c.data);
+  }
+  function fbDash(d){
+    const camps = fbCamps(d), src = d.sales, bad = d.accounts.filter(a => !a.active), rej = fbGet('rejected', null, true);
+    const att = camps.filter(c => c.on && c.spend > 0 && !c.sales).sort((a, b) => b.spend - a.spend).slice(0, 3).map(c => ['campanhas', c.name, 'gastou ' + fbM(c.spend, c.currency) + ' e não vendeu']);
+    if (rej.data && rej.data.items.length) att.push(['rejeicoes', rej.data.items.length + ' anúncio(s) reprovado(s) ou com problema', 'em todas as contas']);
+    if (bad.length) att.push(['ativos', bad.length + ' conta(s) fora do normal', bad.slice(0, 3).map(a => a.name + ': ' + a.status).join(' · ')]);
+    fbState.connections.forEach(c => { if (!c.ok) att.push(['integracoes', c.name, c.error]); else if (c.expiresAt && c.expiresAt - Date.now() < 15 * 864e5) att.push(['integracoes', c.name, 'o token vence em ' + Math.max(0, Math.ceil((c.expiresAt - Date.now()) / 864e5)) + ' dia(s)']); });
+    const groups = fbBy(camps, x => x.currency), box = (t, b) => '<div class="fb-box"><h3>' + t + '</h3>' + b + '</div>';
+    const kpis = groups.map(g => { const t = fbSum(g[1]), r = fbCalc(t, g[0], src); return (groups.length > 1 ? '<div class="integ-subhead">Contas em ' + ccEsc(g[0]) + '</div>' : '') + '<section class="fb-kpis">' + [['Gasto', fbM(t.spend, g[0])], ['Receita', fbM(t.revenue, r.revCur)], ['Lucro', fbM(r.profit, r.revCur)], ['ROAS', fbN(r.roas, 2)], ['Vendas', fbN(t.sales), 'CPA ' + fbM(r.cpa, g[0])], ['IC', fbN(t.ic), 'Custo/IC ' + fbM(r.cic, g[0])]].map(k => '<div class="kpi"><div class="kpi-label">' + k[0] + '</div><div class="kpi-value num">' + k[1] + '</div><div class="cell-muted fb-s">' + (k[2] || '') + '</div></div>').join('') + '</section>'; }).join('');
+    const t = fbSum(camps), fun = [['Cliques', t.clicks], ['Checkout (IC)', t.ic], ['Vendas', t.sales]];
+    return kpis + (camps.length ? '' : '<div class="empty-state">Nenhuma campanha nas contas conectadas.</div>') + '<div class="fb-2">' + box('Gasto e receita, últimos 7 dias', fbChart()) +
+      box('Precisa de atenção', att.length ? att.map(a => '<button type="button" class="fb-att" data-fb-view="' + a[0] + '"><b>' + ccEsc(a[1]) + '</b><span>' + ccEsc(a[2]) + '</span></button>').join('') : '<div class="empty-state">Nada agora.</div>') + '</div><div class="fb-2">' +
+      box('Top campanhas', fbTable('<th>Campanha</th><th class="r">Gasto</th><th>Vendas</th><th>CPA</th><th>ROAS</th>', camps.filter(c => c.spend).sort((a, b) => b.revenue - a.revenue || b.spend - a.spend).slice(0, 6).map(c => { const r = fbCalc(c, c.currency, src); return '<tr><td><div class="fb-n">' + ccEsc(c.name) + '</div><div class="cell-muted fb-s">' + ccEsc(c.accName) + '</div></td><td class="num">' + fbM(c.spend, c.currency) + '</td><td class="num">' + fbN(c.sales) + '</td><td class="num">' + fbM(r.cpa, c.currency) + '</td><td class="num">' + fbN(r.roas, 2) + '</td></tr>'; }).join('') || '<tr><td colspan="5" class="empty-state">Sem gasto no período.</td></tr>')) +
+      box('Funil', '<div class="fb-fun">' + fun.map((f, i) => '<div><span>' + f[0] + '</span><b class="num">' + fbN(f[1]) + '</b><i style="width:' + Math.min(100, Math.max(1, (fbDiv(f[1], t.clicks) || 0) * 100)) + '%"></i>' + (i ? '<small>' + (fbDiv(f[1], fun[i - 1][1]) == null ? '–' : fbN(f[1] / fun[i - 1][1] * 100, 1) + '%') + ' da etapa anterior</small>' : '') + '</div>').join('') + '</div>') + '</div>';
+  }
+  function fbCampRows(){
+    const ov = fbGet('overview'); if (!ov.data) return fbWait(ov, 'campanhas');
+    const q = fbSearch.trim().toLowerCase(), pass = x => (fbStatusF === 'all' || (fbStatusF === 'on') === x.on) && (!q || (x.name + ' ' + x.id).toLowerCase().indexOf(q) !== -1);
+    if (fbTab === 'camp') {
+      const l = fbSorted(fbCamps(ov.data).filter(x => pass(x) && (!fbAcct || x.acc === fbAcct)), ov.data.sales);
+      return fbTable('<th>Campanha</th><th>Status</th><th>Orçam./dia</th><th>Lance</th>' + fbHead(), l.map(c => '<tr><td><button type="button" class="ctable-name-link fb-n" data-fb-camp="' + ccEsc(c.id) + '" data-acc="' + ccEsc(c.acc) + '" data-name="' + ccEsc(c.name) + '" title="Ver conjuntos">' + ccEsc(c.name) + '</button><div class="cell-muted fb-s">' + ccEsc(c.accName) + '</div></td><td>' + fbChip(c.status) + '</td><td class="num">' + (fbBudget(c) || '<span class="cell-muted">por conjunto</span>') + '</td><td>' + ccEsc(FB_STRATEGY[c.strategy] || (c.daily == null && c.lifetime == null ? 'no conjunto' : '–')) + '</td>' + fbCells(c, c.currency, ov.data.sales) + '</tr>').join('') || '<tr><td colspan="13" class="empty-state">Nenhuma campanha com esse filtro.</td></tr>', fbFoot(l, ov.data.sales, 4));
+    }
+    if (!fbCamp) return '<div class="empty-state">Clique no nome de uma campanha para ver os conjuntos e anúncios dela.</div>';
+    const c = fbGet(fbTab, { account: fbCamp.acc, campaign: fbCamp.id }); if (!c.data) return fbWait(c, fbTab === 'adsets' ? 'conjuntos' : 'anúncios');
+    const d = c.data, set = fbTab === 'adsets', l = fbSorted(d.items.filter(pass).map(x => Object.assign({ currency: d.currency }, x)), d.sales);
+    return fbTable('<th>' + (set ? 'Conjunto' : 'Anúncio') + '</th><th>Status</th>' + (set ? '<th>Orçam./dia</th><th>Bid</th>' : '') + fbHead(), l.map(x => '<tr><td><div class="fb-n">' + ccEsc(x.name) + '</div>' + (x.parent ? '<div class="cell-muted fb-s">' + ccEsc(x.parent) + '</div>' : '') + '</td><td>' + fbChip(x.status) + '</td>' + (set ? '<td class="num">' + (fbBudget(x) || '<span class="cell-muted">na campanha</span>') + '</td><td class="num">' + (x.bid == null ? '<span class="cell-muted">automático</span>' : fbM(x.bid, x.currency)) + '</td>' : '') + fbCells(x, x.currency, d.sales) + '</tr>').join('') || '<tr><td colspan="13" class="empty-state">Nada com esse filtro.</td></tr>', fbFoot(l, d.sales, set ? 4 : 2)) +
+      (set ? '<p class="dre-intro">Por conjunto, as vendas são as contadas pela Meta.</p>' : '');
+  }
+  function fbCampanhas(d){
+    const opt = (v, t, cur) => '<option value="' + ccEsc(v) + '"' + (v === cur ? ' selected' : '') + '>' + ccEsc(t) + '</option>';
+    return '<div class="tb-bar"><div class="tabs" style="margin:0;">' + [['camp', 'Campanhas'], ['adsets', 'Conjuntos'], ['ads', 'Anúncios']].map(t => '<button type="button" class="tab small' + (fbTab === t[0] ? ' active' : '') + '" data-fb-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' +
+      '<select data-fb-f="status" aria-label="Status">' + opt('all', 'Todos os status', fbStatusF) + opt('on', 'Ligadas', fbStatusF) + opt('off', 'Desligadas', fbStatusF) + '</select>' +
+      (fbTab === 'camp' ? '<select data-fb-f="acct" aria-label="Conta">' + opt('', 'Todas as contas', fbAcct) + d.accounts.map(a => opt(a.id, a.name, fbAcct)).join('') + '</select>' : fbCamp ? '<span class="rule-chip act">Campanha: ' + ccEsc(fbCamp.name) + '</span>' : '') +
+      '<input type="text" data-fb-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(fbSearch) + '" aria-label="Buscar"></div><div data-fb-box>' + fbCampRows() + '</div>';
+  }
+  function fbCriativos(){
+    const c = fbGet('creatives'); if (!c.data) return fbPeriod() + fbWait(c, 'criativos');
+    const l = fbSorted(c.data.items, c.data.sales);
+    return fbPeriod() + fbWarn(c.data) + fbFrom(c.data) + fbTable('<th>Criativo</th><th class="r">Campanhas</th>' + fbHead(), l.map(x => '<tr><td><div class="fb-n">' + ccEsc(x.name) + '</div><div class="cell-muted fb-s">' + x.ads + ' anúncio(s)</div></td><td class="num">' + x.camps + '</td>' + fbCells(x, x.currency, c.data.sales) + '</tr>').join('') || '<tr><td colspan="11" class="empty-state">Nenhum anúncio com entrega no período.</td></tr>', fbFoot(l, c.data.sales, 2));
+  }
+  function fbAtivos(){
+    const c = fbGet('assets', null, true); if (!c.data) return fbWait(c, 'BMs e contas');
+    const bms = c.data.bms, count = f => bms.reduce((a, b) => a + f(b), 0), chip = (t, k) => '<span class="rule-chip ' + (k || '') + '">' + ccEsc(t) + '</span>';
+    const tabs = { accounts: ['Contas', b => b.accounts], pages: ['Páginas', b => b.pages.items], pixels: ['Pixels', b => b.pixels.items], apps: ['Apps', b => b.apps.items] };
+    const head = { accounts: ['Conta', 'ID', 'Moeda', 'Status'], pages: ['Página', 'ID', 'Status'], pixels: ['Pixel', 'ID', 'Último evento'], apps: ['App', 'ID'] };
+    const row = { accounts: a => [ccEsc(a.name), ccEsc(a.id), ccEsc(a.currency), chip(a.status, a.active ? 'act' : 'warn')], pages: p => [ccEsc(p.name) + (p.shared ? ' <span class="cell-muted">(compartilhada)</span>' : ''), ccEsc(p.id), p.published == null ? '–' : p.published ? chip('Publicada', 'act') : chip('Não publicada', 'warn')], pixels: p => [ccEsc(p.name), ccEsc(p.id), p.last_fired_time ? new Date(p.last_fired_time).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca'], apps: a => [ccEsc(a.name), ccEsc(a.id)] };
+    return fbWarn(c.data) + '<section class="fb-kpis fb-k4">' + [['BMs', bms.filter(b => b.id).length], ['Contas', count(b => b.accounts.length)], ['Páginas', new Set([].concat.apply([], bms.map(b => b.pages.items.map(p => p.id)))).size], ['Contas com problema', count(b => b.accounts.filter(a => !a.active).length)]].map(k => '<div class="kpi"><div class="kpi-label">' + k[0] + '</div><div class="kpi-value num">' + k[1] + '</div></div>').join('') + '</section>' +
+      (bms.map(b => {
+        const open = fbBm === b.id, list = tabs[fbBmTab][1](b), err = fbBmTab !== 'accounts' && b[fbBmTab].error;
+        return '<div class="fb-bm"><button type="button" class="fb-bmh" data-fb-bm="' + ccEsc(b.id) + '" aria-expanded="' + open + '"><b>' + (open ? '▾ ' : '▸ ') + ccEsc(b.name) + '</b>' + (b.verified ? chip('Verificada', 'act') : '') + '<span class="cell-muted">' + b.accounts.length + ' conta(s) · ' + b.pages.items.length + ' página(s)</span></button>' + (open ? '<div class="fb-bmb"><div class="tabs">' + Object.keys(tabs).map(t => '<button type="button" class="tab small' + (t === fbBmTab ? ' active' : '') + '" data-fb-bmtab="' + t + '">' + tabs[t][0] + ' ' + tabs[t][1](b).length + '</button>').join('') + '</div>' +
+          (err ? '<p class="dre-intro fb-bad">Não consegui ler tudo daqui: ' + ccEsc(err) + '</p>' : '') + (b.partial && fbBmTab !== 'accounts' ? '<p class="dre-intro">O token só enxerga as contas desta BM.</p>' : '') + (list.length ? '<div class="table-scroll"><table class="fb-left"><thead><tr>' + head[fbBmTab].map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + list.map(x => '<tr>' + row[fbBmTab](x).map(v => '<td>' + v + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' : err || b.partial ? '' : '<div class="empty-state">Nada aqui nesta BM.</div>') + '</div>' : '') + '</div>';
+      }).join('') || '<div class="empty-state">O token não enxerga nenhuma BM ou conta.</div>');
+  }
+  function fbRejeicoes(){
+    const c = fbGet('rejected', null, true); if (!c.data) return fbWait(c, 'anúncios reprovados');
+    return fbWarn(c.data) + (c.data.items.length ? '<div class="table-scroll"><table class="fb-left"><thead><tr><th>Anúncio</th><th>Campanha</th><th>Conta</th><th>Situação</th><th>Motivo da Meta</th></tr></thead><tbody>' + c.data.items.map(x => '<tr><td><b>' + ccEsc(x.name) + '</b></td><td>' + ccEsc(x.campaign) + '</td><td>' + ccEsc(x.account) + '</td><td>' + fbChip(x.disapproved ? 'DISAPPROVED' : 'WITH_ISSUES') + '</td><td>' + ccEsc(x.why.join(' · ') || 'A Meta não informou') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty-state">Nenhum anúncio reprovado' + (c.data.errors.length ? ' nas contas que consegui ler' : '') + '.</div>');
+  }
+  function fbPaint(el, mode){
+    if (!el) return;
+    const sc = el.querySelector('.table-scroll'), left = sc ? sc.scrollLeft : 0;
+    el.classList.remove('empty-state', 'tb-root'); el.classList.add('fb-root');
+    if (!fbState.configured || !fbState.ok) el.innerHTML = '<div class="empty-state">' + ccEsc(sourcePanelText('facebook', '')) + (fbState.loaded ? '<div style="margin-top:12px;"><button type="button" class="rej-edit-btn" data-fb-view="integracoes">Abrir Integrações</button></div>' : '') + '</div>';
+    else if (mode === 'criativos') el.innerHTML = fbCriativos();
+    else if (mode === 'ativos') el.innerHTML = fbAtivos();
+    else if (mode === 'rejeicoes') el.innerHTML = fbRejeicoes();
+    else {
+      const ov = fbGet('overview');
+      el.innerHTML = fbPeriod() + (ov.data ? fbWarn(ov.data, ov.data.accounts.filter(a => !a.ok)) + fbFrom(ov.data) + (mode === 'dash' ? fbDash(ov.data) : fbCampanhas(ov.data)) : fbWait(ov, 'o Face'));
+    }
+    const sc2 = el.querySelector('.table-scroll'); if (sc2) sc2.scrollLeft = left;
+    if (el._fb) return; el._fb = true; // one set of listeners per panel: the content is redrawn, the panel is not
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || !el.classList.contains('fb-root')) return; const d = b.dataset;
+      if (d.fbPeriod) { period = d.fbPeriod; savePref('period', period); renderAll(); return; }
+      if (d.fbView) { if (SOURCE_SCOPED_VIEWS.indexOf(d.fbView) !== -1 && campSource !== 'facebook') setSource('facebook'); const n = document.querySelector('.nav-item[data-view="' + d.fbView + '"]'); if (n) n.click(); if (d.fbView === 'integracoes') { integOpen = 'meta'; renderIntegrations(); } return; }
+      if (d.fbTab) fbTab = d.fbTab;
+      else if (d.fbCamp) { fbCamp = { id: d.fbCamp, acc: d.acc, name: d.name }; fbTab = 'adsets'; fbSearch = ''; fbStatusF = 'all'; }
+      else if (d.fbSort) { fbDir = fbSort === d.fbSort ? -fbDir : -1; fbSort = d.fbSort; }
+      else if ('fbBm' in d) fbBm = fbBm === d.fbBm ? null : d.fbBm;
+      else if (d.fbBmtab) fbBmTab = d.fbBmtab;
+      else return;
+      fbRefresh();
+    });
+    el.addEventListener('change', (e) => { const f = e.target.dataset.fbF; if (!f) return; if (f === 'status') fbStatusF = e.target.value; else fbAcct = e.target.value; e.target.blur(); fbRefresh(); });
+    el.addEventListener('input', (e) => { if (!('fbSearch' in e.target.dataset)) return; fbSearch = e.target.value; const box = el.querySelector('[data-fb-box]'); if (box) box.innerHTML = fbCampRows(); });
+  }
+  function fbUnmount(el){ if (el && el.classList.contains('fb-root')) { el.classList.remove('fb-root'); el.classList.add('empty-state'); el.innerHTML = ''; } }
+  function loadFbState(){
+    return fetch(FB_API + 'status', { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(j => { fbState = { loaded: true, configured: !!j.configured, ok: !!j.ok, connections: j.connections || [] }; })
+      .catch(() => { if (!fbState.loaded) fbState.failed = true; })
+      .then(() => { renderCampSourcePills(); renderSourcePanels(); });
+  }
+  setInterval(() => { if (!document.hidden && !document.querySelector('.fb-root input:focus, .fb-root select:focus') && ((fbReady() && ['painel', 'campanhas', 'rejeicoes'].indexOf(view) !== -1) || (fbState.ok && FB_VIEWS.indexOf(view) !== -1))) fbRefresh(); }, 95000);
+  // ---- Integrações > Facebook ----
+  function fbCheckText(c){
+    if (!c) return ''; if (!c.ok) return c.error;
+    return 'Conectada · ' + c.accounts.length + ' conta(s) · ' + (c.expiresAt ? 'token vence em ' + new Date(c.expiresAt).toLocaleDateString('pt-BR') : 'token sem vencimento') + (c.missing.length ? ' · Falta permissão: ' + c.missing.join(', ') : '');
+  }
+  function fbIntegHtml(){
+    const list = connData.meta || [];
+    return '<div class="integ-note">Por enquanto o RASTRO só <b>lê</b> o Face. Nenhuma campanha é criada, pausada ou alterada.</div><div class="integ-subhead">Conexões</div>' + (list.map(c => {
+      const s = fbState.connections.find(x => x.id === c.id);
+      return '<div class="integ-row integ-conn"><div><div class="rule-name">' + ccEsc(c.name) + '</div><div class="rule-line">App ' + ccEsc(c.appId) + ' · token ••••' + ccEsc(c.tokenTail) + '</div><span class="cell-muted integ-res" data-fbc-res="' + ccEsc(c.id) + '">' + ccEsc(fbCheckText(s)) + '</span></div><div class="integ-actions"><button type="button" data-fbc-test="' + ccEsc(c.id) + '">Testar</button><button type="button" class="danger" data-fbc-del="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '">Remover</button></div></div>';
+    }).join('') || '<div class="integ-note">Nenhuma conexão ainda.</div>') + '<div class="integ-subhead">Adicionar conexão</div><div class="integ-note">Na sua BM, use um <b>System User</b> com acesso às contas e páginas, e gere o token dele com <b>ads_read</b>, <b>business_management</b> e <b>pages_show_list</b>. O ID e a chave secreta ficam em Configurações do app, no painel da Meta. O RASTRO testa antes de salvar.</div>' +
+      '<div class="integ-form"><input type="text" id="fbcName" placeholder="Nome (ex.: BM principal)" maxlength="60" autocomplete="off"><input type="text" id="fbcApp" placeholder="ID do app (só números)" inputmode="numeric" autocomplete="off"><input type="password" id="fbcSecret" placeholder="Chave secreta do app" autocomplete="off"><input type="password" id="fbcToken" placeholder="Token do System User" autocomplete="off"><button type="button" class="rej-edit-btn" id="fbcAdd">Testar e salvar</button><span class="cell-muted" id="fbcRes"></span></div>' +
+      '<div class="integ-note">Para a venda do RedTrack casar com a campanha, o link do anúncio precisa ter <b>sub1={{campaign.id}}&amp;sub2={{ad.id}}</b>.</div>';
+  }
+  function fbIntegBind(el){
+    const reload = () => { Object.keys(fbCache).forEach(k => delete fbCache[k]); return loadConnections().then(loadFbState).then(renderIntegrations); };
+    const res = (id, t) => { const o = el.querySelector('[data-fbc-res="' + id + '"]'); if (o) o.textContent = t; };
+    el.querySelectorAll('[data-fbc-test]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.fbcTest; res(id, 'Testando…'); connApi('/test', 'POST', { tool: 'meta', id }).then(j => res(id, fbCheckText(j))).catch(() => res(id, 'Sem conexão com o servidor.')); }));
+    el.querySelectorAll('[data-fbc-del]').forEach(b => b.addEventListener('click', async () => { if (await uiConfirm('Remover a conexão "' + b.dataset.name + '" do Facebook? A chave e o token dela serão apagados aqui.')) connApi('/' + encodeURIComponent(b.dataset.fbcDel), 'DELETE').then(reload); }));
+    const add = el.querySelector('#fbcAdd'); if (!add) return;
+    add.addEventListener('click', () => {
+      const v = id => el.querySelector(id).value.trim(), out = el.querySelector('#fbcRes'), body = { tool: 'meta', name: v('#fbcName'), appId: v('#fbcApp'), appSecret: v('#fbcSecret'), token: v('#fbcToken') };
+      if (!body.name || !body.appId || !body.appSecret || !body.token) { out.textContent = 'Preencha os quatro campos.'; return; }
+      out.textContent = 'Testando na Meta…'; add.disabled = true;
+      connApi('', 'POST', body).then(j => reload().then(() => { const o = document.getElementById('fbcRes'); if (o) o.textContent = 'Salva. ' + fbCheckText(j.check); }))
+        .catch(e => { add.disabled = false; out.textContent = e.message === 'meta_refused' ? 'Não salvei: ' + e.detail : e.message === 'value_invalid' ? 'ID do app (só números), chave secreta (32 caracteres) ou token inválido.' : e.message === 'too_many' ? 'Limite de conexões atingido.' : 'Não consegui salvar agora. Tente de novo.'; });
+    });
+  }
+  // ---------- /Facebook ----------
+
   function renderSourcePanels(){
+    FB_VIEWS.forEach(v => { if (view === v) fbPaint(document.getElementById(v + 'Body'), v); });
     const x = TRAFFIC_SOURCES.find(t => t.key === campSource) || TRAFFIC_SOURCES[0];
     const WHAT = { painelView: 'O Dashboard', rejeicoesView: 'A aba Rejeições', regrasView: 'A aba Regras' };
     Object.keys(WHAT).forEach(id => {
       const panel = document.querySelector('#' + id + ' .src-other-panel'); if (!panel) return;
       panel.querySelector('[data-src-title]').textContent = x.label;
       const body = panel.querySelector('[data-src-body]');
+      if (campSource === 'facebook' && id !== 'regrasView') { if (view + 'View' === id && !(view === 'painel' && dashAll)) fbPaint(body, id === 'painelView' ? 'dash' : 'rejeicoes'); return; }
+      fbUnmount(body);
       if (mgReady() && id === 'painelView') { if (view === 'painel' && !dashAll) mgMount(body, 'dash'); return; }
       if (tbReady() && id === 'painelView') { if (view === 'painel' && !dashAll) tbMount(body, 'dash'); return; }
       if (mgReady() && id === 'regrasView') { if (view === 'regras') mgrMount(body); return; }
@@ -4918,7 +5142,7 @@
     });
     if (campSource !== 'newsbreak') {
       const cb = document.getElementById('campOtherBody');
-      if (cb) { if (mgReady()) { if (view === 'campanhas') mgMount(cb, 'camp'); } else if (tbReady()) { if (view === 'campanhas') tbMount(cb, 'camp'); } else { tbUnmount(cb); cb.textContent = sourcePanelText(campSource, 'A aba Campanhas'); } }
+      if (cb && campSource === 'facebook') { if (view === 'campanhas') fbPaint(cb, 'camp'); } else if (cb) { fbUnmount(cb); if (mgReady()) { if (view === 'campanhas') mgMount(cb, 'camp'); } else if (tbReady()) { if (view === 'campanhas') tbMount(cb, 'camp'); } else { tbUnmount(cb); cb.textContent = sourcePanelText(campSource, 'A aba Campanhas'); } }
       const cr = document.getElementById('criarOtherBody'); if (cr) { if (campSource === 'mgid' && mgidState.configured && mgidState.ok) { if (cr.classList.contains('mgc-host')) { if (!cr.contains(document.activeElement) || !document.activeElement.matches('input, textarea, select')) mgcPaint(); } else mgCreateMount(cr); } else { mgCreateUnmount(cr); cr.textContent = sourcePanelText(campSource, 'Criar campanha'); } }
     }
   }
@@ -5314,8 +5538,9 @@
     document.getElementById('integracoesView').hidden = view !== 'integracoes';
     document.getElementById('logView').hidden = view !== 'log';
     document.getElementById('contasView').hidden = view !== 'contas';
+    FB_VIEWS.forEach(v => { document.getElementById(v + 'View').hidden = view !== v; });
     document.getElementById('mainContent').classList.toggle('wide', view === 'criar' || view === 'galeria');
-    document.getElementById('mainContent').classList.toggle('full', view === 'campanhas');
+    document.getElementById('mainContent').classList.toggle('full', view === 'campanhas' || view === 'criativos');
   }
 
   function vturbBreakdown(list){
@@ -7016,7 +7241,7 @@
     document.getElementById('campOtherPanel').hidden = src.connected;
     if (!src.connected){
       document.getElementById('campOtherHead').textContent = 'Campanhas — ' + src.label;
-      if (tbReady() || mgReady()) renderSourcePanels(); else document.getElementById('campOtherBody').textContent = 'A integração com ' + src.label + ' ainda não está conectada. Quando for, as campanhas dessa fonte aparecem aqui.';
+      if (tbReady() || mgReady() || campSource === 'facebook') renderSourcePanels(); else document.getElementById('campOtherBody').textContent = 'A integração com ' + src.label + ' ainda não está conectada. Quando for, as campanhas dessa fonte aparecem aqui.';
       return;
     }
     if (!campV2Ready) { campV2Ready = true; initCampV2(); }
@@ -7421,11 +7646,12 @@
   // ---------- Integrações (uma guia por ferramenta; várias contas por ferramenta quando faz sentido) ----------
   const INTEG_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/integrations';
   const CONN_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/connections';
-  let integData = [], integFlags = {}, connData = { taboola: [], mgid: [] }, integOpen = integFromContas ? 'newsbreak' : null;
+  let integData = [], integFlags = {}, connData = { taboola: [], mgid: [], meta: [] }, integOpen = integFromContas ? 'newsbreak' : null;
   const INTEG_TOOLS = [
     { key: 'newsbreak', name: 'NewsBreak', cat: 'Fonte de tráfego', kind: 'link' },
     { key: 'mgid', name: 'MGID', cat: 'Fonte de tráfego', kind: 'mgid' },
     { key: 'taboola', name: 'Taboola', cat: 'Fonte de tráfego', kind: 'multi' },
+    { key: 'meta', name: 'Facebook', cat: 'Fonte de tráfego', kind: 'meta' },
     { key: 'adskeeper', name: 'Adskeeper', cat: 'Fonte de tráfego', kind: 'soon' },
     { key: 'revcontent', name: 'RevContent', cat: 'Fonte de tráfego', kind: 'soon' },
     { key: 'outbrain', name: 'Outbrain', cat: 'Fonte de tráfego', kind: 'soon' },
@@ -7440,17 +7666,17 @@
   }
   function connApi(path, method, body){
     return fetch(CONN_API + (path || ''), { method: method || 'GET', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: body ? JSON.stringify(body) : undefined })
-      .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error || 'falhou'); return j; }));
+      .then(r => r.json().then(j => { if (!r.ok) throw Object.assign(new Error(j.error || 'falhou'), { detail: j.message }); return j; }));
   }
   function loadIntegrationFlags(){
     return integApi().then(j => { integFlags = {}; (j.integrations || []).forEach(i => { integFlags[i.key] = !!i.source; }); integData = j.integrations || []; }).catch(() => {});
   }
-  function loadConnections(){ return connApi().then(j => { connData = { taboola: j.taboola || [], mgid: j.mgid || [] }; }).catch(() => {}); }
+  function loadConnections(){ return connApi().then(j => { connData = { taboola: j.taboola || [], mgid: j.mgid || [], meta: j.meta || [] }; }).catch(() => {}); }
   function loadIntegrations(){ return Promise.all([loadIntegrationFlags(), loadConnections()]).then(renderIntegrations); }
   function integStatus(t){
     if (t.kind === 'link') return { txt: ACCOUNTS.length + (ACCOUNTS.length === 1 ? ' conta' : ' contas'), cls: 'act' };
     if (t.kind === 'soon') return { txt: 'Em breve', cls: '' };
-    if (t.kind === 'multi' || t.kind === 'mgid') { const n = (connData[t.key] || []).length; return n ? { txt: n + (n === 1 ? ' conta conectada' : ' contas conectadas'), cls: 'act' } : { txt: 'Não configurada', cls: 'warn' }; }
+    if (t.kind === 'multi' || t.kind === 'mgid' || t.kind === 'meta') { const n = (connData[t.key] || []).length; return n ? { txt: n + (n === 1 ? ' conta conectada' : ' contas conectadas'), cls: 'act' } : { txt: 'Não configurada', cls: 'warn' }; }
     const i = integData.find(x => x.key === t.integKey);
     return i && i.source ? { txt: i.source === 'server' ? 'Conectada (servidor)' : 'Conectada', cls: 'act' } : { txt: 'Não configurada', cls: 'warn' };
   }
@@ -7480,6 +7706,8 @@
       body = '<div class="integ-note">Cada conta da NewsBreak tem o seu token. Aqui você vê as que já existem, desativa e adiciona novas.</div><div id="integContasHost"></div>';
     } else if (tool.kind === 'soon') {
       body = '<div class="integ-note">Em breve. Quando a integração com ' + ccEsc(tool.name) + ' for construída, você adiciona as contas aqui, uma por uma.</div>';
+    } else if (tool.kind === 'meta') {
+      body = fbIntegHtml();
     } else if (tool.kind === 'mgid') {
       const list = connData.mgid || [], state = (mgidState.connections || []);
       body = '<div class="integ-subhead">Contas conectadas</div>' + (list.length ? list.map(c => {
@@ -7517,6 +7745,7 @@
     el.querySelector('[data-integ-back]').addEventListener('click', () => { integOpen = null; renderIntegrations(); });
     const go = el.querySelector('[data-integ-goto]');
     if (go) go.addEventListener('click', () => { view = go.dataset.integGoto; savePref('view', view); renderAll(); });
+    fbIntegBind(el);
     // ---- MGID (várias contas) ----
     const mres = (id, t) => { const o = el.querySelector('[data-mgc-res="' + id + '"]'); if (o) o.textContent = t; };
     el.querySelectorAll('[data-mgc-test]').forEach(b => b.addEventListener('click', () => {
@@ -8763,6 +8992,7 @@
   renderRejeicoes();
   loadTaboolaState();
   loadMgidState();
+  loadFbState();
   if (view === 'rejeicoes') loadRejeicoes();
   if (view === 'regras') loadRegras();
   if (view === 'ranking') loadRanking();

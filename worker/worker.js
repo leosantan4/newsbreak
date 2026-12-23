@@ -3361,6 +3361,217 @@ async function runOtherProjects(event, env) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Facebook (Meta Marketing API): READ ONLY. Every call here is a GET; nothing in this block creates or changes anything on Meta.
+// KV "connections": { meta: [{ id, name, appId, appSecret, token, createdAt }] }. The secret and the token never leave the server.
+// Sales: RedTrack by sub1={{campaign.id}} and sub2={{ad.id}} when it is connected; Meta's own count otherwise.
+// ---------------------------------------------------------------------------------------------
+const META_BASE = "https://graph.facebook.com/v25.0";
+const META_NEEDS = ["ads_read", "business_management", "pages_show_list"];
+const META_MAX_ACCOUNTS = 60;
+const META_ACC_STATUS = { 1: "Ativa", 2: "Desativada", 3: "Pagamento pendente", 7: "Em análise", 8: "Acerto pendente", 9: "Em carência", 100: "Encerrando", 101: "Encerrada" };
+// Meta sends budgets and bids in cents, except for the currencies that have none
+const META_NO_CENTS = new Set(["CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"]);
+function metaMoney(v, cur) { if (v == null || v === "") return null; const n = Number(v); return !isFinite(n) || n === 0 ? null : META_NO_CENTS.has(cur) ? n : round2(n / 100); }
+function metaPublic(c) { return { id: c.id, name: c.name, tool: "meta", appId: c.appId, tokenTail: String(c.token || "").slice(-4), createdAt: c.createdAt || null }; }
+async function metaConns(env) { return (await loadConnections(env)).meta || []; }
+async function metaProof(conn) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(conn.appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(conn.token)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function metaErrText(e) {
+  const code = e && e.metaCode;
+  if ([4, 17, 32, 613].includes(code) || (code >= 80000 && code <= 80014)) return "A Meta limitou as consultas. Tente de novo em alguns minutos.";
+  if (code === 190 || code === 102) return "O token venceu ou foi revogado. Gere outro e conecte de novo.";
+  if (code === 10 || (code >= 200 && code <= 299)) return "O token não tem permissão para ler isso.";
+  return "A Meta não respondeu direito" + (code ? " (código " + code + ")" : "") + ".";
+}
+async function metaGet(conn, path, params, auth) {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params || {})) qs.set(k, typeof v === "string" ? v : JSON.stringify(v));
+  if (!auth) qs.set("appsecret_proof", await metaProof(conn));
+  let resp, j = null;
+  try {
+    resp = await fetch(`${META_BASE}/${path}?${qs}`, { headers: { Authorization: "Bearer " + (auth || conn.token) }, signal: AbortSignal.timeout(25000) });
+    j = await resp.json();
+  } catch { j = null; }
+  if (!resp || !resp.ok || !j || j.error) { const e = new Error("meta"); e.metaCode = (j && j.error && Number(j.error.code)) || (resp && !resp.ok ? resp.status : 0); throw e; }
+  return j;
+}
+// every page of a list; past the limit it fails instead of returning a part as if it were everything
+async function metaAll(conn, path, params, maxPages = 12) {
+  const out = []; let after = null;
+  for (let i = 0; i < maxPages; i++) {
+    const j = await metaGet(conn, path, { limit: "200", ...params, ...(after ? { after } : {}) });
+    out.push(...(j.data || []));
+    after = j.paging && j.paging.next && j.paging.cursors && j.paging.cursors.after;
+    if (!after) return out;
+  }
+  const e = new Error("meta"); e.tooMany = true; throw e;
+}
+const metaFail = (e) => (e && e.tooMany ? "Itens demais para ler de uma vez. Escolha um período menor." : metaErrText(e));
+async function metaPool(list, n, fn) {
+  const out = new Array(list.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const k = i++; out[k] = await fn(list[k], k); } }));
+  return out;
+}
+async function metaCached(env, key, ttl, fn) {
+  const conns = await metaConns(env), k = `meta:${conns.map((c) => c.id.slice(0, 8)).join(".")}:${key}`;
+  try { const hit = JSON.parse((await env.COSTS_KV.get(k)) || "null"); if (hit && Date.now() - hit.ts < ttl * 1000) return hit.data; } catch { /* ignore a broken entry */ }
+  const data = { ...(await fn(conns)), readAt: Date.now() };
+  await env.COSTS_KV.put(k, JSON.stringify({ ts: Date.now(), data }), { expirationTtl: Math.max(60, ttl) });
+  return data;
+}
+async function metaAccountsOf(conn) {
+  return (await metaAll(conn, "me/adaccounts", { fields: "account_id,name,account_status,currency,timezone_name,business{id,name}" })).map((a) => ({
+    id: String(a.account_id), name: a.name || String(a.account_id), currency: a.currency || "USD", timezone: a.timezone_name || "", active: a.account_status === 1 || a.account_status === 9,
+    status: META_ACC_STATUS[a.account_status] || "Status " + a.account_status, bmId: a.business ? String(a.business.id) : "", bm: a.business ? a.business.name : "" }));
+}
+// one login failing never hides the others; the same account seen by two logins counts once
+async function metaAccounts(conns) {
+  const seen = new Map(), errors = [];
+  for (const conn of conns) {
+    try { for (const a of await metaAccountsOf(conn)) if (!seen.has(a.id)) seen.set(a.id, { ...a, conn }); }
+    catch (e) { errors.push({ name: conn.name, error: metaFail(e) }); }
+  }
+  const all = [...seen.values()].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
+  return { list: all.slice(0, META_MAX_ACCOUNTS), skipped: Math.max(0, all.length - META_MAX_ACCOUNTS), errors };
+}
+const metaAct = (list, names) => { for (const n of names) { const x = (list || []).find((a) => a.action_type === n); if (x) return Number(x.value) || 0; } return 0; };
+const META_PURCHASE = ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase"], META_IC = ["omni_initiated_checkout", "initiate_checkout", "offsite_conversion.fb_pixel_initiate_checkout"];
+function metaNums(r) {
+  return { spend: Number(r.spend) || 0, clicks: Number(r.inline_link_clicks) || 0, impressions: Number(r.impressions) || 0, ic: metaAct(r.actions, META_IC), metaSales: metaAct(r.actions, META_PURCHASE), metaRevenue: round2(metaAct(r.action_values, META_PURCHASE)) };
+}
+const META_NUM_FIELDS = "spend,inline_link_clicks,impressions,actions,action_values";
+function metaInsights(conn, acc, level, from, to, extra) {
+  return metaAll(conn, `act_${acc}/insights`, { level, fields: `${level}_id,${level}_name,campaign_id,campaign_name,${META_NUM_FIELDS}`, time_range: { since: from, until: to }, ...(extra || {}) });
+}
+// rt = null: RedTrack is off or failed, so Meta's own numbers are used (and the screen says so)
+function metaSales(n, rt, id) { const s = rt ? rt[id] || { venda: 0, fat: 0 } : null; return { ...n, sales: s ? s.venda : n.metaSales, revenue: s ? round2(s.fat) : n.metaRevenue }; }
+
+async function computeMetaOverview(env, conns, from, to) {
+  const accs = await metaAccounts(conns), rt = await rtMgidSales(env, from, to, "sub1");
+  const accounts = await metaPool(accs.list, 5, async ({ conn, ...a }) => {
+    try {
+      const [camps, ins] = await Promise.all([
+        metaAll(conn, `act_${a.id}/campaigns`, { fields: "id,name,status,effective_status,daily_budget,lifetime_budget,bid_strategy" }), metaInsights(conn, a.id, "campaign", from, to)]);
+      const by = Object.fromEntries(ins.map((r) => [r.campaign_id, r]));
+      const rows = camps.map((c) => ({ id: c.id, name: c.name, status: c.effective_status, on: c.status === "ACTIVE", daily: metaMoney(c.daily_budget, a.currency), lifetime: metaMoney(c.lifetime_budget, a.currency), strategy: c.bid_strategy || "", ...metaSales(metaNums(by[c.id] || {}), rt, c.id) }));
+      // money spent by a campaign deleted afterwards still counts
+      const known = new Set(camps.map((c) => c.id));
+      for (const r of ins) if (!known.has(r.campaign_id)) rows.push({ id: r.campaign_id, name: r.campaign_name, status: "DELETED", on: false, daily: null, lifetime: null, strategy: "", ...metaSales(metaNums(r), rt, r.campaign_id) });
+      return { ...a, ok: true, campaigns: rows };
+    } catch (e) { return { ...a, ok: false, error: metaFail(e), campaigns: [] }; }
+  });
+  return { accounts, errors: accs.errors, skipped: accs.skipped, sales: rt ? "redtrack" : "meta" };
+}
+// ad sets or ads of ONE campaign
+async function computeMetaChildren(env, conns, kind, acc, camp, from, to) {
+  const accs = await metaAccounts(conns), a = accs.list.find((x) => x.id === acc);
+  if (!a) throw Object.assign(new Error("meta"), { metaCode: 200 });
+  const level = kind === "adsets" ? "adset" : "ad", rt = level === "ad" ? await rtMgidSales(env, from, to, "sub2") : null;
+  const [items, ins] = await Promise.all([
+    metaAll(a.conn, `${camp}/${kind}`, { fields: level === "adset" ? "id,name,status,effective_status,daily_budget,lifetime_budget,bid_amount" : "id,name,status,effective_status,adset{name}" }),
+    metaInsights(a.conn, acc, level, from, to, { filtering: [{ field: "campaign.id", operator: "IN", value: [camp] }] })]);
+  const by = Object.fromEntries(ins.map((r) => [r[level + "_id"], r]));
+  return { currency: a.currency, sales: rt ? "redtrack" : "meta", items: items.map((x) => ({ id: x.id, name: x.name, parent: x.adset ? x.adset.name : "", status: x.effective_status, on: x.status === "ACTIVE",
+    daily: metaMoney(x.daily_budget, a.currency), lifetime: metaMoney(x.lifetime_budget, a.currency), bid: metaMoney(x.bid_amount, a.currency), ...metaSales(metaNums(by[x.id] || {}), rt, x.id) })) };
+}
+// spend and revenue per day, dollar accounts only
+async function computeMetaSeries(env, conns, from, to) {
+  const accs = await metaAccounts(conns), usd = accs.list.filter((a) => a.currency === "USD"), failed = [], rt = await rtCampaignDays(env, from, to, true).catch(() => null), rmap = rt && rt.map;
+  const days = Object.fromEntries(dashDayList(from, to).map((d) => [d, { day: d, spend: 0, revenue: 0 }])), camps = new Set();
+  await metaPool(usd, 5, async (a) => {
+    try {
+      for (const r of await metaInsights(a.conn, a.id, "campaign", from, to, { time_increment: "1" })) {
+        const d = days[r.date_start]; if (!d) continue;
+        const n = metaNums(r); camps.add(r.campaign_id); d.spend += n.spend; if (!rmap) d.revenue += n.metaRevenue;
+      }
+    } catch (e) { failed.push({ name: a.name, error: metaFail(e) }); }
+  });
+  if (rmap) for (const [k, x] of Object.entries(rmap)) { const [id, day] = k.split("|"); if (camps.has(id) && days[day]) days[day].revenue += x.fat; }
+  return { days: Object.values(days).map((d) => ({ ...d, spend: round2(d.spend), revenue: round2(d.revenue) })), otherCurrency: usd.length < accs.list.length, errors: accs.errors.concat(failed), skipped: accs.skipped, sales: rmap ? "redtrack" : "meta" };
+}
+// the same ad name in several campaigns is one creative; different currencies are never added together
+async function computeMetaCreatives(env, conns, from, to) {
+  const accs = await metaAccounts(conns), rt = await rtMgidSales(env, from, to, "sub2"), map = {}, failed = [];
+  await metaPool(accs.list, 5, async (a) => {
+    try {
+      for (const r of await metaInsights(a.conn, a.id, "ad", from, to)) {
+        const n = metaSales(metaNums(r), rt, r.ad_id), k = a.currency + "|" + r.ad_name;
+        const o = map[k] || (map[k] = { name: r.ad_name, currency: a.currency, ads: 0, camps: new Set(), spend: 0, clicks: 0, impressions: 0, ic: 0, sales: 0, revenue: 0, metaSales: 0 });
+        o.ads++; o.camps.add(r.campaign_id);
+        for (const f of ["spend", "clicks", "impressions", "ic", "sales", "revenue", "metaSales"]) o[f] += n[f];
+      }
+    } catch (e) { failed.push({ name: a.name, error: metaFail(e) }); }
+  });
+  return { items: Object.values(map).map((o) => ({ ...o, camps: o.camps.size, spend: round2(o.spend), revenue: round2(o.revenue) })), errors: accs.errors.concat(failed), skipped: accs.skipped, sales: rt ? "redtrack" : "meta" };
+}
+async function computeMetaRejected(conns) {
+  const accs = await metaAccounts(conns), failed = [];
+  const lists = await metaPool(accs.list, 5, async (a) => {
+    try {
+      return (await metaAll(a.conn, `act_${a.id}/ads`, { fields: "id,name,effective_status,campaign{id,name},ad_review_feedback,issues_info", filtering: [{ field: "effective_status", operator: "IN", value: ["DISAPPROVED", "WITH_ISSUES"] }] })).map((x) => ({
+        id: x.id, name: x.name, account: a.name, campaign: x.campaign ? x.campaign.name : "", disapproved: x.effective_status === "DISAPPROVED",
+        why: Object.keys((x.ad_review_feedback && x.ad_review_feedback.global) || {}).concat((x.issues_info || []).map((i) => i.error_summary).filter(Boolean)).slice(0, 4) }));
+    } catch (e) { failed.push({ name: a.name, error: metaFail(e) }); return []; }
+  });
+  return { items: lists.flat(), errors: accs.errors.concat(failed), skipped: accs.skipped };
+}
+async function computeMetaAssets(conns) {
+  const accs = await metaAccounts(conns), bms = new Map(), errors = accs.errors.slice();
+  for (const conn of conns) {
+    let list;
+    try { list = await metaAll(conn, "me/businesses", { fields: "id,name,verification_status" }); } catch (e) { errors.push({ name: conn.name + " (BMs)", error: metaFail(e) }); continue; }
+    await metaPool(list.filter((b) => !bms.has(String(b.id))), 3, async (b) => {
+      const read = (edge, fields) => metaAll(conn, `${b.id}/${edge}`, { fields }).then((items) => ({ items }), (e) => ({ items: [], error: metaFail(e) }));
+      const [own, shared, pixels, apps] = await Promise.all([read("owned_pages", "id,name,is_published"), read("client_pages", "id,name,is_published"), read("adspixels", "id,name,last_fired_time"), read("owned_apps", "id,name")]);
+      const page = (p, s) => ({ id: p.id, name: p.name, published: p.is_published, shared: s });
+      bms.set(String(b.id), { id: String(b.id), name: b.name, verified: b.verification_status === "verified", accounts: [], pages: { items: own.items.map((p) => page(p, false)).concat(shared.items.map((p) => page(p, true))), error: own.error || shared.error }, pixels, apps });
+    });
+  }
+  for (const { conn, ...a } of accs.list) {
+    if (!bms.has(a.bmId)) bms.set(a.bmId, { id: a.bmId, name: a.bm || "Sem BM", verified: false, accounts: [], pages: { items: [] }, pixels: { items: [] }, apps: { items: [] }, partial: true });
+    bms.get(a.bmId).accounts.push(a);
+  }
+  return { bms: [...bms.values()].sort((a, b) => b.accounts.length - a.accounts.length || a.name.localeCompare(b.name)), errors, skipped: accs.skipped };
+}
+// is the token valid, until when, and which permissions are missing
+async function metaCheck(conn) {
+  try {
+    const d = (await metaGet(conn, "debug_token", { input_token: conn.token }, conn.appId + "|" + conn.appSecret)).data || {};
+    if (!d.is_valid) return { ok: false, error: "O token venceu ou foi revogado. Gere outro e conecte de novo." };
+    if (String(d.app_id) !== String(conn.appId)) return { ok: false, error: "Esse token é de outro app. Use o token gerado pelo app informado." };
+    const missing = META_NEEDS.filter((p) => !(d.scopes || []).includes(p));
+    const accounts = await metaAccountsOf(conn);
+    return { ok: true, expiresAt: d.expires_at ? d.expires_at * 1000 : null, missing, accounts: accounts.map((a) => ({ id: a.id, name: a.name, active: a.active })) };
+  } catch (e) { return { ok: false, error: metaFail(e) }; }
+}
+async function metaRoute(request, env, url, origin) {
+  if (request.headers.get("X-Access-Key") !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+  if (request.method !== "GET") return json({ error: "read_only" }, 405, origin);
+  const kind = url.pathname.split("/")[2], q = (k) => url.searchParams.get(k) || "";
+  if (!(await metaConns(env)).length) return json({ configured: false, connections: [] }, 200, origin);
+  if (kind === "status") {
+    const d = await metaCached(env, "status", 300, async (conns) => ({ connections: await Promise.all(conns.map(async (c) => ({ id: c.id, name: c.name, ...(await metaCheck(c)) }))) }));
+    return json({ configured: true, ok: d.connections.some((c) => c.ok), ...d }, 200, origin);
+  }
+  if (kind === "assets") return json(await metaCached(env, "assets", 900, computeMetaAssets), 200, origin);
+  if (kind === "rejected") return json(await metaCached(env, "rejected", 300, computeMetaRejected), 200, origin);
+  const from = q("from"), to = q("to"), day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!["overview", "series", "creatives", "adsets", "ads"].includes(kind)) return json({ error: "not_found" }, 404, origin);
+  if (!day.test(from) || !day.test(to) || from > to) return json({ error: "invalid_dates" }, 400, origin);
+  const ke = await keyedEnv(env);
+  if (kind === "overview") return json(await metaCached(env, `ov:${from}:${to}`, 180, (c) => computeMetaOverview(ke, c, from, to)), 200, origin);
+  if (kind === "series") return json(await metaCached(env, `se:${from}:${to}`, 600, (c) => computeMetaSeries(ke, c, from, to)), 200, origin);
+  if (kind === "creatives") return json(await metaCached(env, `cr:${from}:${to}`, 300, (c) => computeMetaCreatives(ke, c, from, to)), 200, origin);
+  const acc = q("account"), camp = q("campaign");
+  if (!/^\d{5,25}$/.test(acc) || !/^\d{5,25}$/.test(camp)) return json({ error: "invalid_id" }, 400, origin);
+  try { return json(await metaCached(env, `${kind}:${camp}:${from}:${to}`, 180, (c) => computeMetaChildren(ke, c, kind, acc, camp, from, to)), 200, origin); }
+  catch (e) { return json({ error: "meta_failed", message: metaFail(e) }, 502, origin); }
+}
+
 export default {
   // Cron (every minute): keeps the live campaigns snapshot warm, so the page never waits on a cold read.
   async scheduled(event, env, ctx) {
@@ -4957,11 +5168,13 @@ async function handleRequest(request, env) {
       } catch (err) { return json({ error: "mgid_failed", detail: String((err && err.message) || err).slice(0, 220) }, 502, origin); }
     }
 
+    if (url.pathname.startsWith("/meta/")) return metaRoute(request, env, url, origin);
+
     if (url.pathname === "/connections" && request.method === "GET") {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       const all = await loadConnections(env);
-      return json({ taboola: (all.taboola || []).map(publicConnection), mgid: (all.mgid || []).map(mgidPublic) }, 200, origin);
+      return json({ taboola: (all.taboola || []).map(publicConnection), mgid: (all.mgid || []).map(mgidPublic), meta: (all.meta || []).map(metaPublic) }, 200, origin);
     }
 
     if (url.pathname === "/connections" && request.method === "POST") {
@@ -4969,7 +5182,20 @@ async function handleRequest(request, env) {
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
-      if (!body || (body.tool !== "taboola" && body.tool !== "mgid")) return json({ error: "unknown_tool" }, 400, origin);
+      if (!body || !["taboola", "mgid", "meta"].includes(body.tool)) return json({ error: "unknown_tool" }, 400, origin);
+      if (body.tool === "meta") {
+        const fname = String(body.name || "").trim().slice(0, 60), appId = String(body.appId || "").trim(), appSecret = String(body.appSecret || "").trim(), ftoken = String(body.token || "").trim();
+        if (!fname) return json({ error: "name_required" }, 400, origin);
+        if (!/^\d{5,25}$/.test(appId) || !/^[a-f0-9]{32}$/i.test(appSecret) || !/^[A-Za-z0-9]{40,600}$/.test(ftoken)) return json({ error: "value_invalid" }, 400, origin);
+        const allf = await loadConnections(env), lf = allf.meta || [];
+        if (lf.length >= 10) return json({ error: "too_many" }, 400, origin);
+        const fconn = { id: crypto.randomUUID(), name: fname, appId, appSecret, token: ftoken, createdAt: Date.now() };
+        const check = await metaCheck(fconn);
+        if (!check.ok) return json({ error: "meta_refused", message: check.error }, 400, origin); // a key that does not work is never saved
+        allf.meta = lf.concat(fconn);
+        await saveConnections(env, allf);
+        return json({ ok: true, connection: metaPublic(fconn), check }, 200, origin);
+      }
       if (body.tool === "mgid") {
         const mname = String(body.name || "").trim().slice(0, 60), token = String(body.token || "").trim(), clientId = String(body.clientId || "").trim();
         if (!mname) return json({ error: "name_required" }, 400, origin);
@@ -5003,6 +5229,10 @@ async function handleRequest(request, env) {
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
       try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400, origin); }
+      if (body && body.tool === "meta") {
+        const fc = (await metaConns(env)).find((c) => c.id === body.id);
+        return json(fc ? await metaCheck(fc) : { ok: false, error: "Conexão não encontrada." }, 200, origin);
+      }
       if (body && body.tool === "mgid") {
         const mc = (await mgidConns(env)).find((c) => c.id === body.id);
         if (!mc) return json({ ok: false, error: "not_found" }, 200, origin);
@@ -5036,6 +5266,7 @@ async function handleRequest(request, env) {
       const all = await loadConnections(env);
       all.taboola = (all.taboola || []).filter((c) => c.id !== id);
       all.mgid = (all.mgid || []).filter((c) => c.id !== id);
+      all.meta = (all.meta || []).filter((c) => c.id !== id);
       await saveConnections(env, all);
       await env.COSTS_KV.delete(`taboola_token:${id}`);
       return json({ ok: true }, 200, origin);
