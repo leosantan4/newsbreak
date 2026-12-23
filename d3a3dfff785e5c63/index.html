@@ -1926,6 +1926,19 @@
   @media (max-width:720px){ .integ-row{grid-template-columns:1fr;} }
 
   /* ===== Seletor de fonte compartilhado ===== */
+  /* Campanhas (NewsBreak) no computador: a tela ocupa a janela e só as linhas da tabela rolam; título, fontes, filtros, abas e cabeçalho ficam parados */
+  @media (min-width:721px) and (min-height:560px){
+    .content.ct-fixed{position:sticky; top:0; height:100vh; display:flex; flex-direction:column; padding-bottom:14px;}
+    .content.ct-fixed > *{flex:none;}
+    .content.ct-fixed > footer{display:none;}
+    .content.ct-fixed > #campanhasView, .ct-fixed #campNbPanel, .ct-fixed #campWrap{flex:1 1 0; min-height:0; display:flex; flex-direction:column;}
+    .ct-fixed #campanhasView > *, .ct-fixed #campNbPanel > *, .ct-fixed #campWrap > *{flex-shrink:0;}
+    .ct-fixed #campanhasView > [hidden]{display:none;}
+    .ct-fixed #campNbPanel{flex:1 1 0; margin-bottom:0;}
+    .ct-fixed #campWrap{flex:1 1 0; padding-bottom:10px;}
+    .ct-fixed #campWrap > .table-scroll{flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain;}
+    .ct-fixed #campWrap .ctable thead th{position:sticky; top:0; z-index:3; background:color-mix(in srgb, var(--neutral-bg) 55%, var(--surface-raised)); box-shadow:inset 0 -1px 0 var(--line);}
+  }
   /* ---------- Facebook ---------- */
   .fb-root{padding:14px 18px 18px;} .fb-root .dre-intro{padding:0; margin:8px 0;} .fb-root .integ-subhead{padding-left:0; padding-right:0;} .fb-good{color:var(--good);} .fb-bad{color:var(--bad) !important;} .fb-s{font-size:12px; margin-top:2px;} .fb-n{font-weight:500; min-width:180px; white-space:normal !important; overflow-wrap:anywhere;}
   .fb-root .table-scroll{margin:0 -18px;} .fb-t{font-size:13px;} .fb-t th, .fb-t td{padding-left:8px; padding-right:8px;} .fb-t th:first-child, .fb-t td:first-child{padding-left:18px; text-align:left;} .fb-t th:nth-child(2), .fb-t td:nth-child(2):not(.num){text-align:left;} .fb-t th.r{text-align:right !important;} .fb-t td.num{text-align:right; white-space:nowrap;}
@@ -5541,6 +5554,7 @@
     FB_VIEWS.forEach(v => { document.getElementById(v + 'View').hidden = view !== v; });
     document.getElementById('mainContent').classList.toggle('wide', view === 'criar' || view === 'galeria');
     document.getElementById('mainContent').classList.toggle('full', view === 'campanhas' || view === 'criativos');
+    ctFixedLayout(); // before the table is drawn, so leaving the page never keeps the fixed height
   }
 
   function vturbBreakdown(list){
@@ -6987,14 +7001,14 @@
     const bulkEl = document.getElementById('ctBulk');
     document.getElementById('ctBulkHolder').appendChild(bulkEl); // keep it alive while the table is redrawn
     const oldScroll = wrap.querySelector('.table-scroll');
-    const keepLeft = oldScroll && wrap.dataset.tab === campTab ? oldScroll.scrollLeft : 0;
+    const sameTab = oldScroll && wrap.dataset.tab === campTab, keepLeft = sameTab ? oldScroll.scrollLeft : 0, keepTop = sameTab ? oldScroll.scrollTop : 0;
     wrap.dataset.tab = campTab;
     wrap.innerHTML = bar + '<div class="table-scroll"><table class="ctable" style="min-width:' + tableW + 'px">' + colgroup + '<thead>' + head + '</thead><tbody>' +
       (body || '<tr><td class="l" colspan="' + (fixedCols + vis.length + 1) + '"><div class="empty-state">' + (loading ? 'Carregando…' : 'Nada encontrado com esses filtros.') + '</div></td></tr>') +
       '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
       '<p class="cell-muted" style="font-size:11.5px; padding:8px 18px 0;">Métricas d' + (ctPeriod === 'TODAY' ? 'e hoje' : 'o período: ' + ctPeriodLabel(ctPeriod)) + ' (fuso de Brasília), do relatório da NewsBreak — vendas aqui podem diferir do RedTrack. A NewsBreak atualiza a cada ~5 min e as <b>últimas 3 horas ainda não estão finalizadas</b>. “Inativo” = não está entregando.</p>';
 
-    if (keepLeft) { const ns = wrap.querySelector('.table-scroll'); ctKeepingScroll = true; ns.scrollLeft = keepLeft; requestAnimationFrame(() => requestAnimationFrame(() => { ctKeepingScroll = false; })); }
+    if (keepLeft || keepTop) { const ns = wrap.querySelector('.table-scroll'); ctKeepingScroll = true; ns.scrollLeft = keepLeft; ns.scrollTop = keepTop; requestAnimationFrame(() => requestAnimationFrame(() => { ctKeepingScroll = false; })); }
     wrap.querySelectorAll('[data-ct-tab]').forEach(b => b.addEventListener('click', () => { campTab = b.dataset.ctTab; savePref('campTab', campTab); renderCampanhas(); }));
     wrap.querySelectorAll('[data-ct-clear]').forEach(b => b.addEventListener('click', () => { ctSel[b.dataset.ctClear] = new Set(); renderCampanhas(); }));
     wrap.querySelectorAll('[data-ct-edit]').forEach(b => b.addEventListener('click', (e) => {
@@ -7231,6 +7245,8 @@
     window.addEventListener('blur', () => { ctHandDown = 0; });
     document.addEventListener('scroll', (e) => { if (inTable(e.target) && !ctKeepingScroll) ctLastScroll = Date.now(); }, true);
   })();
+  // NewsBreak's list only: the analysis of one campaign and the other sources keep the normal page scroll
+  function ctFixedLayout(){ document.getElementById('mainContent').classList.toggle('ct-fixed', view === 'campanhas' && campSource === 'newsbreak' && !document.getElementById('campNbPanel').hidden); }
   function renderCampanhas(){
     if (ctHandBusy()) { clearTimeout(ctDeferred); ctDeferred = setTimeout(renderCampanhas, 400); return; }
     renderCampSourcePills();
@@ -7239,6 +7255,7 @@
     document.getElementById('campNbPanel').hidden = !src.connected || !!anOpen;
     document.getElementById('campAnPanel').hidden = !anOpen;
     document.getElementById('campOtherPanel').hidden = src.connected;
+    ctFixedLayout();
     if (!src.connected){
       document.getElementById('campOtherHead').textContent = 'Campanhas — ' + src.label;
       if (tbReady() || mgReady() || campSource === 'facebook') renderSourcePanels(); else document.getElementById('campOtherBody').textContent = 'A integração com ' + src.label + ' ainda não está conectada. Quando for, as campanhas dessa fonte aparecem aqui.';
