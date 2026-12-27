@@ -3091,7 +3091,7 @@
       <section class="panel" id="contasPanel">
         <div class="step-head">
           <div class="step-head-left"><span class="step-title">Contas</span></div>
-          <span class="step-desc">desative uma conta pra ela parar de aparecer no Dashboard, nas Campanhas e na Criar Campanha. Ela sai das Campanhas na hora; o gasto do dia continua nos totais do Dashboard até a meia-noite, e depois fica só nos registros (DRE, custos, vendas), sem apagar nada</span>
+          <span class="step-desc">desative uma conta pra ela parar de aparecer no Dashboard, nas Campanhas e na Criar Campanha. As campanhas pausadas dela saem da tela na hora (as que ainda estiverem rodando ficam, pra você pausar: desligar aqui não pausa nada no NewsBreak); o gasto do dia continua nos totais do Dashboard até a meia-noite, e depois fica só nos registros (DRE, custos, vendas), sem apagar nada</span>
         </div>
         <div id="accountsList" class="accounts-list"></div>
         <div style="padding:0 18px 18px;">
@@ -6565,8 +6565,9 @@
     return { cost: d.cost, ic: d.ic, custoIc: d.custoIc, venda: d.venda, fat: d.faturamento, lucro: d.cost != null ? (d.faturamento || 0) - d.cost : null, cpa: d.cpa, impr: d.impression, cpm: d.cpm, click: d.click, cpc: d.cpc, ctr: d.ctr, roas: d.roas };
   }
 
-  // the campaign screen drops a switched-off account at once (its spend of the day stays in the Dashboard totals)
-  function ctCampaigns(){ return campaigns.filter(c => isAccountActive(c.accountKey) || c.accountKey === archiveScope); }
+  // the campaign screen drops a switched-off account at once, except what is still delivering on NewsBreak (switching an
+  // account off here pauses nothing there, so it must stay on screen to be paused). The day's spend stays in the totals.
+  function ctCampaigns(){ return campaigns.filter(c => isAccountActive(c.accountKey) || c.accountKey === archiveScope || c.reallyActive); }
   function flattenCampData(){
     const rows = { campaigns: [], adsets: [], ads: [] };
     ctCampaigns().forEach(c => {
