@@ -3091,7 +3091,7 @@
       <section class="panel" id="contasPanel">
         <div class="step-head">
           <div class="step-head-left"><span class="step-title">Contas</span></div>
-          <span class="step-desc">desative uma conta pra ela parar de aparecer no Dashboard, nas Campanhas e na Criar Campanha. No dia em que você desativa ela ainda aparece (por exemplo, se foi restrita hoje); a partir do dia seguinte some e fica só nos registros (DRE, custos, vendas), sem apagar nada</span>
+          <span class="step-desc">desative uma conta pra ela parar de aparecer no Dashboard, nas Campanhas e na Criar Campanha. Ela sai das Campanhas na hora; o gasto do dia continua nos totais do Dashboard até a meia-noite, e depois fica só nos registros (DRE, custos, vendas), sem apagar nada</span>
         </div>
         <div id="accountsList" class="accounts-list"></div>
         <div style="padding:0 18px 18px;">
@@ -6565,9 +6565,11 @@
     return { cost: d.cost, ic: d.ic, custoIc: d.custoIc, venda: d.venda, fat: d.faturamento, lucro: d.cost != null ? (d.faturamento || 0) - d.cost : null, cpa: d.cpa, impr: d.impression, cpm: d.cpm, click: d.click, cpc: d.cpc, ctr: d.ctr, roas: d.roas };
   }
 
+  // the campaign screen drops a switched-off account at once (its spend of the day stays in the Dashboard totals)
+  function ctCampaigns(){ return campaigns.filter(c => isAccountActive(c.accountKey) || c.accountKey === archiveScope); }
   function flattenCampData(){
     const rows = { campaigns: [], adsets: [], ads: [] };
-    campaigns.forEach(c => {
+    ctCampaigns().forEach(c => {
       const sub = subAccounts[c.adAccountId] ? subDisplayName(c.adAccountId) : c.adAccountName;
       const base = { accountKey: c.accountKey, adAccountId: c.adAccountId, sub, campName: c.name, campId: c.id, niche: ctNicheOf(c.name) };
       rows.campaigns.push({ ...base, type: 'campaign', metricType: 'campaign', id: c.id, name: c.name, on: c.status === 'ON', budget: c.activeBudget, nb: c.onlineStatus, audit: null,
@@ -6814,7 +6816,7 @@
 
   function ctAccountOptions(){
     const seen = new Map();
-    campaigns.forEach(c => { if (!seen.has(c.adAccountId)) seen.set(c.adAccountId, subAccounts[c.adAccountId] ? subDisplayName(c.adAccountId) : c.adAccountName); });
+    ctCampaigns().forEach(c => { if (!seen.has(c.adAccountId)) seen.set(c.adAccountId, subAccounts[c.adAccountId] ? subDisplayName(c.adAccountId) : c.adAccountName); });
     return [...seen.entries()].map(([id, label]) => ({ id, label })).sort((a, b) => String(a.label).localeCompare(String(b.label), 'pt-BR', { numeric: true }));
   }
   function ctFillSelects(){
@@ -7262,10 +7264,10 @@
       return;
     }
     if (!campV2Ready) { campV2Ready = true; initCampV2(); }
-    const activeCount = campaigns.filter(c => c.reallyActive).length;
-    const mismatchCount = campaigns.filter(c => c.status === 'ON' && !c.reallyActive).length;
+    const activeCount = ctCampaigns().filter(c => c.reallyActive).length;
+    const mismatchCount = ctCampaigns().filter(c => c.status === 'ON' && !c.reallyActive).length;
     document.getElementById('campStatsHead').textContent =
-      'Campanhas — ' + activeCount + ' ativa' + (activeCount===1?'':'s') + ' de ' + campaigns.length +
+      'Campanhas — ' + activeCount + ' ativa' + (activeCount===1?'':'s') + ' de ' + ctCampaigns().length +
       (mismatchCount ? ' · ' + mismatchCount + ' ligada' + (mismatchCount===1?'':'s') + ' sem entregar' : '');
     ctFillSelectsKeepFocus();
     // with the analysis open the table is emptied (the same budget fields must not exist twice on the page)
