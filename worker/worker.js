@@ -3608,7 +3608,8 @@ function describeAction(method, path, body, camps, rj, ok) {
   if (path === "/push/recipients" || path.startsWith("/push/recipients/")) return { type: "notificacoes", label: method === "DELETE" ? "Removeu pessoa das notificações" : "Salvou pessoa nas notificações", item: b.name || "" };
   if (path.startsWith("/mgid/rules")) return { type: "regras", label: "MGID: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : path.endsWith("/mode") ? "mudou o modo das regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "campaign-bid": "mudou o lance da campanha", "teaser-cpc": "mudou o CPC do anúncio", "create-campaign": "criou a campanha (" + ((b.teasers || []).length) + " anúncio(s))", "create-teasers": "adicionou anúncios à campanha" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || b.name || b.campaignId || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.price != null ? "US$" + b.price : "") }; }
-  if (path.startsWith("/taboola/") && !path.startsWith("/taboola/rules")) { const what = { "campaign-status": b.active === false ? "pausou a campanha" : "ligou a campanha", "create-campaign": "criou a campanha" + (b.paused === true ? " (pausada)" : "") + (b.group && !b.group.id && b.group.name ? " e o grupo \"" + String(b.group.name).slice(0, 60) + "\"" : ""), "group-status": b.active === false ? "pausou o grupo" : "ligou o grupo", "create-items": "adicionou " + ((b.items || []).length) + " anúncio(s) à campanha", "campaign-budget": "mudou o orçamento diário", "campaign-bid": b.kind === "cpa" ? "mudou o CPA alvo" : "mudou o lance da campanha", "item-status": b.active === false ? "pausou o anúncio" : "ligou o anúncio", "site-block": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na campanha", "site-block-account": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na conta inteira" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "Taboola: " + what, item: b.name || (b.itemId ? "anúncio " + b.itemId : b.campaignId ? "campanha " + b.campaignId : ""), detail: b.dailyCap != null ? "US$" + b.dailyCap : (b.value != null ? "US$" + b.value : "") }; }
+  if (path === "/taboola/item-name" && ok) return null; // one line per ad would bury the rest of the log
+  if (path.startsWith("/taboola/") && !path.startsWith("/taboola/rules")) { const what = { "item-name": "não conseguiu dar nome ao anúncio", "campaign-tidy": "desligou o SpendGuard e limpou o rastreamento", "campaign-status": b.active === false ? "pausou a campanha" : "ligou a campanha", "create-campaign": "criou a campanha" + (b.paused === true ? " (pausada)" : "") + (b.group && !b.group.id && b.group.name ? " e o grupo \"" + String(b.group.name).slice(0, 60) + "\"" : ""), "group-status": b.active === false ? "pausou o grupo" : "ligou o grupo", "create-items": "adicionou " + ((b.items || []).length) + " anúncio(s) à campanha", "campaign-budget": "mudou o orçamento diário", "campaign-bid": b.kind === "cpa" ? "mudou o CPA alvo" : "mudou o lance da campanha", "item-status": b.active === false ? "pausou o anúncio" : "ligou o anúncio", "site-block": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na campanha", "site-block-account": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na conta inteira" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "Taboola: " + what, item: b.name || (b.itemId ? "anúncio " + b.itemId : b.campaignId ? "campanha " + b.campaignId : ""), detail: b.dailyCap != null ? "US$" + b.dailyCap : (b.value != null ? "US$" + b.value : "") }; }
   if (path.startsWith("/taboola/rules")) return { type: "regras", label: "Taboola: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/library")) return { type: "galeria", label: method === "DELETE" ? "Excluiu da galeria" : path.endsWith("/rename") ? "Renomeou na galeria" : path.endsWith("/category") ? "Mudou categoria na galeria" : "Enviou para a galeria", item: b.name || "" };
   if (path.startsWith("/links")) return { type: "galeria", label: method === "DELETE" ? "Apagou um link" : "Salvou um link", item: b.name || "" };
@@ -5366,7 +5367,9 @@ async function handleRequest(request, env) {
         const base = `/api/1.0/${encodeURIComponent(adv.id)}/campaigns/${id}`;
         const campaign = await taboolaFetch(env, adv.conn, base);
         const items = await taboolaFetch(env, adv.conn, `${base}/items/`).catch(() => null);
-        return json({ campaign, firstItem: (items && items.results && items.results[0]) || null, itemCount: (items && items.results && items.results.length) || 0 }, 200, origin);
+        const list = (items && items.results) || [];
+        return json({ campaign, firstItem: list[0] || null, itemCount: list.length,
+          ...(what === "items" ? { items: list.map((i) => ({ id: String(i.id), title: i.title || "", thumbnail: i.thumbnail_url || null, name: (i.custom_data && i.custom_data.creative_name) || null, status: i.status || null, approval: i.approval_state || null, active: i.is_active !== false, creativeId: i.creative_id != null ? String(i.creative_id) : null })) } : {}) }, 200, origin);
       } catch (err) { return json({ error: "taboola_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
     if (url.pathname === "/taboola/groups" && request.method === "GET") {
@@ -5401,7 +5404,7 @@ async function handleRequest(request, env) {
       } catch (err) { return json({ error: "taboola_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 
-    if (url.pathname.startsWith("/taboola/") && request.method === "POST" && ["create-campaign", "create-items", "campaign-status", "group-status", "campaign-budget", "campaign-bid", "item-status", "site-block", "site-block-account"].includes(url.pathname.split("/")[2])) {
+    if (url.pathname.startsWith("/taboola/") && request.method === "POST" && ["create-campaign", "create-items", "campaign-status", "group-status", "campaign-budget", "campaign-bid", "item-status", "item-name", "campaign-tidy", "site-block", "site-block-account"].includes(url.pathname.split("/")[2])) {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
@@ -5441,7 +5444,7 @@ async function handleRequest(request, env) {
           return json({ ok: true, count: list.length }, 200, origin);
         } catch (err) { return json({ error: "taboola_refused", ...tbRefused(err) }, 502, origin); }
       }
-      if (act === "campaign-budget" || act === "campaign-bid" || act === "item-status" || act === "site-block") {
+      if (act === "campaign-budget" || act === "campaign-bid" || act === "item-status" || act === "item-name" || act === "campaign-tidy" || act === "site-block") {
         const id = String(body.campaignId || "");
         if (!/^\d{1,20}$/.test(id)) return json({ error: "bad_params" }, 400, origin);
         const campPath = `/api/1.0/${acct}/campaigns/${id}`;
@@ -5465,6 +5468,18 @@ async function handleRequest(request, env) {
             if (!/^\d{1,20}$/.test(item) || typeof body.active !== "boolean") return json({ error: "bad_params" }, 400, origin);
             const j = await taboolaSend(env, adv.conn, `${campPath}/items/${item}`, "POST", { is_active: body.active });
             await forget(); return json({ ok: true, active: !(j && j.is_active === false) }, 200, origin);
+          }
+          // the ad's name in Taboola (what {creative_name} in the link reads)
+          if (act === "item-name") {
+            const item = String(body.itemId || ""), name = String(body.name || "").trim().slice(0, 100);
+            if (!/^\d{1,20}$/.test(item) || !name) return json({ error: "bad_params" }, 400, origin);
+            const j = await taboolaSend(env, adv.conn, `${campPath}/items/${item}`, "POST", { custom_data: { creative_name: name } });
+            return json({ ok: true, name: (j && j.custom_data && j.custom_data.creative_name) || null, status: (j && j.status) || null, approval: (j && j.approval_state) || null }, 200, origin);
+          }
+          // the house standard on a campaign that already exists: SpendGuard off and the tracking field empty
+          if (act === "campaign-tidy") {
+            const j = await taboolaSend(env, adv.conn, campPath, "POST", { is_spend_guard_active: "DISABLE", tracking_code: "" });
+            await forget(); return json({ ok: true, spendGuard: (j && j.is_spend_guard_active) || null, tracking: j ? (j.tracking_code == null ? null : j.tracking_code) : null }, 200, origin);
           }
           // site-block: on/off of sites inside ONE campaign; a site blocked for the whole account is released there
           const keys = (Array.isArray(body.sites) ? body.sites : []).map((x) => String(x || "").trim()).filter((x) => /^[A-Za-z0-9_.\-]{2,160}$/.test(x)).slice(0, 200);
