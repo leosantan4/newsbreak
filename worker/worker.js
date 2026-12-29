@@ -2747,7 +2747,7 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
       const from = shiftDayKeySP(today, -29);
       for (const c of camps.filter((x) => x.status === "RUNNING")) {
         // said only for an account that is actually running something
-        if (wantsSplit && (!conv || !conv.sale.length)) notes.add(`A conta ${a.name} não tem evento de compra ativo no pixel do Taboola: lá a regra não consegue ler vendas e não age.`);
+        if (wantsSplit && (!conv || !conv.sale.length)) notes.add(`A conta ${a.name} não tem evento de compra ativo no pixel do Taboola: lá a regra não consegue ler Purchase e não age.`);
         let rows, saleCols = null, icCols = null; try {
           const rep = await getCached(env, `tbr_life2:${a.id}:${c.id}`, 240, () => taboolaReport(env, a.conn, a.id, "campaign-summary", "campaign_site_day_breakdown", { start_date: from, end_date: today, campaign: String(c.id), include_multi_conversions: "true" }));
           saleCols = conv ? tbrDynColumns(rep, conv.sale) : null; icCols = conv ? tbrDynColumns(rep, conv.ic) : null;
@@ -2779,7 +2779,7 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
       }
     }
   }
-  for (const n of unread) notes.add(`Na conta ${n} há sites em que o Taboola não mandou venda e IC separados: nesses a regra não age.`);
+  for (const n of unread) notes.add(`Na conta ${n} há sites em que o Taboola não mandou Purchase e Checkout separados: nesses a regra não age.`);
   return { plan, evaluated, mode: null, notes: [...notes] };
 }
 
