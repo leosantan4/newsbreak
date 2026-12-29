@@ -2456,9 +2456,10 @@ async function tbrLoadRules(env) {
   // name rules saved before impressions existed: the first impression counts too (whichever comes first)
   try { return JSON.parse(raw).map((r) => (r && r.type === "block_pattern" && r.minImpressions === undefined ? { ...r, minImpressions: 1 } : r)); } catch { return []; }
 }
+// 2026-12-29: the user asked to drop the Desligado / Só avisar / Agir switch. The engine always acts; each rule has its own on/off.
+// The "notify"/"off" branches below are kept dormant (KV taboola_engine_mode is no longer read).
 async function tbrMode(env) {
-  const m = await env.COSTS_KV.get("taboola_engine_mode");
-  return m === "on" || m === "off" ? m : "notify";
+  return "on";
 }
 
 function tbrClean(b, existingId) {
@@ -2785,8 +2786,8 @@ async function runTaboolaRules(env, opts) {
       result: failed ? "erro" : (mode === "on" ? "feito" : "simulado"), detail: failed ? p.error : (mode === "on" ? (p.kind === "notify" ? "aviso" : "site bloqueado") : "só aviso: teria feito — " + verb) };
     log.unshift(entry);
     if (!failed) { if (mode === "on") state.done[p.key] = Date.now(); else state.sim[p.key] = Date.now(); }
-    if (p.kind === "block_account") blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId || p.siteNum || "", site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" && !failed, trigger: p.trigger || null, metrics: { clicks: p.metrics.clicks, impressions: p.metrics.impressions, cost: p.metrics.cost }, ...(failed ? { failed: true, error: p.error } : {}) });
-    if (p.rule.notify !== false || p.kind === "notify" || failed) lines.push((failed ? "NÃO bloqueou (veja o motivo na regra): " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
+    if (p.kind === "block_account") blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId || p.siteNum || "", siteNum: p.siteNum || "", site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" && !failed, trigger: p.trigger || null, metrics: { clicks: p.metrics.clicks, impressions: p.metrics.impressions, cost: p.metrics.cost }, ...(failed ? { failed: true, error: p.error } : {}) });
+    if (p.kind !== "block_account" && (p.rule.notify !== false || p.kind === "notify" || failed)) lines.push((failed ? "NÃO bloqueou (veja o motivo na regra): " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
   }
   if (blockedAdd.length) {
     const braw = await env.COSTS_KV.get("taboola_blocked");
@@ -5232,6 +5233,15 @@ async function handleRequest(request, env) {
       if (request.method === "GET" && sub && url.pathname.split("/")[4] === "blocked") {
         const braw = await env.COSTS_KV.get("taboola_blocked");
         const list = (braw ? JSON.parse(braw) : {})[decodeURIComponent(sub)] || [];
+        // entries saved before the numeric id was kept: fill it from the cached publisher lists (number -> technical name)
+        if (list.some((x) => !x.siteNum && x.siteId)) {
+          const byTech = {};
+          try {
+            const ks = await env.COSTS_KV.list({ prefix: "tbr_pubs:" });
+            for (const k of (ks.keys || []).slice(0, 20)) { const c = JSON.parse((await env.COSTS_KV.get(k.name)) || "null"); if (c && c.data) for (const num of Object.keys(c.data)) byTech[c.data[num]] = num; }
+          } catch {}
+          for (const x of list) if (!x.siteNum && byTech[x.siteId]) x.siteNum = byTech[x.siteId];
+        }
         return json({ sites: list.sort((a, b) => b.at - a.at) }, 200, origin);
       }
       if (request.method === "POST" && sub && url.pathname.split("/")[4] === "run") {

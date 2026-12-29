@@ -2062,6 +2062,7 @@
     .tbr-blocked-row{padding:10px 12px;border-top:1px solid var(--line);font-size:13.5px;}
     .tbr-blocked-row:first-child{border-top:0;}
     .tbr-blocked-row .cell-muted{font-size:11.5px;line-height:1.5;overflow-wrap:anywhere;}
+    .tbr-blocked-head{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px;}
     .tbr-blocked-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap;}
     .tbr-blocked-why{font-size:12px;margin-top:4px;color:var(--ink);}
   .rule-sheet .rule-hint{font-size:12.5px; color:var(--muted); line-height:1.5; margin:-2px 0 10px;}
@@ -4928,16 +4929,17 @@
   }
   function mgrAccPicker(selected){
     const accs = mgrAccounts();
-    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-mgr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-mgr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
+    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-mgr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-mgr-acc="' + ccEsc(a.id) + '"' + (!(selected || []).length || (selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
   }
   function mgrReadAccs(root){
     if (root.querySelector('[data-mgr-allacc]').checked) return [];
-    return [...root.querySelectorAll('[data-mgr-acc]')].filter(c => c.checked).map(c => c.dataset.mgrAcc);
+    const l = [...root.querySelectorAll('[data-mgr-acc]')].filter(c => c.checked).map(c => c.dataset.mgrAcc);
+    return l.length ? l : null; // null = nothing ticked: the dialog asks for at least one
   }
   function mgrWireAccs(root){
     const all = root.querySelector('[data-mgr-allacc]'), each = [...root.querySelectorAll('[data-mgr-acc]')];
-    all.addEventListener('change', () => { if (all.checked) each.forEach(c => { c.checked = false; }); });
-    each.forEach(c => c.addEventListener('change', () => { if (c.checked) all.checked = false; else if (!each.some(x => x.checked)) all.checked = true; }));
+    all.addEventListener('change', () => { each.forEach(c => { c.checked = all.checked; }); });
+    each.forEach(c => c.addEventListener('change', () => { all.checked = each.every(x => x.checked); }));
   }
   // ----- editor: regra condicional -----
   function mgrCondRow(c, first){
@@ -4964,7 +4966,8 @@
     el.querySelector('[data-save]').addEventListener('click', () => {
       const msg = el.querySelector('[data-msg]'); msg.textContent = 'Salvando…';
       const act = el.querySelector('[data-f=action]').value;
-      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: mgrReadAccs(el), conditions: readConds(), action: { type: act }, notify: act === 'notify' ? true : el.querySelector('[data-f=notify]').checked };
+      const accs = mgrReadAccs(el); if (!accs) { msg.textContent = 'Marque pelo menos uma conta em “Onde vale”.'; return; }
+      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: accs, conditions: readConds(), action: { type: act }, notify: act === 'notify' ? true : el.querySelector('[data-f=notify]').checked };
       mgrApi('', 'POST', body).then(() => mgrLoad()).then(() => el.remove()).catch(e => { msg.textContent = mgrErrText(e.message); });
     });
   }
@@ -5023,7 +5026,6 @@
   // ---------- Taboola: Regras — duas seções separadas: "Regras condicionais" (por site, como no NB) e "Regras de sites" (bloqueio por nome na conta) ----------
   let tbrData = null, tbrErr = '', tbrPreview = null, tbrBusy = false, tbrSection = loadPref('tbrSection', 'cond');
   const TBR_METRIC_LABEL = { cost: 'Gasto ($)', clicks: 'Cliques', impressions: 'Impressões', conversions: 'Conversões', cpa: 'CPA ($)', cpc: 'CPC ($)', ctr: 'CTR (%)' };
-  const TBR_MODES = [['off', 'Desligado', 'Não avalia nada.'], ['notify', 'Só avisar', 'Avalia e avisa no celular o que FARIA, sem mexer em nada no Taboola.'], ['on', 'Agir', 'Bloqueia de verdade no Taboola.']];
   const TBR_IC = {
     play: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>',
     eye: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -5064,16 +5066,17 @@
   }
   function tbrAccPicker(selected){
     const accs = tbrAccounts();
-    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-tbr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-tbr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
+    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-tbr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-tbr-acc="' + ccEsc(a.id) + '"' + (!(selected || []).length || (selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
   }
   function tbrReadAccs(root){
     if (root.querySelector('[data-tbr-allacc]').checked) return [];
-    return [...root.querySelectorAll('[data-tbr-acc]')].filter(c => c.checked).map(c => c.dataset.tbrAcc);
+    const l = [...root.querySelectorAll('[data-tbr-acc]')].filter(c => c.checked).map(c => c.dataset.tbrAcc);
+    return l.length ? l : null; // null = nothing ticked: the dialog asks for at least one
   }
   function tbrWireAccs(root){
     const all = root.querySelector('[data-tbr-allacc]'), each = [...root.querySelectorAll('[data-tbr-acc]')];
-    all.addEventListener('change', () => { if (all.checked) each.forEach(c => { c.checked = false; }); });
-    each.forEach(c => c.addEventListener('change', () => { if (c.checked) all.checked = false; else if (!each.some(x => x.checked)) all.checked = true; }));
+    all.addEventListener('change', () => { each.forEach(c => { c.checked = all.checked; }); });
+    each.forEach(c => c.addEventListener('change', () => { all.checked = each.every(x => x.checked); }));
   }
   // ----- editor: regra condicional -----
   function tbrCondRow(c, first){
@@ -5100,7 +5103,8 @@
     el.querySelector('[data-save]').addEventListener('click', () => {
       const msg = el.querySelector('[data-msg]'); msg.textContent = 'Salvando…';
       const act = el.querySelector('[data-f=action]').value;
-      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: tbrReadAccs(el), conditions: readConds(), action: { type: act }, notify: act === 'notify' ? true : el.querySelector('[data-f=notify]').checked };
+      const accs = tbrReadAccs(el); if (!accs) { msg.textContent = 'Marque pelo menos uma conta em “Onde vale”.'; return; }
+      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: accs, conditions: readConds(), action: { type: act }, notify: act === 'notify' ? true : el.querySelector('[data-f=notify]').checked };
       tbrApi('', 'POST', body).then(() => tbrLoad()).then(() => el.remove()).catch(e => { msg.textContent = tbrErrText(e.message); });
     });
   }
@@ -5111,7 +5115,7 @@
       '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: ume - digiconnect" value="' + ccEsc(r.name) + '"></label></div>' +
       '<div class="rule-block"><div class="rule-block-title">Prefixos ou sites</div><textarea data-f="patterns" rows="4" placeholder="UME-&#10;ou cole a lista: site-a, site-b, site-c" style="width:100%;max-height:38vh;padding:8px 9px;font-size:13.5px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font-family:inherit;resize:vertical;">' + ccEsc((r.patterns || []).join('\n')) + '</textarea><div class="rule-hint" data-pcount style="margin:6px 0 10px;"></div><div class="rule-grid"><label>Tipo de correspondência <select data-f="match">' + TBR_MATCH.map(m => '<option value="' + m[0] + '"' + ((r.match || 'starts') === m[0] ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select></label></div><div class="rule-hint" data-mhint style="margin:8px 0 0;"></div><div class="rule-line cell-muted">Pode colar vários de uma vez, separados por vírgula ou um por linha. O bloqueio vale para a conta toda, sem o limite de 1.500 sites da campanha.</div></div>' +
       '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint">Bloqueia no que acontecer <b>primeiro</b>: o clique ou a impressão. Para não usar um dos dois, deixe o campo vazio.</div><div class="rule-grid"><label>Cliques <input type="number" min="1" data-f="minClicks" placeholder="não usar" value="' + (r.minClicks > 0 ? ccEsc(r.minClicks) : '') + '"></label><label>Impressões <input type="number" min="1" data-f="minImpressions" placeholder="não usar" value="' + (r.minImpressions > 0 ? ccEsc(r.minImpressions) : '') + '"></label></div></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts) + '</div><label class="rule-notify"><input type="checkbox" data-f="notify"' + (r.notify !== false ? ' checked' : '') + '> Receber notificação no celular quando bloquear</label></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts) + '</div></div>' +
       '<div class="rej-summary" data-msg></div><div class="rule-foot"><button type="button" class="rename-cancel" data-close>Fechar</button><button type="button" class="assign-sheet-close" data-save>Salvar regra</button></div>');
     tbrWireAccs(el);
     // a pasted list (commas, lines, semicolons or tabs) becomes one name per line, repeats dropped, and the count is shown
@@ -5131,17 +5135,28 @@
       if (!names.length) { msg.textContent = tbrErrText('patterns_invalid'); return; }
       if (names.length > 2000) { msg.textContent = tbrErrText('patterns_too_many'); return; }
       if (mc < 1 && mi < 1) { msg.textContent = 'Preencha os cliques ou as impressões: a regra precisa de pelo menos um dos dois.'; return; }
-      const body = { id: rule ? rule.id : undefined, type: 'block_pattern', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: tbrReadAccs(el), patterns: names, match: ms.value, minClicks: mc, minImpressions: mi, notify: el.querySelector('[data-f=notify]').checked };
+      const accs = tbrReadAccs(el); if (!accs) { msg.textContent = 'Marque pelo menos uma conta em “Onde vale”.'; return; }
+      const body = { id: rule ? rule.id : undefined, type: 'block_pattern', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: accs, patterns: names, match: ms.value, minClicks: mc, minImpressions: mi, notify: false };
       tbrApi('', 'POST', body).then(() => tbrLoad()).then(() => el.remove()).catch(e => { msg.textContent = tbrErrText(e.message); });
     });
   }
   // ----- janelas: sites bloqueados e histórico -----
   function openTbrBlocked(rule){
-    const el = tbrSheet('<div class="assign-sheet-title">Sites bloqueados</div><div class="rule-line cell-muted" style="margin-bottom:10px;">Sites bloqueados pela regra "' + ccEsc(rule.name) + '"</div><div data-body><div class="empty-state">Carregando…</div></div><button type="button" class="rename-cancel" data-close>Fechar</button>');
+    const el = tbrSheet('<div class="assign-sheet-title">Sites bloqueados</div><div class="tbr-blocked-head"><span class="rule-line cell-muted">Sites bloqueados pela regra "' + ccEsc(rule.name) + '"</span><button type="button" class="select-all-btn" data-export hidden>Exportar (CSV)</button></div><div data-body><div class="empty-state">Carregando…</div></div><button type="button" class="rename-cancel" data-close>Fechar</button>');
     el.querySelector('[data-close]').addEventListener('click', () => el.remove());
+    const when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const state = x => x.failed ? 'não bloqueado' : x.simulated ? 'previsto (só aviso)' : 'bloqueado';
     tbrApi('/' + encodeURIComponent(rule.id) + '/blocked').then(j => {
-      const when = t => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      el.querySelector('[data-body]').innerHTML = j.sites.length ? '<div class="tbr-blocked">' + j.sites.map(x => '<div class="tbr-blocked-row"><div class="tbr-blocked-top"><b>' + ccEsc(x.site) + '</b><span>' + (x.failed ? tbChip('não bloqueado', 'warn') : x.simulated ? tbChip('previsto (só aviso)', 'warn') : '') + ' <span class="cell-muted">' + when(x.at) + '</span></span></div><div class="cell-muted">' + ccEsc(x.siteId) + ' · ' + ccEsc(x.account) + '</div><div class="cell-muted">' + ccEsc(x.prefix || '') + (x.trigger ? ' · pela 1ª ' + ccEsc(x.trigger) : '') + (x.metrics ? ' · ' + tbInt(x.metrics.impressions) + ' impr. · ' + tbInt(x.metrics.clicks) + ' cliques · ' + fmtUSD(x.metrics.cost) : '') + '</div>' + (x.failed ? '<div class="tbr-blocked-why">' + (/network/i.test(x.error || '') ? 'É uma rede inteira: só o gerente de conta do Taboola consegue bloquear.' : /^Não achei/.test(x.error || '') ? ccEsc(x.error) + ' Bloqueie esse direto no Taboola.' : 'O Taboola recusou. O que ele disse: ' + ccEsc(x.error || 'sem detalhe')) + '</div>' : '') + '</div>').join('') + '</div>' : '<div class="empty-state">Esta regra ainda não bloqueou nenhum site.</div>';
+      el.querySelector('[data-body]').innerHTML = j.sites.length ? '<div class="tbr-blocked">' + j.sites.map(x => '<div class="tbr-blocked-row"><div class="tbr-blocked-top"><b>' + ccEsc(x.site) + '</b><span>' + (x.failed || x.simulated ? tbChip(state(x), 'warn') : '') + ' <span class="cell-muted">' + when(x.at) + '</span></span></div><div class="cell-muted">' + (x.siteNum ? 'ID ' + ccEsc(x.siteNum) + ' · ' : '') + ccEsc(x.siteId) + ' · ' + ccEsc(x.account) + '</div><div class="cell-muted">' + ccEsc(x.prefix || '') + (x.trigger ? ' · pela 1ª ' + ccEsc(x.trigger) : '') + (x.metrics ? ' · ' + tbInt(x.metrics.impressions) + ' impr. · ' + tbInt(x.metrics.clicks) + ' cliques · ' + fmtUSD(x.metrics.cost) : '') + '</div>' + (x.failed ? '<div class="tbr-blocked-why">' + (/network/i.test(x.error || '') ? 'É uma rede inteira: só o gerente de conta do Taboola consegue bloquear.' : /^Não achei/.test(x.error || '') ? ccEsc(x.error) + ' Bloqueie esse direto no Taboola.' : 'O Taboola recusou. O que ele disse: ' + ccEsc(x.error || 'sem detalhe')) + '</div>' : '') + '</div>').join('') + '</div>' : '<div class="empty-state">Esta regra ainda não bloqueou nenhum site.</div>';
+      const ex = el.querySelector('[data-export]');
+      if (j.sites.length) {
+        ex.hidden = false; ex.textContent = 'Exportar ' + j.sites.length + (j.sites.length === 1 ? ' site (CSV)' : ' sites (CSV)');
+        ex.addEventListener('click', () => {
+          const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+          const csv = '\ufeffSite;Nome técnico;ID do site;Conta;Regra;Trecho que bateu;Motivo;Impressões;Cliques;Gasto (US$);Bloqueado em;Situação\n' + j.sites.map(x => [x.site, x.siteId, x.siteNum || '', x.account, rule.name, x.prefix || '', x.trigger ? '1ª ' + x.trigger : '', x.metrics ? x.metrics.impressions : '', x.metrics ? x.metrics.clicks : '', x.metrics ? String(x.metrics.cost).replace('.', ',') : '', when(x.at), state(x)].map(esc).join(';')).join('\n');
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'sites-bloqueados-' + String(rule.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        });
+      }
     }).catch(e => { el.querySelector('[data-body]').innerHTML = '<div class="empty-state">' + tbrErrText(e.message) + '</div>'; });
   }
   function openTbrHistory(ruleId){
@@ -5166,11 +5181,8 @@
   }
   function tbrHtml(){
     if (!tbrData) return '<div class="empty-state">' + (tbrErr || 'Carregando regras do Taboola…') + '</div>';
-    const mode = tbrData.mode;
-    const modes = '<div class="tbr-modes">' + TBR_MODES.map(m => '<button type="button" class="tab small' + (mode === m[0] ? ' active' : '') + '" data-tbr-mode="' + m[0] + '" title="' + ccEsc(m[2]) + '">' + m[1] + '</button>').join('') + '</div>';
-    const note = '<span class="cell-muted" style="font-size:12.5px;">' + ccEsc(TBR_MODES.find(m => m[0] === mode)[2]) + (mode === 'on' ? ' <b>As regras estão agindo no Taboola.</b>' : '') + '</span>';
-    const tabs = '<div class="tabs" style="margin:14px 0 0;">' + [['cond', 'Regras condicionais'], ['sites', 'Regras de sites']].map(t => '<button type="button" class="tab' + (tbrSection === t[0] ? ' active' : '') + '" data-tbr-sec="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
-    return '<div class="tbr-top"><div><div class="integ-subhead" style="border:0;padding:0 0 6px;">Motor das regras do Taboola</div>' + modes + '</div><div style="align-self:flex-end;">' + note + '</div></div>' + tabs +
+    const tabs = '<div class="tabs" style="margin:0;">' + [['cond', 'Regras condicionais'], ['sites', 'Regras de sites']].map(t => '<button type="button" class="tab' + (tbrSection === t[0] ? ' active' : '') + '" data-tbr-sec="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+    return tabs +
       '<section class="panel tbr-panel">' + (tbrSection === 'sites' ? tbrSitesHtml() : tbrCondHtml()) + '</section>';
   }
   function tbrMount(el){
@@ -5183,11 +5195,6 @@
     const rr = () => { renderSourcePanels(); };
     const rule = id => tbrData.rules.find(x => x.id === id);
     el.querySelectorAll('[data-tbr-sec]').forEach(b => b.addEventListener('click', () => { tbrSection = b.dataset.tbrSec; savePref('tbrSection', tbrSection); rr(); }));
-    el.querySelectorAll('[data-tbr-mode]').forEach(b => b.addEventListener('click', async () => {
-      const m = b.dataset.tbrMode; if (m === tbrData.mode) return;
-      if (m === 'on' && !await uiConfirm('Ligar o modo AGIR? As regras vão bloquear sites de verdade no Taboola, sozinhas, a cada minuto.')) return;
-      tbrApi('/mode', 'POST', { mode: m }).then(() => { tbrData.mode = m; rr(); }).catch(e => uiAlert(tbrErrText(e.message)));
-    }));
     el.querySelectorAll('[data-tbr-toggle]').forEach(c => c.addEventListener('change', () => { const r = rule(c.dataset.tbrToggle); tbrApi('', 'POST', Object.assign({}, r, { enabled: c.checked })).then(() => tbrLoad()).catch(e => { c.checked = !c.checked; uiAlert(tbrErrText(e.message)); }); }));
     el.querySelectorAll('[data-tbr-del]').forEach(b => b.addEventListener('click', async () => { const r = rule(b.dataset.tbrDel); if (r && await uiConfirm('Excluir a regra "' + r.name + '"?' + (r.type === 'block_pattern' ? ' Os sites que ela já bloqueou continuam bloqueados no Taboola.' : ''))) tbrApi('/' + encodeURIComponent(r.id), 'DELETE').then(() => tbrLoad()).catch(e => uiAlert(tbrErrText(e.message))); }));
     el.querySelectorAll('[data-tbr-edit]').forEach(b => b.addEventListener('click', () => { const r = rule(b.dataset.tbrEdit); if (r) (r.type === 'block_pattern' ? openTbrSiteSheet : openTbrCondSheet)(r); }));
@@ -5197,10 +5204,8 @@
     el.querySelectorAll('[data-tbr-blocked]').forEach(b => b.addEventListener('click', () => openTbrBlocked(rule(b.dataset.tbrBlocked))));
     el.querySelectorAll('[data-tbr-run]').forEach(b => b.addEventListener('click', async () => {
       const r = rule(b.dataset.tbrRun);
-      if (tbrData.mode === 'off') { uiAlert('O motor das regras do Taboola está desligado. Escolha "Só avisar" ou "Agir" no topo.'); return; }
-      if (tbrData.mode === 'on' && !await uiConfirm('Executar "' + r.name + '" agora? O modo é AGIR: ela vai bloquear de verdade no Taboola.')) return;
       b.disabled = true;
-      tbrApi('/' + encodeURIComponent(r.id) + '/run', 'POST', {}).then(j => { const bad = j.failed || 0, good = (j.actions || 0) - bad; uiAlert(j.actions ? (j.mode === 'on' ? (good ? good + ' site(s) bloqueado(s).' : 'Nenhum site bloqueado.') + (bad ? ' ' + bad + ' não deu para bloquear: clique no olho da regra para ver quais e por quê.' : '') : j.actions + ' site(s) seriam bloqueados (modo Só avisar, nada foi alterado).') : 'Avaliou ' + (j.evaluated || 0) + ' site(s): nenhum para bloquear agora.'); return tbrLoad(); }).catch(e => uiAlert(tbrErrText(e.message))).finally(() => { b.disabled = false; });
+      tbrApi('/' + encodeURIComponent(r.id) + '/run', 'POST', {}).then(j => { const bad = j.failed || 0, good = (j.actions || 0) - bad; uiAlert(j.actions ? (good ? good + ' site(s) bloqueado(s).' : 'Nenhum site bloqueado.') + (bad ? ' ' + bad + ' não deu para bloquear: clique no olho da regra para ver quais e por quê.' : '') : 'Avaliou ' + (j.evaluated || 0) + ' site(s): nenhum para bloquear agora.'); return tbrLoad(); }).catch(e => uiAlert(tbrErrText(e.message))).finally(() => { b.disabled = false; });
     }));
     const pv = el.querySelector('[data-tbr-preview]'); if (pv) pv.addEventListener('click', () => { tbrBusy = true; tbrPreview = null; rr(); tbrApi('/preview', 'POST', {}).then(j => { tbrPreview = j; }).catch(e => { uiAlert(tbrErrText(e.message)); }).finally(() => { tbrBusy = false; rr(); }); });
     const hi = el.querySelector('[data-tbr-hist]'); if (hi) hi.addEventListener('click', () => openTbrHistory(null));
