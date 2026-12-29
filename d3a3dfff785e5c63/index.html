@@ -1301,7 +1301,7 @@
   <div class="nav-overlay" id="navOverlay"></div>
 
   <div class="assign-sheet" id="balRuleSheet" hidden>
-    <div class="assign-sheet-card rej-card" role="dialog" aria-modal="true">
+    <div class="assign-sheet-card rule-sheet" role="dialog" aria-modal="true">
       <div class="assign-sheet-title" id="balRuleTitle">Nova regra de saldo</div>
       <div class="rej-form">
         <label>Nome <input type="text" id="balRuleName" placeholder="Ex: Saldo baixo" maxlength="60"></label>
@@ -1316,13 +1316,12 @@
         <div class="chips" id="balRuleDayBox"></div>
       </div>
       <div class="rej-summary" id="balRuleMsg"></div>
-      <button type="button" class="assign-sheet-close" id="balRuleSave">Salvar</button>
-      <button type="button" class="rename-cancel" id="balRuleCancel">Cancelar</button>
+      <div class="rule-foot"><button type="button" class="rename-cancel" id="balRuleCancel">Cancelar</button><button type="button" class="assign-sheet-close" id="balRuleSave">Salvar</button></div>
     </div>
   </div>
 
   <div class="assign-sheet" id="ruleSheet" hidden>
-    <div class="assign-sheet-card rej-card" role="dialog" aria-modal="true">
+    <div class="assign-sheet-card rule-sheet" role="dialog" aria-modal="true">
       <div class="assign-sheet-title" id="ruleSheetTitle">Nova regra</div>
       <div class="rej-form">
         <label>Nome <input type="text" id="ruleName" placeholder="Ex: Gasto ≥ $80 sem checkout" maxlength="120"></label>
@@ -1336,7 +1335,7 @@
         </div>
       </div>
       <div class="rule-block">
-        <div class="rule-block-title">Quando (E = as duas ao mesmo tempo · OU = basta uma)</div>
+        <div class="rule-block-title">Quando</div><div class="rule-hint"><b>E</b> = as duas ao mesmo tempo · <b>OU</b> = basta uma.</div>
         <div id="ruleConds"></div>
         <button type="button" class="bell-pop-link" id="ruleAddCond">+ Adicionar condição</button>
         <label class="rule-margin" id="ruleMarginWrap">Antecipar em $ <input type="number" id="ruleMargin" min="0" max="50" step="1" value="0"> <span class="cell-muted">pausa esse valor antes do limite de gasto, porque os números da NewsBreak atrasam</span></label>
@@ -1350,8 +1349,7 @@
         <label class="rule-notify"><input type="checkbox" id="ruleNotify" checked> Receber notificação no celular quando a regra agir</label>
       </div>
       <div class="rej-summary" id="ruleMsg"></div>
-      <button type="button" class="assign-sheet-close" id="ruleSave">Salvar regra</button>
-      <button type="button" class="rename-cancel" id="ruleCancel">Fechar</button>
+      <div class="rule-foot"><button type="button" class="rename-cancel" id="ruleCancel">Fechar</button><button type="button" class="assign-sheet-close" id="ruleSave">Salvar regra</button></div>
     </div>
   </div>
 
@@ -2055,6 +2053,23 @@
   .tbr-ic:hover{background:var(--neutral-bg); color:var(--ink);}
   .tbr-ic.bad:hover{color:var(--bad);}
   .tbr-accs{max-height:180px; overflow:auto; padding:2px 0;}
+  /* rule dialogs (MGID / Taboola): one padded card; a checkbox line stays a line (box, then the name), never stacked */
+  .assign-sheet-card.rule-sheet{display:block; max-width:600px; max-height:90vh; overflow:auto; padding:22px 24px 20px;}
+  .rule-sheet .assign-sheet-title{font-size:17px; font-weight:600; margin-bottom:16px;}
+  .rule-sheet .rule-block{padding:14px 16px;}
+  .rule-sheet .rule-cond{grid-template-columns:56px 1.7fr .7fr .9fr auto;}
+  .rule-sheet .rule-hint{font-size:12.5px; color:var(--muted); line-height:1.5; margin:-2px 0 10px;}
+  .rule-sheet label.rule-notify{flex-direction:row; align-items:center; gap:9px; font-size:13.5px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--ink);}
+  .rule-sheet label.rule-notify input{width:16px; height:16px; margin:0; padding:0; flex:none;}
+  .rule-sheet .tbr-accs{display:flex; flex-direction:column; max-height:200px; margin-top:2px; padding:2px 12px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg);}
+  .rule-sheet .tbr-accs label.rule-notify{margin:0; padding:9px 0;}
+  .rule-sheet .tbr-accs label.rule-notify + label.rule-notify{border-top:1px solid var(--line);}
+  .rule-sheet .tbr-accs label.rule-notify.sub{padding-left:25px;}
+  .rule-sheet .rule-foot{display:flex; gap:10px; margin-top:4px;}
+  .rule-sheet .rule-foot .rename-cancel{flex:1; width:auto; margin-top:0;}
+  .rule-sheet .rule-foot .assign-sheet-close{flex:2; width:auto;}
+  .rule-sheet .rej-summary:empty{display:none;}
+  @media (max-width:520px){ .assign-sheet-card.rule-sheet{padding:18px 16px 16px;} .rule-sheet .rule-block{padding:12px;} .rule-sheet .rule-cond{grid-template-columns:48px 1.5fr 62px .8fr auto; gap:6px;} .rule-sheet .rule-cond select, .rule-sheet .rule-cond input{padding:8px 6px;} }
   .tbr-modes{display:flex; gap:6px; flex-wrap:wrap;}
   .tbr-form{border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin:0 0 16px; background:var(--surface-raised);}
   .tbr-form input, .tbr-form select, .tbr-form textarea{padding:7px 10px; font-size:13px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink); font-family:inherit; min-width:0;}
@@ -4901,13 +4916,13 @@
   function mgrCondText(c){ return MGR_METRIC_LABEL[c.metric] + ' ' + c.op + ' ' + c.value; }
   function mgrScopeText(r){ const n = (r.accounts || []).length; return n ? n + (n === 1 ? ' conta' : ' contas') : 'Todas as contas'; }
   function mgrSheet(inner){
-    const el = document.createElement('div'); el.className = 'assign-sheet'; el.innerHTML = '<div class="assign-sheet-card rej-card" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto;">' + inner + '</div>';
+    const el = document.createElement('div'); el.className = 'assign-sheet'; el.innerHTML = '<div class="assign-sheet-card rule-sheet" role="dialog" aria-modal="true">' + inner + '</div>';
     el.addEventListener('click', e => { if (e.target === el) el.remove(); });
     document.body.appendChild(el); return el;
   }
   function mgrAccPicker(selected){
     const accs = mgrAccounts();
-    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify" style="margin:4px 0;"><input type="checkbox" data-mgr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify" style="margin:4px 0 4px 18px;"><input type="checkbox" data-mgr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
+    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-mgr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-mgr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
   }
   function mgrReadAccs(root){
     if (root.querySelector('[data-mgr-allacc]').checked) return [];
@@ -4928,10 +4943,10 @@
     const el = mgrSheet('<div class="assign-sheet-title">' + (rule ? 'Editar regra condicional' : 'Nova regra condicional') + '</div>' +
       '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: Site gastou $50 sem venda" value="' + ccEsc(r.name) + '"></label></div>' +
       '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + mgrAccPicker(r.accounts) + '</div></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Quando (E = as duas ao mesmo tempo · OU = basta uma) — sobre os últimos 30 dias do site dentro da campanha</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint">Conta os últimos 30 dias do site dentro da campanha. <b>E</b> = as duas ao mesmo tempo · <b>OU</b> = basta uma.</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button></div>' +
       '<div class="rule-block"><div class="rule-block-title">Então</div><div class="rule-grid"><label>Ação <select data-f="action"><option value="block_site"' + (r.action.type === 'block_site' ? ' selected' : '') + '>Bloquear o site nessa campanha</option><option value="notify"' + (r.action.type === 'notify' ? ' selected' : '') + '>Só avisar (sem fazer nada)</option></select></label></div>' +
       '<label class="rule-notify"><input type="checkbox" data-f="notify"' + (r.notify !== false ? ' checked' : '') + '> Receber notificação no celular quando a regra agir</label></div>' +
-      '<div class="rej-summary" data-msg></div><button type="button" class="assign-sheet-close" data-save>Salvar regra</button><button type="button" class="rename-cancel" data-close>Fechar</button>');
+      '<div class="rej-summary" data-msg></div><div class="rule-foot"><button type="button" class="rename-cancel" data-close>Fechar</button><button type="button" class="assign-sheet-close" data-save>Salvar regra</button></div>');
     mgrWireAccs(el);
     let conds = r.conditions.map(c => ({ ...c }));
     const box = el.querySelector('[data-conds]');
@@ -5019,13 +5034,13 @@
   function tbrCondText(c){ return TBR_METRIC_LABEL[c.metric] + ' ' + c.op + ' ' + c.value; }
   function tbrScopeText(r){ const n = (r.accounts || []).length; return n ? n + (n === 1 ? ' conta' : ' contas') : 'Todas as contas'; }
   function tbrSheet(inner){
-    const el = document.createElement('div'); el.className = 'assign-sheet'; el.innerHTML = '<div class="assign-sheet-card rej-card" role="dialog" aria-modal="true" style="max-width:560px;max-height:90vh;overflow:auto;">' + inner + '</div>';
+    const el = document.createElement('div'); el.className = 'assign-sheet'; el.innerHTML = '<div class="assign-sheet-card rule-sheet" role="dialog" aria-modal="true">' + inner + '</div>';
     el.addEventListener('click', e => { if (e.target === el) el.remove(); });
     document.body.appendChild(el); return el;
   }
   function tbrAccPicker(selected){
     const accs = tbrAccounts();
-    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify" style="margin:4px 0;"><input type="checkbox" data-tbr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify" style="margin:4px 0 4px 18px;"><input type="checkbox" data-tbr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
+    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-tbr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-tbr-acc="' + ccEsc(a.id) + '"' + ((selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
   }
   function tbrReadAccs(root){
     if (root.querySelector('[data-tbr-allacc]').checked) return [];
@@ -5046,10 +5061,10 @@
     const el = tbrSheet('<div class="assign-sheet-title">' + (rule ? 'Editar regra condicional' : 'Nova regra condicional') + '</div>' +
       '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: Site gastou $50 sem venda" value="' + ccEsc(r.name) + '"></label></div>' +
       '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts) + '</div></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Quando (E = as duas ao mesmo tempo · OU = basta uma) — sobre os últimos 30 dias do site dentro da campanha</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint">Conta os últimos 30 dias do site dentro da campanha. <b>E</b> = as duas ao mesmo tempo · <b>OU</b> = basta uma.</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button></div>' +
       '<div class="rule-block"><div class="rule-block-title">Então</div><div class="rule-grid"><label>Ação <select data-f="action"><option value="block_site"' + (r.action.type === 'block_site' ? ' selected' : '') + '>Bloquear o site nessa campanha</option><option value="notify"' + (r.action.type === 'notify' ? ' selected' : '') + '>Só avisar (sem fazer nada)</option></select></label></div>' +
       '<label class="rule-notify"><input type="checkbox" data-f="notify"' + (r.notify !== false ? ' checked' : '') + '> Receber notificação no celular quando a regra agir</label></div>' +
-      '<div class="rej-summary" data-msg></div><button type="button" class="assign-sheet-close" data-save>Salvar regra</button><button type="button" class="rename-cancel" data-close>Fechar</button>');
+      '<div class="rej-summary" data-msg></div><div class="rule-foot"><button type="button" class="rename-cancel" data-close>Fechar</button><button type="button" class="assign-sheet-close" data-save>Salvar regra</button></div>');
     tbrWireAccs(el);
     let conds = r.conditions.map(c => ({ ...c }));
     const box = el.querySelector('[data-conds]');
@@ -5073,7 +5088,7 @@
       '<div class="rule-block"><div class="rule-block-title">Prefixos (um por linha)</div><textarea data-f="patterns" rows="3" placeholder="UME-" style="width:100%;padding:8px 9px;font-size:13.5px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font-family:inherit;resize:vertical;">' + ccEsc((r.patterns || []).join('\n')) + '</textarea><div class="rule-line cell-muted">O site é bloqueado se o <b>nome</b> contém algum desses trechos. Vale para a conta toda, sem o limite de 1.500 sites da campanha. O Taboola só lista o site depois do primeiro clique.</div></div>' +
       '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-grid"><label>Bloquear a partir de quantos cliques <input type="number" min="1" data-f="minClicks" value="' + ccEsc(r.minClicks) + '"></label></div></div>' +
       '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts) + '</div><label class="rule-notify"><input type="checkbox" data-f="notify"' + (r.notify !== false ? ' checked' : '') + '> Receber notificação no celular quando bloquear</label></div>' +
-      '<div class="rej-summary" data-msg></div><button type="button" class="assign-sheet-close" data-save>Salvar regra</button><button type="button" class="rename-cancel" data-close>Fechar</button>');
+      '<div class="rej-summary" data-msg></div><div class="rule-foot"><button type="button" class="rename-cancel" data-close>Fechar</button><button type="button" class="assign-sheet-close" data-save>Salvar regra</button></div>');
     tbrWireAccs(el);
     el.querySelector('[data-close]').addEventListener('click', () => el.remove());
     el.querySelector('[data-save]').addEventListener('click', () => {
