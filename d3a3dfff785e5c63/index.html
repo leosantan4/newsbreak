@@ -3986,11 +3986,13 @@
     const nb = u.match(/__[A-Z_]{3,}__/);
     if (nb) return 'Esse link tem os códigos do NewsBreak (' + nb[0] + '). No Taboola ele não rastreia: salve o link do canal Taboola em Links das contas.';
     if (/\{(teaser_id|widget_id|category_id|click_price)\}|\$\{CLICK_ID\}/i.test(u)) return 'Esse link tem os códigos do MGID. No Taboola ele não rastreia: salve o link do canal Taboola em Links das contas.';
+    if (!/\{click_id\}/i.test(u)) return 'Esse link não tem o {click_id} do Taboola, e o campo de rastreamento da campanha vai vazio: a venda não seria rastreada. Salve o link completo do canal Taboola em Links das contas.';
     return '';
   }
   // the general tracking goes in the campaign's "tracking code"; a link that already carries {click_id} is sent as it is
   function tbcTeasers(list){ const all = mgcTeasers(list); list.forEach((a, i) => { const it = libraryItems.find(x => x.id === a.imageId); if (it && it.name) all[i].name = String(it.name); }); return all; }
-  function tbcTracking(url){ return /\{click_id\}/i.test(url || '') ? '' : String(mgc.utm || '').trim().replace(/^[?&]/, ''); }
+  // the campaign's "tracking parameters" field always goes empty: every parameter is in the link
+  function tbcTracking(url){ return ''; }
   const TBC_CH = 10, TBC_GAP = 8; // ads per request, and seconds between requests (Taboola takes 8 of these a minute)
   async function tbcWait(prog, secs, why){ for (let n = secs; n > 0; n--) { prog.status = why + ' ' + n + 's (não feche a página)'; mgcProgPaint(); await new Promise(r => setTimeout(r, 1000)); } }
   // sends the ads `idx` (positions in `all`) in batches. Taboola refuses a whole batch when one ad in it is bad:
@@ -4004,7 +4006,7 @@
       for (let tries = 0; ; tries++) {
         try {
           const j = await tbPost('create-items', { account: mgc.conn, campaignId, url, cta: mgc.cta && mgc.cta !== 'NONE' ? mgc.cta : undefined, items: part.map(i => all[i]) });
-          if (j.nameDropped && !prog.nameSaid) { prog.nameSaid = true; L('O Taboola não aceitou o nome do anúncio por aqui: os anúncios subiram sem nome.'); }
+          if (j.nameDropped && !prog.nameSaid) { prog.nameSaid = true; const t = 'O Taboola não aceitou o nome do anúncio por aqui: os anúncios subiram sem nome.'; (prog.warn = prog.warn || []).push(t); L(t); }
           if (j.ctaDropped && !prog.ctaSaid) { prog.ctaSaid = true; L('O Taboola não aceitou o botão "' + ((TBC_CTA.find(c => c[0] === mgc.cta) || [])[1] || mgc.cta) + '": os anúncios subiram sem botão.'); }
           prog.ok += (j.created || 0); prog.done += part.length; L((j.created || 0) + ' anúncio(s) enviado(s).', 'ok'); return null;
         } catch (e) {
@@ -4023,7 +4025,7 @@
     }
   }
   function tbcDone(prog, campaignId, url, list, created, paused){
-    mgc.result = { campaignId, created, failed: prog.failed, url, list, paused };
+    mgc.result = { campaignId, created, failed: prog.failed, url, list, paused, warn: prog.warn || [] };
     prog.err = prog.failed.length > 0;
     prog.status = prog.failed.length ? 'Campanha criada, mas ' + prog.failed.length + ' anúncio(s) não subiram' : 'Pronto: campanha criada com ' + created + ' anúncio(s)';
     prog.open = prog.err; mgcProgPaint();
@@ -4056,6 +4058,10 @@
         group: mgc.tbGroup === 'new' ? { name: String(mgc.tbGroupName || '').trim(), objective: mgc.tbGroupObj } : { id: mgc.tbGroup } });
       tbcGroupAdopt(j.groupId, j.groupName, j.groupNew, L);
       campaignId = j.campaignId; L('Campanha criada (id ' + campaignId + ')' + (paused ? ', pausada.' : '.'), 'ok');
+      // what Taboola did not take: said in the log AND kept on the result card
+      const warn = (t) => { (prog.warn = prog.warn || []).push(t); L(t, 'err'); };
+      if (j.spendGuardOn) warn('O Taboola deixou o SpendGuard LIGADO nesta campanha e não aceitou desligar por aqui. Desligue lá: Editar campanha > "Limit spend on low-performing sites".');
+      if (j.trackingLeft) warn('O Taboola preencheu o campo de rastreamento sozinho (' + j.trackingLeft + '). Apague lá: Editar campanha > Tracking.');
       rememberCampName('taboola', campName);
       const sm = tbcStratMap(), mine = sm[mgc.conn] || {}; sm[mgc.conn] = { strategy: mgc.strategy, prices: Object.assign({}, mine.prices, strat[1] ? { [mgc.strategy]: mgc.price } : {}) };
       savePref('tbcStratBy', JSON.stringify(sm)); savePref('tbcBudget', mgc.budget); savePref('tbcShowName', mgc.showName); if (mgc.niche) savePref('tbcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('tbcDesc', mgc.desc); savePref('tbcCta', mgc.cta || 'NONE'); if (tbcConvList().length) savePref('tbcConvBy', JSON.stringify(Object.assign(tbcConvMap(), { [mgc.conn]: tbcConvName() }))); savePref('tbcCountries', JSON.stringify(mgc.countries));
@@ -4855,6 +4861,7 @@
     if (mgc.result) {
       const r = mgc.result;
       result = '<div class="mgc-result ' + (r.failed.length ? 'bad' : 'good') + '"><b>' + (r.failed.length ? 'Campanha criada, mas ' + r.failed.length + ' anúncio(s) não subiram' : 'Campanha criada!') + '</b> ID ' + ccEsc(r.campaignId) + ' · ' + r.created + ' anúncio(s) enviados' + (r.paused ? ' · <b>subiu pausada</b>: ative em Campanhas quando quiser' : '') +
+        (r.warn && r.warn.length ? '<div style="margin-top:6px; font-size:13px; color:var(--bad);">' + r.warn.map(t => '⚠ ' + ccEsc(t)).join('<br>') + '</div>' : '') +
         (r.failed.map(f => '<div class="rule-line">• ' + ccEsc(((r.list || mgc.ads)[f.i] || {}).title || 'anúncio ' + (f.i + 1)) + ': ' + ccEsc(f.error) + '</div>').join('')) +
         '<div style="margin-top:8px;display:flex;gap:8px;">' + (r.failed.length ? '<button type="button" class="rej-edit-btn" data-mgc-act="retry">Tentar de novo só os que falharam</button>' : '') + '<button type="button" class="pill small" data-mgc-act="goto">Ver em Campanhas</button><button type="button" class="budget-cancel" data-mgc-act="clearresult">Fechar</button></div></div>';
     }

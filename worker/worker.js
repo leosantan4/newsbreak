@@ -2089,6 +2089,8 @@ function tbCampaignBody(body, adv) {
   if (rules.length) camp.activity_schedule = { mode: "CUSTOM", rules, time_zone: adv.timezone || null };
   // always sent, even empty: left out, Taboola fills in "utm_source=taboola&utm_medium=referral" by itself and repeats what the link already carries
   camp.tracking_code = tracking;
+  // "Limit spend on low-performing sites (SpendGuard)": always off (Taboola turns it on by itself on a campaign made through the API)
+  camp.is_spend_guard_active = "DISABLE";
   // one conversion of the account's pixel picked for this campaign (a campaign made by hand comes with rules: [] = every conversion the account counts)
   if (body.conversionRule != null && body.conversionRule !== "") {
     const cr = String(body.conversionRule); if (!/^\d{1,20}$/.test(cr)) return bad("invalid_conversion");
@@ -5516,6 +5518,8 @@ async function handleRequest(request, env) {
               if (/spending_limit/i.test(about) && camp.spending_limit_model !== "MONTHLY") camp = { ...camp, spending_limit_model: "MONTHLY", spending_limit: Number((camp.daily_cap * 31).toFixed(2)) };
               // an empty tracking code refused: leave the field out (Taboola then puts its own)
               else if (/tracking/i.test(about) && camp.tracking_code === "") { camp = { ...camp }; delete camp.tracking_code; }
+              // SpendGuard refused at creation: create without it and switch it off right after
+              else if (/spend_?guard/i.test(about) && camp.is_spend_guard_active) { camp = { ...camp }; delete camp.is_spend_guard_active; }
               else throw err;
             }
           }
@@ -5523,6 +5527,10 @@ async function handleRequest(request, env) {
         if (!made || made.id == null) return json({ error: "taboola_refused", step: "campaign", detail: "resposta sem o id da campanha", ...(groupNew ? { groupId, groupName } : {}) }, 502, origin);
         await env.COSTS_KV.put("tb_bust", String(Date.now()));
         campaignId = String(made.id);
+        // the answer says how SpendGuard ended up: still on = one more try on the campaign itself; the page is told when it stays on
+        if (made.is_spend_guard_active !== "DISABLE") {
+          try { const u = await taboolaSend(env, adv.conn, `/api/1.0/${acct}/campaigns/${encodeURIComponent(campaignId)}`, "POST", { is_spend_guard_active: "DISABLE" }); if (u && u.is_spend_guard_active) made.is_spend_guard_active = u.is_spend_guard_active; } catch (e) {}
+        }
       }
       // the campaign exists from here on: an ad that fails never loses its id (the page sends only the missing ads again)
       let created = 0, sent = [], failed = [], ctaDropped = false, nameDropped = false;
@@ -5533,7 +5541,7 @@ async function handleRequest(request, env) {
           const e = tbRefusedText(err); failed = items.map((_, i) => ({ i, error: e }));
         }
       }
-      return json({ ok: true, campaignId, created, failed, items: sent, ...(ctaDropped ? { ctaDropped: true } : {}), ...(nameDropped ? { nameDropped: true } : {}), ...(groupId ? { groupId, groupNew, groupName } : {}), ...(made ? { status: made.status || null, approval: made.approval_state || null, active: made.is_active !== false } : {}) }, 200, origin);
+      return json({ ok: true, campaignId, created, failed, items: sent, ...(ctaDropped ? { ctaDropped: true } : {}), ...(nameDropped ? { nameDropped: true } : {}), ...(groupId ? { groupId, groupNew, groupName } : {}), ...(made ? { status: made.status || null, approval: made.approval_state || null, active: made.is_active !== false, spendGuardOn: made.is_spend_guard_active !== "DISABLE", trackingLeft: made.tracking_code || "" } : {}) }, 200, origin);
     }
 
     if (url.pathname.startsWith("/taboola/rules") && ["GET", "POST", "DELETE"].includes(request.method)) {
