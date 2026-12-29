@@ -2066,7 +2066,8 @@
     .tbr-add input{flex:1;min-width:0;padding:8px 10px;font-size:13.5px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--ink);font-family:inherit;}
     .tbr-add .select-all-btn{white-space:nowrap;}
     @media (max-width:720px){ .tbr-add input{font-size:16px;} }
-    .rule-sheet .rule-hint.tbr-pmsg{margin:6px 0 0;min-height:19px;}
+    .rule-sheet .rule-hint.tbr-pmsg{margin:6px 0 0;}
+    .rule-sheet .rule-hint.tbr-pmsg:empty{display:none;}
     .tbr-chips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;max-height:34vh;overflow:auto;margin:6px 0 0;padding:8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);position:relative;}
     .tbr-chip{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;font-weight:500;line-height:1.3;padding:2px 2px 2px 10px;border-radius:999px;background:var(--neutral-bg);color:var(--ink);max-width:100%;overflow-wrap:anywhere;}
     .tbr-chip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:4px 7px;border-radius:999px;font-family:inherit;}
@@ -5067,7 +5068,7 @@
   }
   const TBR_MATCH = [
     ['starts', 'Começa com', 'Bloqueia o site cujo nome <b>começa</b> com o trecho: UME- pega ume-gamme e “UME - Jogos”, não pega bedume-channel.'],
-    ['contains', 'Contém', 'Bloqueia o site cujo nome <b>contém</b> o trecho em qualquer lugar: tmobile pega tn-headerbidding-tmobile. Cuidado com trecho curto: “ume” também pega perfume e resume.'],
+    ['contains', 'Contém', 'Bloqueia o site cujo nome <b>contém</b> o trecho em qualquer lugar: tmobile pega tn-headerbidding-tmobile. Espaço em volta do traço não muda nada: “ume -” e “ume-” são o mesmo. Cuidado: “ume-” aqui também pega bedume-channel; para pegar só o que começa com o trecho, use “Começa com”.'],
     ['exact', 'Exato', 'Bloqueia só o site com <b>exatamente</b> esse nome (o técnico ou o que aparece na tela). Bom para lista colada.']];
   function tbrMatchText(r){ return ({ contains: 'contém', exact: 'exato:' })[r.match] || 'começa com'; }
   function tbrPatternsText(p){ p = p || []; return p.slice(0, 3).map(ccEsc).join(', ') + (p.length > 3 ? ' <b>+' + (p.length - 3) + '</b>' : ''); }
@@ -5125,10 +5126,12 @@
   // ----- editor: regra de sites (bloqueio por prefixo) -----
   function openTbrSiteSheet(rule){
     const r = rule || { name: '', accounts: [], patterns: [], minClicks: 1, minImpressions: 1, notify: true, enabled: true };
+    // the trigger is fixed (first click or first impression): shown as information only. A rule saved earlier with other numbers keeps them.
+    const wc = rule ? Number(r.minClicks) || 0 : 1, wi = rule ? Number(r.minImpressions) || 0 : 1;
     const el = tbrSheet('<div class="assign-sheet-title">' + (rule ? 'Editar regra de sites' : 'Nova regra de sites') + '</div>' +
       '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: ume - digiconnect" value="' + ccEsc(r.name) + '"></label></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Prefixos ou sites</div><div class="tbr-add"><input type="text" data-padd autocomplete="off" spellcheck="false" placeholder="Digite um nome e aperte Enter, ou cole uma lista"><button type="button" class="select-all-btn" data-padd-btn>Adicionar</button></div><div class="rule-hint tbr-pmsg" data-pmsg></div><div class="tbr-chips" data-pchips></div><div class="rule-hint" data-pcount style="margin:6px 0 10px;"></div><div class="rule-grid"><label>Tipo de correspondência <select data-f="match">' + TBR_MATCH.map(m => '<option value="' + m[0] + '"' + ((r.match || 'starts') === m[0] ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select></label></div><div class="rule-hint" data-mhint style="margin:8px 0 0;"></div><div class="rule-line cell-muted">Pode colar vários de uma vez, separados por vírgula ou um por linha. Para tirar um nome, clique no × dele. O bloqueio vale para a conta toda, sem o limite de 1.500 sites da campanha.</div></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint">Bloqueia no que acontecer <b>primeiro</b>: o clique ou a impressão. Para não usar um dos dois, deixe o campo vazio.</div><div class="rule-grid"><label>Cliques <input type="number" min="1" data-f="minClicks" placeholder="não usar" value="' + (r.minClicks > 0 ? ccEsc(r.minClicks) : '') + '"></label><label>Impressões <input type="number" min="1" data-f="minImpressions" placeholder="não usar" value="' + (r.minImpressions > 0 ? ccEsc(r.minImpressions) : '') + '"></label></div></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Prefixos ou sites</div><div class="tbr-add"><input type="text" data-padd autocomplete="off" spellcheck="false" placeholder="Nome, ou cole a lista"><button type="button" class="select-all-btn" data-padd-btn>Adicionar</button></div><div class="rule-hint tbr-pmsg" data-pmsg></div><div class="tbr-chips" data-pchips></div><div class="rule-hint" data-pcount style="margin:6px 0 10px;"></div><div class="rule-grid"><label>Tipo de correspondência <select data-f="match">' + TBR_MATCH.map(m => '<option value="' + m[0] + '"' + ((r.match || 'starts') === m[0] ? ' selected' : '') + '>' + m[1] + '</option>').join('') + '</select></label></div><div class="rule-hint" data-mhint style="margin:8px 0 0;"></div><div class="rule-line cell-muted">Pode colar vários de uma vez, separados por vírgula ou um por linha. Para tirar um nome, clique no × dele. O bloqueio vale para a conta toda, sem o limite de 1.500 sites da campanha.</div></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint" style="margin:0;">' + (wc === 1 && wi === 1 ? 'Bloqueia assim que o site tiver o <b>primeiro clique</b> ou a <b>primeira impressão</b>, o que vier primeiro.' : 'Bloqueia ' + ccEsc(tbrWhenText({ minClicks: wc, minImpressions: wi })) + ', o que vier primeiro.') + '</div></div>' +
       '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts) + '</div></div>' +
       '<div class="rej-summary" data-msg></div><div class="rule-foot"><button type="button" class="rename-cancel" data-close>Fechar</button><button type="button" class="assign-sheet-close" data-save>Salvar regra</button></div>');
     tbrWireAccs(el);
@@ -5175,12 +5178,11 @@
     el.querySelector('[data-close]').addEventListener('click', () => el.remove());
     el.querySelector('[data-save]').addEventListener('click', () => {
       const msg = el.querySelector('[data-msg]'); msg.textContent = 'Salvando…';
-      const mc = Number(el.querySelector('[data-f=minClicks]').value) || 0, mi = Number(el.querySelector('[data-f=minImpressions]').value) || 0;
+      const mc = wc < 1 && wi < 1 ? 1 : wc, mi = wc < 1 && wi < 1 ? 1 : wi;
       if (pIn.value.trim()) pCommit(); // a name typed but not added yet goes in too
       const names = pats.slice();
       if (!names.length) { msg.textContent = tbrErrText('patterns_invalid'); return; }
       if (names.length > 2000) { msg.textContent = tbrErrText('patterns_too_many'); return; }
-      if (mc < 1 && mi < 1) { msg.textContent = 'Preencha os cliques ou as impressões: a regra precisa de pelo menos um dos dois.'; return; }
       const accs = tbrReadAccs(el); if (!accs) { msg.textContent = 'Marque pelo menos uma conta em “Onde vale”.'; return; }
       const body = { id: rule ? rule.id : undefined, type: 'block_pattern', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: accs, patterns: names, match: ms.value, minClicks: mc, minImpressions: mi, notify: false };
       tbrApi('', 'POST', body).then(() => tbrLoad()).then(() => el.remove()).catch(e => { msg.textContent = tbrErrText(e.message); });
