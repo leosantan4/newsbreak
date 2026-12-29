@@ -2058,7 +2058,6 @@
   .rule-sheet .assign-sheet-title{font-size:17px; font-weight:600; margin-bottom:16px;}
   .rule-sheet .rule-block{padding:14px 16px;}
   .rule-sheet .rule-cond{grid-template-columns:56px 1.7fr .7fr .9fr auto;}
-  .rule-sheet .rule-cond.rule-cond-w{grid-template-columns:56px 1.45fr 1.3fr .6fr auto;}
   .tbr-curwarn{margin:10px 0 0;padding:10px 12px;border:1px solid var(--bad);border-radius:var(--radius-sm);background:var(--bad-bg);font-size:12.5px;line-height:1.5;color:var(--ink);}
   .tbr-curbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
     .tbr-blocked{max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-sm);margin-bottom:12px;}
@@ -2096,7 +2095,7 @@
   .rule-sheet .rule-foot .rename-cancel{flex:1; width:auto; margin-top:0;}
   .rule-sheet .rule-foot .assign-sheet-close{flex:2; width:auto;}
   .rule-sheet .rej-summary:empty{display:none;}
-  @media (max-width:520px){ .assign-sheet-card.rule-sheet{padding:18px 16px 16px;} .rule-sheet .rule-block{padding:12px;} .rule-sheet .rule-cond{grid-template-columns:48px 1.5fr 62px .8fr auto; gap:6px;} .rule-sheet .rule-cond.rule-cond-w{grid-template-columns:44px 1fr 84px 26px; margin-bottom:12px;} .rule-sheet .rule-cond-w > [data-cond=metric]{grid-column:2 / 5;} .rule-sheet .rule-cond-w > [data-cond=op]{grid-column:2 / 3;} .rule-sheet .rule-cond-w > [data-cond=value]{grid-column:3 / 4;} .rule-sheet .rule-cond-w > button{grid-column:4 / 5;} .rule-sheet .rule-cond select, .rule-sheet .rule-cond input{padding:8px 6px;} }
+  @media (max-width:520px){ .assign-sheet-card.rule-sheet{padding:18px 16px 16px;} .rule-sheet .rule-block{padding:12px;} .rule-sheet .rule-cond{grid-template-columns:48px 1.5fr 62px .8fr auto; gap:6px;} .rule-sheet .rule-cond.rule-cond-w{grid-template-columns:44px 76px 1fr 26px; margin-bottom:12px;} .rule-sheet .rule-cond-w > [data-cond=metric]{grid-column:2 / 5;} .rule-sheet .rule-cond-w > [data-cond=op]{grid-column:2 / 3;} .rule-sheet .rule-cond-w > [data-cond=value]{grid-column:3 / 4;} .rule-sheet .rule-cond-w > button{grid-column:4 / 5;} .rule-sheet .rule-cond select, .rule-sheet .rule-cond input{padding:8px 6px;} }
   .tbr-modes{display:flex; gap:6px; flex-wrap:wrap;}
   .tbr-form{border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin:0 0 16px; background:var(--surface-raised);}
   .tbr-form input, .tbr-form select, .tbr-form textarea{padding:7px 10px; font-size:13px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink); font-family:inherit; min-width:0;}
@@ -4925,8 +4924,8 @@
 
   // ---------- MGID: Regras — duas seções separadas: "Regras condicionais" (por site, como no NB) e "Regras de sites" (bloqueio por nome na conta) ----------
   let mgrData = null, mgrErr = '', mgrPreview = null, mgrBusy = false;
-  // operators in plain words (the bare ">=" was hard to read); the symbol comes first so it still shows when the box is narrow
-  const RULE_OPS = [['>', '> maior que'], ['>=', '≥ maior ou igual a'], ['<', '< menor que'], ['<=', '≤ menor ou igual a'], ['=', '= igual a']];
+  // only the symbols, as in the NewsBreak rules (the user asked for no words), with the proper ≥ and ≤
+  const RULE_OPS = [['>', '>'], ['>=', '≥'], ['<', '<'], ['<=', '≤'], ['=', '=']];
   function ruleOpSym(op){ return ({ '>=': '≥', '<=': '≤' })[op] || op; }
   const MGR_METRIC_LABEL = { cost: 'Gasto ($)', clicks: 'Cliques', impressions: 'Impressões', ic: 'Checkouts (IC)', custoIc: 'Custo por IC ($)', conversions: 'Conversões (vendas)', cpa: 'CPA ($)', cpc: 'CPC ($)', ctr: 'CTR (%)' };
   const MGR_MODES = [['off', 'Desligado', 'Não avalia nada.'], ['notify', 'Só avisar', 'Avalia e avisa no celular o que FARIA, sem mexer em nada no MGID.'], ['on', 'Agir', 'Bloqueia de verdade no MGID.']];
