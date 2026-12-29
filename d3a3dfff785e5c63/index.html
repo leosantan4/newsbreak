@@ -3372,7 +3372,7 @@
   const MGID_STATUS_API = 'https://newbreak-costs-api.prof-leosantana.workers.dev/mgid/status';
   const SOURCE_SCOPED_VIEWS = ['painel', 'criar', 'campanhas', 'rejeicoes', 'regras'];
   const VIEW_TITLES = { dre: 'DRE Mensal', custos: 'Custos Fixos', saldo: 'Saldo', links: 'Links das contas', galeria: 'Galeria de ads', mapa: 'Mapa de Vendas', vturb: 'VSL', log: 'Log', notificacoes: 'Notificações', integracoes: 'Integrações', criativos: 'Criativos', ativos: 'Ativos' };
-  function sourceDot(x){ return x.key === 'newsbreak' || (x.key === 'mgid' && mgidState.configured && mgidState.ok) || (x.key === 'facebook' && fbState.configured && fbState.ok) ? 'on' : x.key === 'taboola' && taboolaState.configured && taboolaState.ok ? 'part' : ''; }
+  function sourceDot(x){ return x.key === 'newsbreak' || (x.key === 'mgid' && mgidState.configured && mgidState.ok) || (x.key === 'facebook' && fbState.configured && fbState.ok) || (x.key === 'taboola' && taboolaState.configured && taboolaState.ok) ? 'on' : ''; }
   function sourcePanelText(key, what){
     const x = TRAFFIC_SOURCES.find(t => t.key === key) || { label: key };
     if (key === 'facebook') {
@@ -3503,6 +3503,8 @@
     const all = tbAllCamps(d), act = all.filter(c => tbStKey(c) === 'active').length, off = all.filter(c => ['limit', 'review'].indexOf(tbStKey(c)) !== -1).length;
     return 'Campanhas — ' + act + ' ativa' + (act === 1 ? '' : 's') + ' de ' + all.length + (off ? ' · ' + off + ' ligada' + (off === 1 ? '' : 's') + ' sem entregar' : '');
   }
+  // the niche of a campaign: one of the registered niches, read from the name like the NewsBreak tab does ("HL - …"); "[HL] …" counts too. Anything else is not a niche
+  function tbNicheOf(name){ const n = ctNicheOf(name); if (n) return n; const b = mgNicheOfName(name); return b && topNiches().indexOf(b) !== -1 ? b : ''; }
   function tbCurOf(d){ const m = {}; d.accounts.forEach(a => { m[a.id] = a.currency || 'USD'; }); return m; }
   function tbSwitch(kind, attrs, on){ return '<label class="toggle-switch small"><input type="checkbox" data-tb-toggle="' + kind + '"' + attrs + (on ? ' checked' : '') + '><span class="toggle-track"></span></label>'; }
   function tbEditCell(kind, c, text, val){ return '<span class="mg-edit"><button type="button" class="bud-view" data-tb-edit="' + kind + '" data-acc="' + ccEsc(c.account) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '" data-val="' + (val == null ? '' : ccEsc(val)) + '" title="Editar">' + text + BUD_PEN + '</button></span>'; }
@@ -3514,7 +3516,7 @@
       if (q && (c.name + ' ' + c.accountName + ' ' + c.id).toLowerCase().indexOf(q) === -1) return;
       if (tbStatusF !== 'all' && tbStKey(c) !== tbStatusF) return;
       if (tbSpentOnly && !(c.spent > 0)) return;
-      if (tbNicheF !== 'all' && (tbNicheF === 'none' ? mgNicheOfName(c.name) !== '' : mgNicheOfName(c.name) !== tbNicheF)) return;
+      if (tbNicheF !== 'all' && (tbNicheF === 'none' ? tbNicheOf(c.name) !== '' : tbNicheOf(c.name) !== tbNicheF)) return;
       rows.push(c);
     });
     return rows;
@@ -3602,7 +3604,10 @@
     }).join('') + '</tbody>' + tbFoot(rows, (withCamp ? 2 : 0) + 2) + '</table></div>' + tbPager(S) + (S.idsLoading ? '<p class="dre-intro" style="margin:8px 0 0;">Carregando os botões Liga…</p>' : '') + (S.idsErr || S.note ? '<p class="dre-intro" style="margin:8px 0 0;color:var(--bad);">Não consegui carregar os botões Liga: ' + ccEsc(S.idsErr || S.note) + '</p>' : '');
   }
   function tbBody(ov){ return tbTab === 'sites' ? tbTableSites() : tbTab === 'anuncios' ? tbTableAnuncios() : tbTableCampanhas(ov.data); }
-  function tbSetBox(box, ov){ box.innerHTML = tbBody(ov); mgDecorate(box, TB_DECOR); tbBind(box); }
+  let tbGen = 0; // bumped when the screen must be drawn again even with the same data (an edit box that was cancelled)
+  const tbScrollLeft = el => [...el.querySelectorAll('.table-scroll')].map(x => x.scrollLeft);
+  const tbScrollBack = (el, left) => { el.querySelectorAll('.table-scroll').forEach((x, i) => { if (left[i]) x.scrollLeft = left[i]; }); };
+  function tbSetBox(box, ov){ const left = tbScrollLeft(box); box.innerHTML = tbBody(ov); mgDecorate(box, TB_DECOR); tbBind(box); tbScrollBack(box, left); }
   function tbShownRows(){ const ov = tbGet('overview'); if (!ov.data) return []; if (tbTab === 'sites') return tbSitePage(tbSiteRows(ov.data)).filter(x => x.sourceId != null).map(x => ({ key: tbSiteKey(x), o: x })); return tbTab === 'anuncios' ? tbItemRows(ov.data).rows.map(t => ({ key: tbItemKey(t), o: t })) : tbCampRows(ov.data).map(c => ({ key: tbKey(c.account, c.id), o: c })); }
   function tbBulkPaint(){
     const el = document.getElementById('tbBulk'); if (!el) return;
@@ -3665,8 +3670,8 @@
     if (isC) tbSelCamps(d).slice(0, 5).forEach(c => { tbGet('items', { account: c.account, campaign: c.id }); tbGet('sites', tbSiteParams(c, true)); tbGet('sites', tbSiteParams(c)); }); // warm up what the next tabs will ask for
     const tabs = [['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']];
     const accSel = '<select class="camp-search" title="Conta" data-tb-acct><option value="">Todas as contas</option>' + d.accounts.map(a => '<option value="' + ccEsc(a.id) + '"' + (tbAcct === a.id ? ' selected' : '') + '>' + ccEsc(a.name) + '</option>').join('') + '</select>';
-    const nset = {}; tbAllCamps(d).forEach(c => { const n = mgNicheOfName(c.name); if (n) nset[n] = 1; }); if (tbNicheF !== 'all' && tbNicheF !== 'none') nset[tbNicheF] = 1;
-    const niSel = '<select class="camp-search" title="Nicho" data-tb-niche><option value="all">Todos os nichos</option>' + Object.keys(nset).sort().map(n => '<option value="' + ccEsc(n) + '"' + (tbNicheF === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '<option value="none"' + (tbNicheF === 'none' ? ' selected' : '') + '>Sem nicho no nome</option></select>';
+    if (tbNicheF !== 'all' && tbNicheF !== 'none' && topNiches().indexOf(tbNicheF) === -1) tbNicheF = 'all';
+    const niSel = '<select class="camp-search" title="Nicho" data-tb-niche><option value="all">Todos os nichos</option>' + topNiches().map(n => '<option value="' + ccEsc(n) + '"' + (tbNicheF === n ? ' selected' : '') + '>' + ccEsc(nicheLabel(n)) + '</option>').join('') + '<option value="none"' + (tbNicheF === 'none' ? ' selected' : '') + '>Sem nicho no nome</option></select>';
     const stSel = '<select class="camp-search" title="Status" data-tb-status>' + [['all', 'Todos os status'], ['active', 'Ativos'], ['inactive', 'Pausados'], ['rejected', 'Recusados'], ['review', 'Em análise'], ['limit', 'Ligados sem entregar'], ['ended', 'Encerrados']].map(o => '<option value="' + o[0] + '"' + (tbStatusF === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
     const colsBtn = '<div class="ct-cols-wrap"><button type="button" class="select-all-btn" data-tb-colsbtn>Colunas</button><div class="ct-cols-panel" data-mg-colspanel data-tb-colspanel hidden>' + TB_COLS.map(k => '<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px;cursor:pointer;"><input type="checkbox" data-tb-col="' + k[0] + '"' + (tbColsOff.indexOf(k[0]) === -1 ? ' checked' : '') + '> ' + k[1] + '</label>').join('') + '</div></div>';
     const selCs = tbSelCamps(d), nSelC = selCs.length, selNames = selCs.map(c => c.name || ('ID ' + c.id));
@@ -3737,15 +3742,18 @@
         tbPost(isB ? 'campaign-budget' : 'campaign-bid', isB ? Object.assign(base, { dailyCap: v }) : Object.assign(base, { value: v, kind: kind }))
           .then(() => { msg(''); tbAfterWrite(); }).catch(e => { inp.disabled = false; msg(e.message, true); }); };
       cell.querySelector('.budget-confirm').addEventListener('click', done);
-      cell.querySelector('.budget-cancel').addEventListener('click', () => { msg(''); inp.disabled = true; renderSourcePanels(); });
-      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') { inp.disabled = true; renderSourcePanels(); } });
+      cell.querySelector('.budget-cancel').addEventListener('click', () => { msg(''); inp.disabled = true; tbGen++; renderSourcePanels(); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') { inp.disabled = true; tbGen++; renderSourcePanels(); } });
     }));
   }
   function tbMount(el, mode){
     if (!el) return;
     if (mode !== 'dash' && el.contains(document.activeElement) && document.activeElement.matches('input:not(:disabled):not([type=checkbox]), select')) return; // never redraw while a value is being typed
     el.classList.remove('empty-state'); el.classList.add('tb-root');
-    el.innerHTML = tbHtml(mode);
+    const html = tbHtml(mode), sig = mode + '|' + tbGen + '|' + (mode === 'dash' ? period : tbPerRange().join('~')) + '|' + html;
+    if (el._tbSig === sig && el.firstChild) return; // nothing changed: leave the screen alone (a redraw would stop a scroll halfway)
+    const left = tbScrollLeft(el);
+    el._tbSig = sig; el.innerHTML = html; tbScrollBack(el, left);
     el.querySelectorAll('[data-tb-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.tbPeriod; savePref('period', period); renderAll(); }));
     if (mode === 'dash') return;
     el.querySelectorAll('[data-tb-tab]').forEach(b => b.addEventListener('click', () => { tbTab = b.dataset.tbTab; tbSearch = ''; tbLastCheck = null; savePref('tbTab', tbTab); renderSourcePanels(); }));
@@ -3765,7 +3773,7 @@
     const hd = document.getElementById('campOtherHead'), ov0 = tbGet('overview'); if (hd) hd.textContent = ov0.data ? tbHeadText(ov0.data) : 'Campanhas — Taboola';
     const inp = el.querySelector('[data-tb-search]');
     if (inp) inp.addEventListener('input', () => { tbSearch = inp.value; const box = el.querySelector('#tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov); });
-    tbBind(el); mgDecorate(el, TB_DECOR); tbBulkPaint();
+    tbBind(el); mgDecorate(el, TB_DECOR); tbScrollBack(el, left); tbBulkPaint();
   }
   function tbUnmount(el){ if (el && el.classList.contains('tb-root')) { el.classList.remove('tb-root'); el.classList.add('empty-state'); } }
   // ---- Taboola: actions (pause / activate) and what its refusals mean, in plain words ----
@@ -4035,7 +4043,7 @@
     });
   }
   function mgCopyBtn(text){ return '<button type="button" class="ct-copy" data-mg-copy="' + ccEsc(text) + '" title="Copiar nome" aria-label="Copiar nome">' + CT_COPY_ICON + '</button>'; }
-  function mgSetBox(box, ov){ box.innerHTML = mgBody(ov); mgDecorate(box); mgBind(box); }
+  function mgSetBox(box, ov){ const left = tbScrollLeft(box); box.innerHTML = mgBody(ov); mgDecorate(box); mgBind(box); tbScrollBack(box, left); }
   // the same metrics, in the same order, as the NewsBreak tables. IC = the MGID "decision" stage, Conversão = "buy"; value/profit/ROAS come from the revenue MGID measures
   const mgRatio = (a, b) => b ? a / b : null;
   const MG_MET = [
@@ -4277,6 +4285,7 @@
     if (!el) return;
     if (el.contains(document.activeElement) && document.activeElement.matches('input:not(:disabled), select')) return; // never redraw while a value is being typed
     el.classList.remove('empty-state'); el.classList.add('tb-root');
+    const mgLeft = tbScrollLeft(el);
     el.innerHTML = mgHtml(mode);
     el.querySelectorAll('[data-tb-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.tbPeriod; savePref('period', period); renderAll(); }));
     el.querySelectorAll('[data-mg-tab]').forEach(b => b.addEventListener('click', () => { mgTab = b.dataset.mgTab; mgSearch = ''; savePref('mgTab', mgTab); renderSourcePanels(); }));
@@ -4296,7 +4305,7 @@
     if (mode === 'camp') { const hd = document.getElementById('campOtherHead'), ov0 = mgGet('overview'); if (hd) hd.textContent = ov0.data ? mgHeadText(ov0.data) : 'Campanhas — MGID'; }
     const inp = el.querySelector('[data-mg-search]');
     if (inp) inp.addEventListener('input', () => { mgSearch = inp.value; const box = el.querySelector('#mgTableBox'), ov = mgGet('overview'); if (box && ov.data) mgSetBox(box, ov); });
-    mgBind(el); mgDecorate(el); mgBulkPaint();
+    mgBind(el); mgDecorate(el); tbScrollBack(el, mgLeft); mgBulkPaint();
   }
   document.addEventListener('click', (e) => { document.querySelectorAll('[data-mg-colspanel]').forEach(p => { if (!p.hidden && !e.target.closest('.ct-cols-wrap')) p.hidden = true; }); });
   setInterval(() => { if (mgReady() && (view === 'painel' || view === 'campanhas') && !document.hidden && !(document.activeElement && document.activeElement.matches('.tb-root input, .tb-root select'))) mgRefresh(); }, 30000);
