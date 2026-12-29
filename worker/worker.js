@@ -2627,7 +2627,11 @@ function tbrDynColumns(rep, rules) {
   const text = (f) => (String(f.id) + " " + String(f.caption || f.name || "")).toLowerCase();
   const out = [];
   for (const r of rules) {
-    const mine = cols.filter((f) => new RegExp("(^|\\D)" + r.id + "(\\D|$)").test(String(f.id)) || (r.name.length > 2 && text(f).includes(r.name.toLowerCase())))
+    // real shape (seen on a live account, 2026-12-29): caption "<event name>: Conversions", "…: Conversions (Clicks)", "…: CPA"…, ids unrelated to the rule;
+    // each row brings dynamic_fields: [{ id, value }]. The exact "<name>:" start wins, so "purchase" never takes the columns of "purchase_upsell".
+    const cap = (f) => String(f.caption || f.name || "").toLowerCase(), nm = r.name.toLowerCase();
+    const exact = nm ? cols.filter((f) => cap(f).startsWith(nm + ":")) : [];
+    const mine = (exact.length ? exact : cols.filter((f) => new RegExp("(^|\\D)" + r.id + "(\\D|$)").test(String(f.id)) || (nm.length > 2 && text(f).includes(nm))))
       .filter((f) => !/cpa|cvr|rate|value|roas|revenue|cost|spent/.test(text(f)) && (!f.data_type || String(f.data_type).toUpperCase() === "NUMERIC"));
     const whole = mine.filter((f) => !/click|view/.test(text(f)));
     const use = whole.length ? whole.slice(0, 1) : mine; // only "from clicks" + "from views" columns: add them up
