@@ -1952,7 +1952,6 @@ function tbCampaign(c, acct) {
     bidType: c.bid_type || c.bid_strategy || null, bid: c.cpc != null ? tbNum(c.cpc) : null,
     dailyCap: c.daily_cap != null ? tbNum(c.daily_cap) : null, spendingLimit: c.spending_limit != null ? tbNum(c.spending_limit) : null, spendingModel: c.spending_limit_model || null,
     startDate: c.start_date || null, country: Array.isArray(c.country_targeting && c.country_targeting.value) ? c.country_targeting.value : null, branding: c.branding_text || null,
-    bidStrategy: c.bid_strategy || null, objective: c.marketing_objective || null, delivery: c.daily_ad_delivery_model || null, trackingCode: c.tracking_code || null, endDate: c.end_date || null,
   };
 }
 
@@ -2037,10 +2036,11 @@ function tbCampaignBody(body, adv) {
   if (!rules) return bad("invalid_schedule");
   const tracking = String(body.trackingCode || "").trim().replace(/^[?&]/, "");
   if (tracking.length > 3000) return bad("invalid_tracking");
-  // "por dia" for the user = a hard daily cap. Taboola also wants a limit for the month: 31 days of it, so the daily one is what stops the campaign.
+  // "por dia" for the user = a hard daily cap and no other limit, the way the account's own campaigns are set up in Taboola
+  // (daily_cap + STRICT delivery + spending_limit_model NONE; checked against real campaigns on 2026-12-29).
   const camp = {
     name, branding_text: branding, bid_strategy: strategy, marketing_objective: objective, is_active: body.paused !== true,
-    spending_limit_model: "MONTHLY", spending_limit: Number((daily * 31).toFixed(2)), daily_cap: Number(daily.toFixed(2)), daily_ad_delivery_model: "STRICT",
+    spending_limit_model: "NONE", daily_cap: Number(daily.toFixed(2)), daily_ad_delivery_model: "STRICT",
     country_targeting: { type: "INCLUDE", value: countries.map(String) },
   };
   if (plats.length && plats.length < TB_PLATFORMS.length) camp.platform_targeting = { type: "INCLUDE", value: plats };
@@ -5020,8 +5020,15 @@ async function handleRequest(request, env) {
       } else {
         const built = tbCampaignBody(body, adv);
         if (built.error) return json({ error: built.error }, 400, origin);
-        try { made = await taboolaSend(env, adv.conn, `/api/1.0/${acct}/campaigns/`, "POST", built.camp); }
-        catch (err) { return json({ error: "taboola_refused", step: "campaign", ...tbRefused(err) }, 502, origin); }
+        const sendCamp = (camp) => taboolaSend(env, adv.conn, `/api/1.0/${acct}/campaigns/`, "POST", camp);
+        try {
+          try { made = await sendCamp(built.camp); }
+          catch (err) {
+            // an account that may not run on a daily cap alone gets the same daily cap plus a limit for the month (31 days of it)
+            if (err.status !== 400 || !/spending_limit/i.test((err.field || "") + " " + (err.detail || ""))) throw err;
+            made = await sendCamp({ ...built.camp, spending_limit_model: "MONTHLY", spending_limit: Number((built.camp.daily_cap * 31).toFixed(2)) });
+          }
+        } catch (err) { return json({ error: "taboola_refused", step: "campaign", ...tbRefused(err) }, 502, origin); }
         if (!made || made.id == null) return json({ error: "taboola_refused", step: "campaign", detail: "resposta sem o id da campanha" }, 502, origin);
         campaignId = String(made.id);
       }
