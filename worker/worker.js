@@ -2760,6 +2760,17 @@ async function tbrHasRunning(env, a) {
   try { return await getCached(env, `tbr_running:${a.id}`, 300, async () => ({ n: ((await taboolaFetch(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/campaigns/`)).results || []).filter((c) => /^(RUNNING|DEPLETED)/.test(c.status || "")).length })).then((x) => x.n > 0); }
   catch { return true; } // could not tell: look at the sites anyway
 }
+// Block / release sites inside ONE campaign. Taboola's PATCH wants { publisher_targeting: { publishers: [...] } } (it refuses "type"/"value" there),
+// and refuses a site that is already in the list (ADD) or is not in it (REMOVE): read the list first and send only what really changes.
+async function tbCampaignSites(env, conn, acct, campaignId, keys, add, send) {
+  const path = `/api/1.0/${encodeURIComponent(acct)}/campaigns/${encodeURIComponent(campaignId)}`;
+  let cur = null;
+  try { const c = await taboolaFetch(env, conn, path); const pt = c && c.publisher_targeting; cur = new Set(pt && Array.isArray(pt.value) ? pt.value.map((v) => String(v).toLowerCase()) : []); } catch (e) { cur = null; }
+  const list = cur ? keys.filter((k) => (add ? !cur.has(String(k).toLowerCase()) : cur.has(String(k).toLowerCase()))) : keys;
+  if (!list.length) return 0;
+  await send(env, conn, path, "PATCH", { patch_operation: add ? "ADD" : "REMOVE", publisher_targeting: { publishers: list } });
+  return list.length;
+}
 async function taboolaBlockedAtAccount(env, conn, acct) {
   try { const j = await taboolaFetch(env, conn, `/api/1.0/${encodeURIComponent(acct)}/block-publisher`); return new Set(((j && j.sites) || []).map((x) => String(x).toLowerCase())); }
   catch { return new Set(); }
@@ -2907,7 +2918,7 @@ async function runTaboolaRules(env, opts) {
       }
     }
     for (const p of fresh.filter((x) => x.kind === "block_campaign_site")) {
-      try { await taboolaWrite(env, p.conn, `/api/1.0/${encodeURIComponent(p.account)}/campaigns/${encodeURIComponent(p.campaignId)}`, "PATCH", { patch_operation: "ADD", publisher_targeting: { type: "EXCLUDE", value: [p.siteId] } }); }
+      try { await tbCampaignSites(env, p.conn, p.account, p.campaignId, [p.siteId], true, taboolaWrite); }
       catch (e) { p.error = String((e && e.message) || e).slice(0, 200); failedKeys.add(p.key); }
     }
   }
@@ -5376,7 +5387,7 @@ async function handleRequest(request, env) {
             const acctBlocked = await taboolaBlockedAtAccount(env, adv.conn, adv.id), inAcct = keys.filter((k) => acctBlocked.has(k.toLowerCase()));
             if (inAcct.length) await taboolaSend(env, adv.conn, `/api/1.0/${acct}/block-publisher`, "PATCH", { sites: inAcct, patch_operation: "REMOVE" });
           }
-          await taboolaSend(env, adv.conn, campPath, "PATCH", { patch_operation: body.blocked ? "ADD" : "REMOVE", publisher_targeting: { type: "EXCLUDE", value: keys } });
+          await tbCampaignSites(env, adv.conn, adv.id, id, keys, body.blocked, taboolaSend);
           await forget(); return json({ ok: true, count: keys.length }, 200, origin);
         } catch (err) { return json({ error: "taboola_refused", ...tbRefused(err) }, 502, origin); }
       }
