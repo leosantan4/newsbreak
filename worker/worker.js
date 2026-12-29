@@ -2012,19 +2012,29 @@ function tbCleanItems(list) {
   for (const t of list) {
     const title = String((t && t.title) || "").trim(), description = String((t && t.description) || "").trim();
     if (!title || title.length > 200 || description.length > 300 || !mgOkLibUrl(t && t.imageUrl)) return null;
-    out.push({ title, description, imageUrl: String(t.imageUrl) });
+    out.push({ title, description, imageUrl: String(t.imageUrl), name: String((t && t.name) || "").trim().slice(0, 100) });
   }
   return out;
 }
 // one request creates the whole batch (the link is not crawled: title and image are the ones sent). Taboola allows 8 of these a minute.
 async function tbSendItems(env, adv, campaignId, url, items, cta) {
-  const build = (withCta) => items.map((t) => ({ url, thumbnail_url: t.imageUrl, title: t.title, ...(t.description ? { description: t.description } : {}), ...(withCta ? { cta: { cta_type: cta } } : {}) }));
+  // the button and the ad name are extras: if Taboola refuses one of them, the ads go up without it (and the page says so)
+  const use = { cta: !!cta, name: items.some((t) => t.name) };
+  const build = () => items.map((t) => ({ url, thumbnail_url: t.imageUrl, title: t.title, ...(t.description ? { description: t.description } : {}), ...(use.cta ? { cta: { cta_type: cta } } : {}), ...(use.name && t.name ? { custom_data: { creative_name: t.name } } : {}) }));
   const path = `/api/1.0/${encodeURIComponent(adv.id)}/campaigns/${encodeURIComponent(campaignId)}/items/mass`;
-  let j, ctaDropped = false;
-  try { j = await taboolaSend(env, adv.conn, path, "POST", { collection: build(!!cta) }); }
-  catch (err) { if (!cta || err.status !== 400 || !/cta/i.test((err.field || "") + " " + (err.detail || ""))) throw err; j = await taboolaSend(env, adv.conn, path, "POST", { collection: build(false) }); ctaDropped = true; }
+  let j, ctaDropped = false, nameDropped = false;
+  for (let tries = 0; ; tries++) {
+    try { j = await taboolaSend(env, adv.conn, path, "POST", { collection: build() }); break; }
+    catch (err) {
+      const about = (err.field || "") + " " + (err.detail || "");
+      if (err.status !== 400 || tries >= 2) throw err;
+      if (use.cta && /cta/i.test(about)) { use.cta = false; ctaDropped = true; }
+      else if (use.name) { use.name = false; nameDropped = true; } // any other refusal: one try without the name before giving up
+      else throw err;
+    }
+  }
   const res = j && Array.isArray(j.results) ? j.results : null;
-  return { created: res ? res.length : items.length, ctaDropped, items: (res || []).map((r) => ({ id: String(r.id), url: r.url || null, status: r.status || null })) };
+  return { created: res ? res.length : items.length, ctaDropped, nameDropped, items: (res || []).map((r) => ({ id: String(r.id), url: r.url || null, status: r.status || null })) };
 }
 // the hours grid of the form -> Taboola rules. A day without a rule runs all day, so a day with no hour marked is excluded.
 function tbScheduleRules(dayparting) {
@@ -2077,7 +2087,13 @@ function tbCampaignBody(body, adv) {
   if (body.startDate) camp.start_date = String(body.startDate);
   if (body.endDate) camp.end_date = String(body.endDate);
   if (rules.length) camp.activity_schedule = { mode: "CUSTOM", rules, time_zone: adv.timezone || null };
-  if (tracking) camp.tracking_code = tracking;
+  // always sent, even empty: left out, Taboola fills in "utm_source=taboola&utm_medium=referral" by itself and repeats what the link already carries
+  camp.tracking_code = tracking;
+  // one conversion of the account's pixel picked for this campaign (a campaign made by hand comes with rules: [] = every conversion the account counts)
+  if (body.conversionRule != null && body.conversionRule !== "") {
+    const cr = String(body.conversionRule); if (!/^\d{1,20}$/.test(cr)) return bad("invalid_conversion");
+    camp.conversion_rules = { rules: [{ id: Number(cr) }] };
+  }
   return { camp };
 }
 // Today's numbers: the realtime report (5-minute data, "not accurate for billing") instead of the hourly one. It allows few requests
@@ -5490,11 +5506,18 @@ async function handleRequest(request, env) {
         }
         const sendCamp = (camp) => taboolaSend(env, adv.conn, `/api/1.0/${acct}/campaigns/`, "POST", camp);
         try {
-          try { made = await sendCamp(built.camp); }
-          catch (err) {
-            // an account that may not run on a daily cap alone gets the same daily cap plus a limit for the month (31 days of it)
-            if (err.status !== 400 || !/spending_limit/i.test((err.field || "") + " " + (err.detail || ""))) throw err;
-            made = await sendCamp({ ...built.camp, spending_limit_model: "MONTHLY", spending_limit: Number((built.camp.daily_cap * 31).toFixed(2)) });
+          let camp = built.camp;
+          for (let tries = 0; ; tries++) {
+            try { made = await sendCamp(camp); break; }
+            catch (err) {
+              const about = (err.field || "") + " " + (err.detail || "");
+              if (err.status !== 400 || tries >= 2) throw err;
+              // an account that may not run on a daily cap alone gets the same daily cap plus a limit for the month (31 days of it)
+              if (/spending_limit/i.test(about) && camp.spending_limit_model !== "MONTHLY") camp = { ...camp, spending_limit_model: "MONTHLY", spending_limit: Number((camp.daily_cap * 31).toFixed(2)) };
+              // an empty tracking code refused: leave the field out (Taboola then puts its own)
+              else if (/tracking/i.test(about) && camp.tracking_code === "") { camp = { ...camp }; delete camp.tracking_code; }
+              else throw err;
+            }
           }
         } catch (err) { return json({ error: "taboola_refused", step: "campaign", ...tbRefused(err), ...(groupNew ? { groupId, groupName } : {}) }, 502, origin); }
         if (!made || made.id == null) return json({ error: "taboola_refused", step: "campaign", detail: "resposta sem o id da campanha", ...(groupNew ? { groupId, groupName } : {}) }, 502, origin);
@@ -5502,15 +5525,15 @@ async function handleRequest(request, env) {
         campaignId = String(made.id);
       }
       // the campaign exists from here on: an ad that fails never loses its id (the page sends only the missing ads again)
-      let created = 0, sent = [], failed = [], ctaDropped = false;
+      let created = 0, sent = [], failed = [], ctaDropped = false, nameDropped = false;
       if (items.length) {
-        try { const r = await tbSendItems(env, adv, campaignId, String(body.url), items, cta); created = r.created; sent = r.items; ctaDropped = r.ctaDropped; }
+        try { const r = await tbSendItems(env, adv, campaignId, String(body.url), items, cta); created = r.created; sent = r.items; ctaDropped = r.ctaDropped; nameDropped = r.nameDropped; }
         catch (err) {
           if (act === "create-items") return json({ error: "taboola_refused", step: "items", ...tbRefused(err) }, 502, origin);
           const e = tbRefusedText(err); failed = items.map((_, i) => ({ i, error: e }));
         }
       }
-      return json({ ok: true, campaignId, created, failed, items: sent, ...(ctaDropped ? { ctaDropped: true } : {}), ...(groupId ? { groupId, groupNew, groupName } : {}), ...(made ? { status: made.status || null, approval: made.approval_state || null, active: made.is_active !== false } : {}) }, 200, origin);
+      return json({ ok: true, campaignId, created, failed, items: sent, ...(ctaDropped ? { ctaDropped: true } : {}), ...(nameDropped ? { nameDropped: true } : {}), ...(groupId ? { groupId, groupNew, groupName } : {}), ...(made ? { status: made.status || null, approval: made.approval_state || null, active: made.is_active !== false } : {}) }, 200, origin);
     }
 
     if (url.pathname.startsWith("/taboola/rules") && ["GET", "POST", "DELETE"].includes(request.method)) {

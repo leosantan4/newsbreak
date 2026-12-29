@@ -408,7 +408,7 @@
   .mgc-dlink{flex:none; border:none; background:none; color:#1a73e8; cursor:pointer; font:inherit; font-size:12px; padding:0 2px;}
   .mgc-long{font-size:11.5px; color:var(--bad);} .mgc-long:empty{display:none;}
   @media (max-width: 560px){ .mgc-ag.mgc-ag2{flex-direction:column;} .mgc-agimg{width:100%; max-width:220px;} .mgc-agbody{width:100%;} }
-  .ccgal-wide{color:var(--muted); border-top:1px solid var(--line); margin-top:6px;} .ccgal-note{font-size:12.5px; color:var(--muted); padding:0 0 10px;}
+  .ccgal-wide{color:var(--muted); border-top:1px solid var(--line); margin-top:6px;} .ccgal-note{font-size:12.5px; color:var(--muted); padding:0 18px 10px;}
   #presetsTableWrap tbody td, #brandPresetsTableWrap tbody td{white-space:normal; overflow-wrap:anywhere; text-align:left; vertical-align:middle; line-height:1.5; padding:12px;}
   #presetsTableWrap tbody td.num, #brandPresetsTableWrap tbody td.num{white-space:nowrap; overflow-wrap:normal; text-align:right; width:1%;}
   .step-head.step-sub{margin-top:8px; border-top:1px solid var(--line); border-bottom:none; padding:22px 20px 6px; gap:6px;}
@@ -885,6 +885,17 @@
   .gal-bar i{display:block; height:100%; width:0; background:var(--good); transition:width .2s linear;}
   .gal-bar.big{height:12px; margin:0 14px 14px;}
   .gal-up-list{max-height:380px; overflow:auto; border-top:1px solid var(--line);}
+  .gal-up.docked{position:fixed; right:18px; bottom:66px; z-index:81; width:min(380px, calc(100vw - 24px)); margin:0; box-shadow:0 18px 48px -16px rgba(0,0,0,.45);}
+  .gal-up.docked .gal-up-head{padding:10px 12px; cursor:pointer; flex-wrap:nowrap; align-items:flex-start;}
+  .gal-up.docked .gal-up-title{font-size:13px;}
+  .gal-up.docked .gal-up-sub{font-size:12px;}
+  .gal-up.docked .gal-bar.big{height:6px; margin:0 12px 10px;}
+  .gal-up.docked .gal-up-list{max-height:min(46vh, 320px);}
+  .gal-up.docked.mini .gal-up-list{display:none;}
+  .gal-up.docked .gal-row{grid-template-columns:36px minmax(0,1fr) 24px; gap:8px; padding:7px 12px;}
+  .gal-up.docked .gal-state{grid-column:2 / -1; text-align:left;}
+  .gal-up.docked .gal-thumb{width:36px; height:36px;}
+  .gal-up.docked .gallery-action-btn{padding:5px 10px; font-size:12px; white-space:nowrap;}
   .gal-row{display:grid; grid-template-columns:48px minmax(0,1fr) 170px 28px; gap:12px; align-items:center; padding:9px 14px; border-bottom:1px solid var(--line);}
   .gal-row:last-child{border-bottom:none;}
   .gal-thumb{width:48px; height:48px; border-radius:8px; object-fit:cover; background:var(--neutral-bg);}
@@ -3840,13 +3851,13 @@
   const tbLocal = {}; // campaign id -> { active, until }: what was just changed here, shown until the Taboola report catches up
   function tbIsOn(c){ const lo = tbLocal[c.id]; return lo && lo.until > Date.now() ? lo.active : c.active !== false; }
   function tbFlush(){ Object.keys(tbCache).forEach(k => { const c = tbCache[k]; if (c) { c.at = 0; if (c.loading) c.again = true; } }); }
-  const TB_ERR = { account_not_found: 'Essa conta do Taboola não está mais na lista. Recarregue a página.', invalid_items: 'Algum anúncio está sem título ou com a imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_name: 'Nome da campanha vazio ou longo demais.', invalid_branding: 'A Marca está vazia ou longa demais (até 60 letras).', invalid_budget: 'Orçamento diário inválido.', invalid_strategy: 'Escolha a estratégia de novo.', invalid_objective: 'Objetivo da campanha inválido.', invalid_countries: 'Escolha pelo menos um país.', invalid_platforms: 'Escolha as plataformas de novo.', invalid_dates: 'Confira as datas de início e fim.', invalid_schedule: 'Confira os horários marcados.', invalid_tracking: 'O rastreamento geral está longo demais.', invalid_cpc: 'Lance por clique inválido.', invalid_cpa: 'CPA alvo inválido.', invalid_group: 'Escolha o grupo de campanha de novo (ou crie um novo).', invalid_cta: 'Escolha o botão do anúncio de novo.', bad_params: 'Faltou um dado no pedido. Recarregue a página e tente de novo.', unauthorized: 'Sem acesso. Recarregue a página.', taboola_not_configured: 'O Taboola não está conectado. Veja em Integrações.' };
+  const TB_ERR = { account_not_found: 'Essa conta do Taboola não está mais na lista. Recarregue a página.', invalid_items: 'Algum anúncio está sem título ou com a imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_name: 'Nome da campanha vazio ou longo demais.', invalid_branding: 'A Marca está vazia ou longa demais (até 60 letras).', invalid_budget: 'Orçamento diário inválido.', invalid_strategy: 'Escolha a estratégia de novo.', invalid_objective: 'Objetivo da campanha inválido.', invalid_countries: 'Escolha pelo menos um país.', invalid_platforms: 'Escolha as plataformas de novo.', invalid_dates: 'Confira as datas de início e fim.', invalid_schedule: 'Confira os horários marcados.', invalid_tracking: 'O rastreamento geral está longo demais.', invalid_cpc: 'Lance por clique inválido.', invalid_cpa: 'CPA alvo inválido.', invalid_group: 'Escolha o grupo de campanha de novo (ou crie um novo).', invalid_cta: 'Escolha o botão do anúncio de novo.', invalid_conversion: 'Escolha a conversão de novo.', bad_params: 'Faltou um dado no pedido. Recarregue a página e tente de novo.', unauthorized: 'Sem acesso. Recarregue a página.', taboola_not_configured: 'O Taboola não está conectado. Veja em Integrações.' };
   function tbPlainRefusal(status, field, detail){
     const st = Number(status) || 0, d = String(detail || '').trim();
     if (st === 401 || st === 403) return 'O Taboola recusou o acesso desta conta' + (d ? ' (' + d + ')' : '') + '. Confira a conexão em Integrações. Em conta nova, criar pela API às vezes precisa ser liberado pelo gerente do Taboola.';
     if (st === 429) return 'O Taboola pediu pra esperar (muitos envios seguidos). Tente de novo em 1 minuto.';
     if (st >= 500) return 'O Taboola não respondeu agora. Tente de novo em alguns minutos.';
-    const names = [[/strategy/i, 'a estratégia'], [/daily_cap|spending|budget|delivery/i, 'o orçamento'], [/cpa_goal/i, 'o CPA alvo'], [/cpc|bid/i, 'o lance'], [/branding/i, 'a marca'], [/thumbnail|image/i, 'a imagem'], [/title/i, 'o título'], [/description/i, 'a descrição'], [/tracking/i, 'o rastreamento'], [/url/i, 'o link'], [/country|geo/i, 'os países'], [/platform/i, 'as plataformas'], [/date|schedule/i, 'as datas ou os horários'], [/objective/i, 'o objetivo'], [/campaign_group/i, 'o grupo de campanha'], [/cta/i, 'o botão do anúncio'], [/name/i, 'o nome da campanha']];
+    const names = [[/strategy/i, 'a estratégia'], [/daily_cap|spending|budget|delivery/i, 'o orçamento'], [/cpa_goal/i, 'o CPA alvo'], [/cpc|bid/i, 'o lance'], [/branding/i, 'a marca'], [/thumbnail|image/i, 'a imagem'], [/title/i, 'o título'], [/description/i, 'a descrição'], [/tracking/i, 'o rastreamento'], [/url/i, 'o link'], [/country|geo/i, 'os países'], [/platform/i, 'as plataformas'], [/date|schedule/i, 'as datas ou os horários'], [/objective/i, 'o objetivo'], [/campaign_group/i, 'o grupo de campanha'], [/conversion/i, 'a conversão escolhida (troque para "Todas" e tente de novo)'], [/cta/i, 'o botão do anúncio'], [/name/i, 'o nome da campanha']];
     const hit = names.find(n => n[0].test(field || '')) || (field ? null : names.find(n => n[0].test(d)));
     return 'O Taboola não aceitou' + (hit ? ' ' + hit[1] : field ? ' o campo "' + field + '"' : '') + (d ? '. O que ele disse: ' + d : '.');
   }
@@ -3947,11 +3958,26 @@
     if (isNew) { if (list && !list.some(g => g.id === id)) list.push({ id: id, name: name || String(mgc.tbGroupName || '').trim(), status: 'RUNNING', active: true, objective: mgc.tbGroupObj }); mgc.tbGroup = id; mgc.tbGroupName = mgc.tbGroupAuto = ''; if (L) L('Grupo "' + (name || id) + '" criado.', 'ok'); }
     const gm = tbcGroupMap(); gm[mgc.conn + '#' + (mgc.niche || '')] = id; savePref('tbcGroupBy', JSON.stringify(gm));
   }
+  function tbcConvMap(){ try { return JSON.parse(loadPref('tbcConvBy', '{}')) || {}; } catch (e) { return {}; } }
+  const tbcConvList = () => mgc.dict['conversions:tb:' + mgc.conn] || [];
+  // '' = every conversion the account counts (what a campaign made by hand gets)
+  function tbcConvName(){ const c = tbcConvList().find(x => String(x.id) === String(mgc.conv)); return c ? c.name : ''; }
+  // picked by name (ids change from account to account): the niche preset, else the one used last on this account, else all of them (what Taboola does by itself)
+  function tbcConvDefault(list){
+    if (mgc.convFor === mgc.conn && (!mgc.conv || list.some(c => String(c.id) === String(mgc.conv)))) return;
+    const saved = tbcConvMap()[mgc.conn], want = mgc.convName != null ? mgc.convName : saved != null ? saved : '';
+    const hit = want ? list.find(c => c.name === want) : null;
+    mgc.conv = hit ? String(hit.id) : ''; mgc.convFor = mgc.conn;
+  }
   function tbcConvHtml(){
     const k = 'conversions:tb:' + mgc.conn, list = mgc.dict[k], need = mgc.strategy === 'MAX_CONVERSIONS' || mgc.strategy === 'TARGET_CPA';
     if (!list) { mgcDict('conversions'); return '<span class="cell-muted" style="font-size:12.5px;">Lendo as conversões desta conta…</span>'; }
     if (mgc.dict[k + '!']) return '<span class="cell-muted" style="font-size:12.5px;">Não consegui ler as conversões desta conta agora.</span>';
-    if (list.length) return '<span class="cell-muted" style="font-size:12.5px;">Conversões que o Taboola conta nesta conta: <b>' + list.map(c => ccEsc(c.name)).join(', ') + '</b>.</span>';
+    if (list.length) {
+      tbcConvDefault(list);
+      return '<label>Conversão que a campanha otimiza</label><select data-tbc-conv>' + list.map(c => '<option value="' + ccEsc(c.id) + '"' + (String(mgc.conv) === String(c.id) ? ' selected' : '') + '>' + ccEsc(c.name) + '</option>').join('') + '<option value=""' + (mgc.conv ? '' : ' selected') + '>Todas as que a conta conta (padrão do Taboola)</option></select>' +
+        '<span class="cell-muted" style="font-size:12.5px;">' + (mgc.conv ? 'O Taboola otimiza esta campanha por <b>' + ccEsc(tbcConvName()) + '</b>.' : 'Sem escolher, o Taboola usa todas as conversões que a conta conta: <b>' + list.filter(c => c.total !== false).map(c => ccEsc(c.name)).join(', ') + '</b>.') + '</span>';
+    }
     return '<span style="font-size:12.5px;' + (need ? 'color:var(--bad);' : 'color:var(--muted);') + '">' + (need ? '<b>Atenção:</b> esta conta ainda não tem nenhuma conversão ativa no Taboola. A estratégia ' + ccEsc(mgcStratOf()[0]) + ' precisa que as vendas cheguem lá (postback do RedTrack ou pixel); sem isso ele não tem o que otimizar.' : 'Esta conta ainda não tem conversão ativa no Taboola.') + '</span>';
   }
   // a link of another source would run without tracking: it never goes up
@@ -3963,6 +3989,7 @@
     return '';
   }
   // the general tracking goes in the campaign's "tracking code"; a link that already carries {click_id} is sent as it is
+  function tbcTeasers(list){ const all = mgcTeasers(list); list.forEach((a, i) => { const it = libraryItems.find(x => x.id === a.imageId); if (it && it.name) all[i].name = String(it.name); }); return all; }
   function tbcTracking(url){ return /\{click_id\}/i.test(url || '') ? '' : String(mgc.utm || '').trim().replace(/^[?&]/, ''); }
   const TBC_CH = 10, TBC_GAP = 8; // ads per request, and seconds between requests (Taboola takes 8 of these a minute)
   async function tbcWait(prog, secs, why){ for (let n = secs; n > 0; n--) { prog.status = why + ' ' + n + 's (não feche a página)'; mgcProgPaint(); await new Promise(r => setTimeout(r, 1000)); } }
@@ -3977,6 +4004,7 @@
       for (let tries = 0; ; tries++) {
         try {
           const j = await tbPost('create-items', { account: mgc.conn, campaignId, url, cta: mgc.cta && mgc.cta !== 'NONE' ? mgc.cta : undefined, items: part.map(i => all[i]) });
+          if (j.nameDropped && !prog.nameSaid) { prog.nameSaid = true; L('O Taboola não aceitou o nome do anúncio por aqui: os anúncios subiram sem nome.'); }
           if (j.ctaDropped && !prog.ctaSaid) { prog.ctaSaid = true; L('O Taboola não aceitou o botão "' + ((TBC_CTA.find(c => c[0] === mgc.cta) || [])[1] || mgc.cta) + '": os anúncios subiram sem botão.'); }
           prog.ok += (j.created || 0); prog.done += part.length; L((j.created || 0) + ' anúncio(s) enviado(s).', 'ok'); return null;
         } catch (e) {
@@ -4008,11 +4036,11 @@
     const acct = mgcConnOk().find(c => c.id === mgc.conn) || {}, cur = mgcCur().sym, strat = mgcStratOf();
     const campName = mgcFinalName(), renamed = campName !== mgc.name.trim(), url = mgcLinkUrl(), tracking = tbcTracking(url), paused = !!mgc.paused;
     if (!(await uiDialog({ title: 'Criar esta campanha no Taboola?', okText: 'Criar campanha', cancelText: 'Voltar', rows: [
-      ['Nome', campName + (renamed ? ' (o nome sem número já existe)' : '')], ['Conta', acct.name || mgc.conn], ['Grupo', tbcGroupLabel()], ['Marca', mgc.showName.trim()], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
+      ['Nome', campName + (renamed ? ' (o nome sem número já existe)' : '')], ['Conta', acct.name || mgc.conn], ['Grupo', tbcGroupLabel()], ['Conversão', tbcConvName() || 'todas as da conta'], ['Marca', mgc.showName.trim()], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
       ['Orçamento', cur + mgc.budget + '/dia'], ['Estratégia', strat[0] + (strat[1] ? ' · ' + cur + mgc.price : '')], ['Plataformas', mgcPlatLabel()], ['Início', paused ? 'pausada' : mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : [], [['Link', shortLinkForDisplay(url)], ['Rastreamento', tracking ? 'geral do Taboola' : 'já está no link']]),
       note: paused ? 'A campanha sobe <b>pausada</b>: não gasta nada até você ativar em Campanhas.' : 'A campanha é criada <b>ativa</b> e começa a gastar assim que o Taboola aprovar os anúncios.' }))) return;
     mgcSync();
-    const list = mgc.ads.slice(), all = mgcTeasers(list);
+    const list = mgc.ads.slice(), all = tbcTeasers(list);
     const prog = mgc.prog = { total: list.length, done: 0, ok: 0, failed: [], log: [], status: 'Criando a campanha…', err: false, open: false };
     const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
     mgc.sending = true; mgc.result = null; mgc.msg = ''; mgcPaint(); mgcProgPaint();
@@ -4024,12 +4052,13 @@
         cpc: mgc.strategy === 'FIXED' || mgc.strategy === 'SMART' ? parseFloat(mgc.price) : undefined, cpaGoal: mgc.strategy === 'TARGET_CPA' ? parseFloat(mgc.price) : undefined,
         countries: mgc.countries.map(c => c.id), platforms: mgcPlatList().map(p => p[2]), startDate: future ? mgc.startDate : null, endDate: mgc.sched === 'time' && mgc.endDate ? mgc.endDate : null,
         schedule: mgcDayparting(), trackingCode: tracking, paused, url, items: [],
+        conversionRule: mgc.conv && tbcConvList().some(c => String(c.id) === String(mgc.conv)) ? String(mgc.conv) : undefined,
         group: mgc.tbGroup === 'new' ? { name: String(mgc.tbGroupName || '').trim(), objective: mgc.tbGroupObj } : { id: mgc.tbGroup } });
       tbcGroupAdopt(j.groupId, j.groupName, j.groupNew, L);
       campaignId = j.campaignId; L('Campanha criada (id ' + campaignId + ')' + (paused ? ', pausada.' : '.'), 'ok');
       rememberCampName('taboola', campName);
       const sm = tbcStratMap(), mine = sm[mgc.conn] || {}; sm[mgc.conn] = { strategy: mgc.strategy, prices: Object.assign({}, mine.prices, strat[1] ? { [mgc.strategy]: mgc.price } : {}) };
-      savePref('tbcStratBy', JSON.stringify(sm)); savePref('tbcBudget', mgc.budget); savePref('tbcShowName', mgc.showName); if (mgc.niche) savePref('tbcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('tbcDesc', mgc.desc); savePref('tbcCta', mgc.cta || 'NONE'); savePref('tbcCountries', JSON.stringify(mgc.countries));
+      savePref('tbcStratBy', JSON.stringify(sm)); savePref('tbcBudget', mgc.budget); savePref('tbcShowName', mgc.showName); if (mgc.niche) savePref('tbcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('tbcDesc', mgc.desc); savePref('tbcCta', mgc.cta || 'NONE'); if (tbcConvList().length) savePref('tbcConvBy', JSON.stringify(Object.assign(tbcConvMap(), { [mgc.conn]: tbcConvName() }))); savePref('tbcCountries', JSON.stringify(mgc.countries));
       await tbcSendItems(prog, L, campaignId, url, all, all.map((_, i) => i));
       tbcDone(prog, campaignId, url, list, prog.ok, paused);
     } catch (e) {
@@ -4041,7 +4070,7 @@
   }
   async function tbcRetry(){
     const r = mgc.result; if (!r || !r.failed.length) return;
-    const from = r.list || mgc.ads, idx = r.failed.map(f => f.i).filter(i => from[i]), all = mgcTeasers(from);
+    const from = r.list || mgc.ads, idx = r.failed.map(f => f.i).filter(i => from[i]), all = tbcTeasers(from);
     const prog = mgc.prog = { total: idx.length, done: 0, ok: 0, failed: [], log: [], status: 'Reenviando os que falharam…', err: false, open: false };
     const L = (m, c) => { prog.log.push('<div' + (c ? ' class="' + c + '"' : '') + '>' + ccEsc(m) + '</div>'); mgcProgPaint(); };
     mgc.sending = true; mgcPaint(); mgcProgPaint(); L('Reenviando ' + idx.length + ' anúncio(s) para a campanha ' + r.campaignId + '…');
@@ -4658,7 +4687,7 @@
     mgc.ads.forEach(a => {
       const it = libraryItems.find(x => x.id === a.imageId); if (!it) return;
       const parts = itemCategory(it).split('/');
-      const skip = parts[0] === mgcRoot() ? 2 : (mgc.niche && parts[0] === mgc.niche.toUpperCase() ? 1 : parts.length);
+      const skip = SOURCE_ROOTS.indexOf(parts[0]) !== -1 ? 2 : (mgc.niche && parts[0] === mgc.niche.toUpperCase() ? 1 : parts.length);
       const leva = parts.slice(skip).join(' ');
       if (leva && out.indexOf(leva) === -1) out.push(leva);
     });
@@ -4669,8 +4698,14 @@
     return on.length ? on.join('-') : 'MOB-DESK'; // none marked = MGID runs on every device
   }
   function mgcDefaultName(){
-    const d = new Date(), p = n => String(n).padStart(2, '0'), levas = mgcLevas();
-    const base = (mgc.niche ? '[' + mgc.niche + '] ' : '') + '[' + mgcDeviceTag() + '] ' + (levas.length ? '[' + levas.join('+') + '] ' : '') + p(d.getDate()) + '/' + p(d.getMonth() + 1);
+    const levas = mgcLevas();
+    // always the day the campaign is scheduled to start (today when it goes up as soon as approved)
+    const k = mgc.sched === 'time' && mgc.startDate && mgc.startDate > todayKeyBR() ? mgc.startDate : todayKeyBR(), day = k.slice(8, 10) + '/' + k.slice(5, 7);
+    let country = '';
+    if (mgcTb()) { // Taboola: the country too
+      const iso = mgc.countries.map(c => String(c.iso || '').toUpperCase()).filter(Boolean); country = iso.length ? '[' + (iso.length > 3 ? 'MULTI' : iso.join('-')) + '] ' : '';
+    }
+    const base = (mgc.niche ? '[' + mgc.niche + '] ' : '') + '[' + mgcDeviceTag() + '] ' + country + (levas.length ? '[' + levas.join('+') + '] ' : '') + day;
     return freeCampBase(base, mgcTakenNames());
   }
   function mgcAutoName(){ if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; } }
@@ -4707,8 +4742,59 @@
   }
   // never overwrites what was typed or copied from another campaign
   function mgcFillShowName(){ if (!mgc.showName || mgc.showName === mgc.autoShow) mgc.showName = mgc.autoShow = mgcNicheShowName(); }
+  // ---- preset of the niche, per source: the whole configuration of the form, saved on the server like the NewsBreak one ----
+  let mgcPresetsReady = false, mgcPresetsReq = false;
+  function mgcPresetGet(){ try { const p = nichePresets[mgc.niche]; return (p && p.src && p.src[mgc.src]) || null; } catch (e) { return null; } }
+  function mgcPresetCapture(){
+    const off = k => Math.round((Date.parse(k) - Date.parse(todayKeyBR())) / 86400000);
+    const o = { v: 1, budget: parseFloat(mgc.budget) || null, strategy: mgc.strategy, price: mgc.price || '', countries: mgc.countries.slice(0, 40).map(c => ({ id: c.id, name: c.name, iso: c.iso || '' })), plat: Object.assign({}, mgc.plat), showName: mgc.showName.trim(), desc: mgc.desc || '',
+      sched: mgc.sched, startOffset: mgc.sched === 'time' && mgc.startDate ? Math.max(0, off(mgc.startDate)) : null, endOffset: mgc.sched === 'time' && mgc.endDate ? Math.max(0, off(mgc.endDate)) : null,
+      grid: mgcGridCount() ? mgcGrid().map(r => r.map(b => b ? 1 : 0).join('')).join('') : '', bizOnly: !!mgc.bizOnly };
+    if (mgcTb()) { o.paused = !!mgc.paused; o.cta = mgc.cta || 'NONE'; o.conv = tbcConvName(); } else { o.languages = mgc.languages.slice(0, 40).map(c => ({ id: c.id, name: c.name, iso: c.iso || '' })); o.srcOpt = !!mgc.srcOpt; }
+    return o;
+  }
+  function mgcPresetApply(){
+    const p = mgcPresetGet(); mgc.presetNote = '';
+    if (!p) return;
+    if (p.budget) mgc.budget = String(p.budget);
+    if (p.strategy && mgcStrats()[p.strategy]) { mgc.strategy = p.strategy; mgc.price = p.price != null ? String(p.price) : mgc.price; mgc.stratFor = mgc.conn; }
+    if (Array.isArray(p.countries) && p.countries.length) mgc.countries = p.countries.map(c => ({ id: c.id, name: c.name, iso: c.iso }));
+    if (Array.isArray(p.languages)) mgc.languages = p.languages.map(c => ({ id: c.id, name: c.name, iso: c.iso }));
+    if (p.plat && typeof p.plat === 'object') mgc.plat = { desktop: !!p.plat.desktop, mobile: !!p.plat.mobile, tablet: !!p.plat.tablet, tv: !!p.plat.tv };
+    if (p.showName) { mgc.showName = p.showName; mgc.autoShow = ''; }
+    if (typeof p.desc === 'string') mgc.desc = p.desc;
+    if (typeof p.paused === 'boolean') mgc.paused = p.paused;
+    if (typeof p.srcOpt === 'boolean') mgc.srcOpt = p.srcOpt;
+    if (p.cta) mgc.cta = p.cta;
+    if (typeof p.conv === 'string') { mgc.convName = p.conv; mgc.convFor = ''; }
+    if (p.sched === 'approved' || p.sched === 'time') {
+      mgc.sched = p.sched; mgc.cal = null;
+      if (p.sched === 'time') { mgc.startDate = shiftDateKey(todayKeyBR(), typeof p.startOffset === 'number' ? p.startOffset : 1); mgc.dayPicked = true; mgc.endDate = typeof p.endOffset === 'number' ? shiftDateKey(todayKeyBR(), p.endOffset) : ''; }
+    }
+    if (typeof p.grid === 'string') { mgc.grid = p.grid.length === MGC_DAYS.length * 24 ? MGC_DAYS.map((_, di) => p.grid.slice(di * 24, di * 24 + 24).split('').map(ch => ch === '1')) : null; mgc.bizOnly = !!p.bizOnly && !!mgc.grid; }
+    mgc.presetNote = 'Preset do nicho ' + nicheLabel(mgc.niche) + ' aplicado.';
+    mgcAutoName();
+  }
+  // once per niche picked (and when the form opens on the niche it was left on)
+  function mgcPresetSync(){
+    if (!mgcPresetsReady) { if (!mgcPresetsReq) { mgcPresetsReq = true; setTimeout(() => loadNichePresets().then(() => { mgcPresetsReady = true; if (!document.activeElement || !document.activeElement.matches('.mgc-root input, .mgc-root textarea')) mgcPaint(); }), 0); } return; }
+    const k = mgc.src + ':' + (mgc.niche || '');
+    if (mgc.presetFor === k) return;
+    mgc.presetFor = k; if (mgc.niche) mgcPresetApply();
+  }
+  function mgcPresetSay(t){ mgc.presetNote = t; const n = document.getElementById('mgcPresetNote'); if (n) n.textContent = t; }
+  function mgcPresetSave(){
+    if (!mgc.niche) { mgcPresetSay('Escolha um nicho primeiro.'); return; }
+    if (!mgcPresetsReady) { mgcPresetSay('Aguarde um instante e clique de novo.'); return; }
+    const n = mgc.niche, cur = Object.assign({}, nichePresets[n] || {}); delete cur.updatedAt;
+    cur.src = Object.assign({}, cur.src, { [mgc.src]: mgcPresetCapture() });
+    mgcPresetSay('Salvando…');
+    fetch(NICHE_PRESETS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: JSON.stringify({ niche: n, preset: cur }) })
+      .then(r => r.json()).then(j => { if (!j || !j.presets) throw new Error('x'); nichePresets = j.presets; mgc.presetFor = mgc.src + ':' + n; const t = 'Preset do nicho ' + nicheLabel(n) + ' salvo (' + mgcSrcLabel() + ').'; mgcPresetSay(t); setTimeout(() => { if (mgc.presetNote === t) mgcPresetSay(''); }, 2500); })
+      .catch(() => mgcPresetSay('Não salvou. Tente de novo.'));
+  }
   function mgcSetNiche(n){
-    savePref(mgcP('Niche'), n); mgc.niche = n; mgc.pickFolder = '__niche';
+    savePref(mgcP('Niche'), n); mgc.niche = n; mgc.pickFolder = '__niche'; mgc.presetFor = '';
     mgc.showName = mgc.autoShow = '';
     mgcAutoName();
   }
@@ -4740,6 +4826,7 @@
       return '<div class="empty-state">Nenhuma conta do ' + mgcSrcLabel() + ' está respondendo agora. Confira em Integrações.</div>';
     }
     if (!mgc.conn || !conns.some(c => c.id === mgc.conn)) mgc.conn = conns[0].id;
+    mgcPresetSync();
     const tb = mgcTb(); if (tb) { tbcAccountDefaults(); tbcCountryDefault(); }
     mgcAutoName();
     mgcFillShowName();
@@ -4773,7 +4860,8 @@
     }
     let stepN = 0; // numbered in the order they show: Taboola has one step less (no tracking step)
     const step = (num, title, desc, body) => '<section class="panel"><div class="step-head"><div class="step-head-left"><span class="step-num">' + (++stepN) + '</span><span class="step-title">' + title + '</span></div><span class="step-desc">' + (desc || '') + '</span></div>' + body + '</section>';
-    const nichePills = '<div class="form-grid"><div class="form-field span2"><div class="pill-row">' + topN.map(n => '<button type="button" class="pill' + (mgc.niche === n ? ' active' : '') + '" data-mgc-niche="' + ccEsc(n) + '">' + ccEsc(nicheLabel(n)) + '</button>').join('') + '</div></div></div>';
+    const nichePills = '<div class="form-grid"><div class="form-field span2"><div class="pill-row">' + topN.map(n => '<button type="button" class="pill' + (mgc.niche === n ? ' active' : '') + '" data-mgc-niche="' + ccEsc(n) + '">' + ccEsc(nicheLabel(n)) + '</button>').join('') + '</div></div></div>' +
+      '<div style="padding:0 18px 16px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;"><button type="button" class="select-all-btn" data-mgc-preset>Salvar a configuração atual como preset do nicho</button><span class="cell-muted" id="mgcPresetNote" style="font-size:12px;">' + ccEsc(mgc.presetNote || (mgc.niche && mgcPresetsReady && !mgcPresetGet() ? 'Sem preset do ' + mgcSrcLabel() + ' pra ' + nicheLabel(mgc.niche) + ' ainda.' : '')) + '</span></div>';
     // the link itself is in the summary; here it only shows up when it is missing
     const linkLine = lk ? '' : '<div class="form-field span2"><div class="mgc-link bad">Sem link para esta conta' + (mgc.niche ? ' / nicho ' + ccEsc(mgc.niche) : '') + '. <button type="button" class="pill small" data-mgc-act="gotolinks">Cadastrar em Links das contas</button></div></div>';
     hlRankLoad();
@@ -4826,7 +4914,7 @@
     el.innerHTML = row('Conta', ccEsc(cn)) + (mgcTb() ? row('Grupo', ccEsc(tbcGroupLabel())) : '') + row('Nome', ccEsc(fin || '—') + (fin !== mgcNamed() ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : ''), fin) +
       row('Estratégia', ccEsc(mgcStratOf()[0]) + (mgcStratOf()[1] ? ' · ' + (mgcTb() ? mgcCur().sym : '$') + ccEsc(mgc.price || '—') : '')) + row('Orçamento/dia', (mgcTb() ? mgcCur().sym : '$') + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
-      (mgcTb() ? row('Marca', ccEsc(mgc.showName.trim() || '—')) + (mgc.paused ? row('Estado', '<b>Sobe pausada</b>') : '') + row('Rastreamento', !lkx ? '—' : tbcTracking(lkx) ? 'geral do Taboola (ref_id, sub1…)' : 'já está no link', tbcTracking(lkx)) : row('Rastreamento', mgcTrkLabel())) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + (mgcTb() ? '' : row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos'))) +
+      (mgcTb() ? row('Conversão', ccEsc(tbcConvName() || 'todas as da conta')) + row('Marca', ccEsc(mgc.showName.trim() || '—')) + (mgc.paused ? row('Estado', '<b>Sobe pausada</b>') : '') + row('Rastreamento', !lkx ? '—' : tbcTracking(lkx) ? 'geral do Taboola (ref_id, sub1…)' : 'já está no link', tbcTracking(lkx)) : row('Rastreamento', mgcTrkLabel())) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + (mgcTb() ? '' : row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos'))) +
       row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
     const mn = mgcMin(), hint = document.getElementById('mgcMinHint');
@@ -5187,6 +5275,8 @@
   }
   function mgcBind(root){
     mgcBindGrid(root); if (mgcTb()) tbcGroupBind(root);
+    root.querySelectorAll('[data-mgc-preset]').forEach(b => b.addEventListener('click', mgcPresetSave));
+    root.querySelectorAll('[data-tbc-conv]').forEach(el => el.addEventListener('change', () => { mgc.conv = el.value; mgc.convName = null; mgc.msg = ''; const box = document.getElementById('tbcConvBox'); if (box) { box.innerHTML = tbcConvHtml(); mgcBind(box); } mgcSumPaint(); }));
     const dictFind = (kind, v) => { const q = v.trim().toLowerCase(); return mgcDict(kind).find(x => (x.name + (x.iso ? ' (' + x.iso + ')' : '')).toLowerCase() === q || (x.iso && x.iso.toLowerCase() === q) || x.name.toLowerCase() === q); };
     root.querySelectorAll('[data-mgc]').forEach(el => {
       const k = el.dataset.mgc;
@@ -10042,7 +10132,9 @@
 
   function setArr(arr, vals){ arr.length = 0; vals.forEach(v => arr.push(v)); }
 
-  function nichePresetFor(niche){ return nichePresets[niche] || DEFAULT_NICHE_PRESETS[niche] || null; }
+  // a niche may hold only the presets of other sources (src.taboola, src.mgid): that is not a NewsBreak preset
+  function nichePresetOwn(niche){ const p = nichePresets[niche]; return p && Object.keys(p).some(k => k !== 'src' && k !== 'updatedAt') ? p : null; }
+  function nichePresetFor(niche){ return nichePresetOwn(niche) || DEFAULT_NICHE_PRESETS[niche] || null; }
 
   function applyNichePreset(niche){
     const p = nichePresetFor(niche);
@@ -10076,7 +10168,7 @@
     ccRenderCrono();
     applyStructureToNames();
     renderCcSummary();
-    note.textContent = 'Preset do nicho ' + nicheLabel(niche) + ' aplicado' + (nichePresets[niche] ? '.' : ' (padrão do sistema — salve o seu pra personalizar).');
+    note.textContent = 'Preset do nicho ' + nicheLabel(niche) + ' aplicado' + (nichePresetOwn(niche) ? '.' : ' (padrão do sistema — salve o seu pra personalizar).');
   }
 
   function captureNichePreset(){
@@ -10098,7 +10190,7 @@
     note.textContent = 'Salvando…';
     fetch(NICHE_PRESETS_API, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY },
-      body: JSON.stringify({ niche: selectedNiche, preset: captureNichePreset() }),
+      body: JSON.stringify({ niche: selectedNiche, preset: Object.assign(captureNichePreset(), nichePresets[selectedNiche] && nichePresets[selectedNiche].src ? { src: nichePresets[selectedNiche].src } : {}) }),
     }).then(r => r.json()).then(json => {
       nichePresets = json.presets || nichePresets;
       note.textContent = 'Preset do nicho ' + nicheLabel(selectedNiche) + ' salvo.';
@@ -10844,7 +10936,17 @@
     });
   }
   const upReady = () => upQueue.filter(q => q.state !== 'ok' && q.state !== 'sending' && !q.problem);
+  // from the click on "Enviar" on, the box lives in the corner of the screen (any tab), closed to one line; a click on it opens the list
+  let upMini = true;
+  function upDockSync(){
+    const box = upEl('galleryQueue'), docked = upQueue.length > 0 && (upBusy || !!upBatch), home = upEl('galleryUploadNote');
+    if (docked && !box.classList.contains('docked')) { box.classList.add('docked'); upMini = true; document.body.appendChild(box); }
+    if (!docked && box.classList.contains('docked')) { box.classList.remove('docked', 'mini'); home.parentNode.insertBefore(box, home); }
+    box.classList.toggle('mini', docked && upMini);
+    upEl('galUpTitle').title = docked ? (upMini ? 'Clique para ver a lista' : 'Clique para recolher') : '';
+  }
   function upPaint(){
+    upDockSync();
     if (!upQueue.length) { upEl('galleryQueue').hidden = true; return; }
     upEl('galleryQueue').hidden = false;
     const done = upQueue.filter(q => q.state === 'ok').length, ready = upReady().length, bad = upQueue.filter(q => q.state !== 'ok' && (q.problem || q.state === 'error')).length;
@@ -10917,8 +11019,12 @@
       upPaint();
     }
     upBusy = false;
+    // all sent: the corner note closes by itself; something failed: it opens to show what
+    if (items.some(q => q.state === 'error')) upMini = false;
+    else if (upQueue.every(q => q.state === 'ok')) { const b = upBatch; setTimeout(() => { if (upBatch === b && !upBusy) upClear(); }, 8000); }
     upValidate(); refreshLibraryViews(); upPaint();
   }
+  document.querySelector('#galleryQueue .gal-up-head').addEventListener('click', (e) => { if (e.target.closest('button') || !upEl('galleryQueue').classList.contains('docked')) return; upMini = !upMini; upPaint(); });
   upEl('galUpSend').addEventListener('click', upSend);
   upEl('galUpClear').addEventListener('click', upClear);
   window.addEventListener('beforeunload', (e) => { if (upBusy) { e.preventDefault(); e.returnValue = ''; } });
@@ -11050,6 +11156,9 @@
   const ccGalEditRoot = () => { if (ccGalWide) return ''; const f = ccGalEditNiche ? nicheFolder(ccGalEditNiche) : ''; return f && folderList().indexOf(f) !== -1 ? f : (nbRooted() ? NB_ROOT : ''); };
   const ccGalRoot = () => ccGalMg() ? (ccGalWide ? '' : mgcNicheFolder()) : ccGalEdit() ? ccGalEditRoot() : (selectedNiche ? nicheFolder(selectedNiche) : (nbRooted() ? NB_ROOT : ''));
   const ccGalType = (it) => (it.contentType || '').split('/')[0];
+  // folder tree of the window: arrows open and close each folder, like the Galeria page
+  const ccGalExp = new Set();
+  function ccGalReveal(c){ const parts = String(c || '').split('/'); for (let i = 1; i < parts.length; i++) ccGalExp.add(parts.slice(0, i).join('/')); }
   const ccGalItems = (folder) => libraryItems.filter(it => itemCategory(it) !== 'logo' && (!folder || inFolder(itemCategory(it), folder)) && (!ccGalMg() || ccGalType(it) === 'image'));
   function ccGalShown(){
     const q = document.getElementById('ccGalSearch').value.trim().toLowerCase();
@@ -11093,16 +11202,21 @@
     const root = ccGalRoot(), el = (id) => document.getElementById(id), nicheCode = ccGalNiche();
     if (!ccGalMg() && !ccGalEdit()) ccEnsureCards();
     const folders = [root].concat(folderList().filter(c => c !== 'logo' && c !== root && (!root || c.indexOf(root + '/') === 0)));
-    const depth = (c) => c === root ? 0 : (root ? c.slice(root.length + 1) : c).split('/').length;
-    el('ccGalFolders').innerHTML = folders.map(c => '<div class="tree-row' + (c === ccGalFolder ? ' active' : '') + '" data-gf="' + ccEsc(c) + '" style="padding-left:' + (8 + depth(c) * 16) + 'px">' + FOLDER_SVG +
-      '<span class="tree-name">' + ccEsc(c === root ? 'Tudo' + (nicheCode && root ? ' de ' + nicheLabel(nicheCode) : '') : folderLabel(c)) + '</span><span class="tree-count">' + ccGalItems(c).length + '</span></div>').join('') +
-      (ccGalMg() || ccGalEdit() ? '<div class="tree-row ccgal-wide" data-gwide>' + FOLDER_SVG + '<span class="tree-name">' + (ccGalWide ? (ccGalMg() ? '‹ Só a pasta do ' + mgcSrcLabel() : '‹ Só a pasta do nicho') : 'Todas as pastas…') + '</span></div>' : '');
-    el('ccGalFolders').querySelectorAll('[data-gwide]').forEach(b => b.addEventListener('click', () => { ccGalWide = !ccGalWide; ccGalFolder = ccGalRoot(); el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
-    el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
+    const kidsOf = (c) => childFolders(c).filter(k => k !== 'logo'), rows = [];
+    const row = (c, depth, kids) => '<div class="tree-row' + (c === ccGalFolder ? ' active' : '') + '" data-gf="' + ccEsc(c) + '" style="padding-left:' + (8 + depth * 16) + 'px">' +
+      '<span class="tree-caret' + (kids ? (ccGalExp.has(c) ? ' open' : '') : ' none') + '"' + (kids ? ' data-gtog="' + ccEsc(c) + '" title="Abrir/fechar a pasta"' : '') + '>' + CHEV_SVG + '</span>' + FOLDER_SVG +
+      '<span class="tree-name"' + (c === root ? '' : ' title="' + ccEsc(folderPathLabel(c)) + '"') + '>' + ccEsc(c === root ? 'Tudo' + (nicheCode && root ? ' de ' + nicheLabel(nicheCode) : '') : folderLabel(c)) + '</span><span class="tree-count">' + ccGalItems(c).length + '</span></div>';
+    const walk = (parent, depth) => kidsOf(parent).forEach(c => { const kids = kidsOf(c).length; rows.push(row(c, depth, kids)); if (kids && ccGalExp.has(c)) walk(c, depth + 1); });
+    rows.push(row(root, 0, 0)); walk(root, root ? 1 : 0);
+    el('ccGalFolders').innerHTML = rows.join('') +
+      (ccGalMg() || ccGalEdit() ? '<div class="tree-row ccgal-wide" data-gwide><span class="tree-caret none">' + CHEV_SVG + '</span>' + FOLDER_SVG + '<span class="tree-name">' + (ccGalWide ? (ccGalMg() ? '‹ Só a pasta do ' + mgcSrcLabel() : '‹ Só a pasta do nicho') : 'Todas as pastas…') + '</span></div>' : '');
+    el('ccGalFolders').querySelectorAll('[data-gtog]').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); const c = b.dataset.gtog; if (ccGalExp.has(c)) ccGalExp.delete(c); else ccGalExp.add(c); renderCcGal(); }));
+    el('ccGalFolders').querySelectorAll('[data-gwide]').forEach(b => b.addEventListener('click', () => { const was = ccGalRoot(); ccGalWide = !ccGalWide; if (ccGalWide && was) ccGalReveal(was + '/_'); ccGalFolder = ccGalRoot(); el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
+    el('ccGalFolders').querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { ccGalFolder = b.dataset.gf; if (ccGalFolder !== root) ccGalExp.add(ccGalFolder); el('ccGalGrid').scrollTop = 0; renderCcGal(); }));
     const multi = ccGalMulti();
     el('ccGalCampWrap').hidden = !multi;
     const videos = ccGalMg() ? libraryItems.filter(it => ccGalType(it) === 'video' && (!ccGalFolder || inFolder(itemCategory(it), ccGalFolder))).length : 0;
-    const videoNote = videos ? '<div class="ccgal-note">' + videos + ' vídeo(s) aqui ficam de fora: o envio para o MGID é só de imagem.</div>' : '';
+    const videoNote = videos ? '<div class="ccgal-note">' + videos + ' vídeo(s) aqui ficam de fora: o envio para o ' + mgcSrcLabel() + ' é só de imagem.</div>' : '';
     const target = multi ? Number(el('ccGalCamp').value || ccActiveCard) : ccActiveCard;
     const shown = ccGalShown(), grid = el('ccGalGrid'), scroll = grid.scrollTop;
     // one section per folder, in the same order as the tree
