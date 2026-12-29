@@ -2480,6 +2480,7 @@ function tbrClean(b, existingId) {
     if (pats.length > TBR_MAX_PATTERNS) return { error: "patterns_too_many" };
     const lim = (v, max) => { const n = Math.round(Number(v)); return isFinite(n) && n >= 1 && n <= max ? n : 0; };
     rule.patterns = pats;
+    rule.match = TBR_MATCH.indexOf(b.match) === -1 ? "starts" : b.match;
     rule.minClicks = lim(b.minClicks, 1000);
     rule.minImpressions = b.minImpressions === undefined ? 1 : lim(b.minImpressions, 1000000); // a page opened before this field existed sends none
     if (!rule.minClicks && !rule.minImpressions) rule.minClicks = 1;
@@ -2505,32 +2506,42 @@ const TBR_MAX_PATTERNS = 2000;
 // the pattern (as typed) that one of the names STARTS with; "*text" asks for "contains" instead.
 // A rule can carry a pasted list of 2,000 names, so the patterns are filed by their first two letters and read once.
 const TBR_MATCHERS = new WeakMap();
-function tbrMatcher(patterns) {
-  let m = TBR_MATCHERS.get(patterns);
-  if (m) return m;
-  const by = new Map(), any = [];
+const TBR_MATCH = ["starts", "contains", "exact"];
+// mode: "starts" (default; "*text" inside it still means contains), "contains" or "exact".
+function tbrMatcher(patterns, mode) {
+  mode = TBR_MATCH.indexOf(mode) === -1 ? "starts" : mode;
+  let byMode = TBR_MATCHERS.get(patterns);
+  if (!byMode) { byMode = {}; TBR_MATCHERS.set(patterns, byMode); }
+  if (byMode[mode]) return byMode[mode];
+  const starts = new Map(), inside = new Map(), exact = new Map();
+  const file = (map, q, p) => { const k = q.slice(0, 2), l = map.get(k); if (l) l.push([q, p]); else map.set(k, [[q, p]]); };
   for (const p of patterns) {
-    const q = tbrNorm(p);
-    if (q.startsWith("*")) { if (q.length > 1) any.push([q.slice(1), p]); continue; }
-    if (!q) continue;
-    const k = q.slice(0, 2), l = by.get(k);
-    if (l) l.push([q, p]); else by.set(k, [[q, p]]);
+    let q = tbrNorm(p);
+    const star = q.startsWith("*");
+    if (star) q = q.slice(1);
+    if (q.length < 2) continue;
+    if (mode === "exact") { if (!exact.has(q)) exact.set(q, p); }
+    else if (mode === "contains" || star) file(inside, q, p);
+    else file(starts, q, p);
   }
-  m = (names) => {
+  const m = (names) => {
     for (const raw of names) {
       if (!raw) continue;
-      const n = tbrNorm(raw), l = by.get(n.slice(0, 2));
+      const n = tbrNorm(raw);
+      if (mode === "exact") { const p = exact.get(n); if (p) return p; continue; }
+      const l = starts.get(n.slice(0, 2));
       if (l) for (const [q, p] of l) if (n.startsWith(q)) return p;
-      for (const [t, p] of any) if (n.includes(t)) return p;
+      // "contains": the patterns are filed by their first two letters, so each position of the name is one lookup
+      if (inside.size) for (let i = 0; i + 2 <= n.length; i++) { const c = inside.get(n.substr(i, 2)); if (c) for (const [q, p] of c) if (n.startsWith(q, i)) return p; }
     }
     return "";
   };
-  TBR_MATCHERS.set(patterns, m);
+  byMode[mode] = m;
   return m;
 }
-function tbrPatternHit(patterns, names) { return tbrMatcher(patterns)(names); }
+function tbrPatternHit(patterns, names, mode) { return tbrMatcher(patterns, mode)(names); }
 function tbrHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
-function tbrNameMatch(rule, row) { return tbrPatternHit(rule.patterns, [row.site, row.site_name]); }
+function tbrNameMatch(rule, row) { return tbrPatternHit(rule.patterns, [row.site, row.site_name], rule.match); }
 // Taboola's answer as it comes, for lists too big to read in one piece
 async function taboolaRaw(env, conn, path) {
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -2563,8 +2574,8 @@ async function tbrEachResult(resp, onItem) {
 }
 // the sites of an account whose name a rule is after: { site number: technical name }. Today's report gives the number and
 // the display name; the block needs the technical name. Kept for 6 h; read again (at most once an hour) when a number is missing.
-async function tbrPublisherIndex(env, a, patterns, needIds) {
-  const pats = tbrHash([...new Set(patterns.map(tbrNorm))].sort().join("|")), key = `tbr_pubs:${a.id}`;
+async function tbrPublisherIndex(env, a, rules, needIds) {
+  const pats = tbrHash(rules.map((r) => (r.match || "starts") + ":" + [...new Set(r.patterns.map(tbrNorm))].sort().join("|")).sort().join("||")), key = `tbr_pubs:${a.id}`;
   let c = null; try { c = JSON.parse((await env.COSTS_KV.get(key)) || "null"); } catch { c = null; }
   if (c && c.pats !== pats) c = null;
   const age = c ? Date.now() - c.ts : Infinity;
@@ -2574,7 +2585,8 @@ async function tbrPublisherIndex(env, a, patterns, needIds) {
     let p; try { p = JSON.parse(txt); } catch { return; }
     if (!p || !p.account_id || p.id == null) return;
     total++;
-    if (tbrPatternHit(patterns, [p.account_id, p.name])) data[p.id] = p.account_id;
+    const names = [p.account_id, p.name];
+    if (rules.some((r) => tbrPatternHit(r.patterns, names, r.match))) data[p.id] = p.account_id;
   });
   if (!total) throw new Error("taboola publishers -> lista vazia");
   await env.COSTS_KV.put(key, JSON.stringify({ ts: Date.now(), pats, total, data }));
@@ -2654,9 +2666,8 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
       // only the sites whose name a rule is after and that already showed up (a click or an impression).
       // The realtime report names a site by number + display name; a pasted list usually carries technical names,
       // and the block needs the technical name: both come from the account's publisher list (kept 6 h).
-      const allPats = [...new Set(mine.flatMap((r) => r.patterns))];
       let idx = null, idxOk = true;
-      const pubs = async (needIds) => { try { idx = await tbrPublisherIndex(env, a, allPats, needIds); idxOk = true; } catch (e) { idxOk = false; } };
+      const pubs = async (needIds) => { try { idx = await tbrPublisherIndex(env, a, mine, needIds); idxOk = true; } catch (e) { idxOk = false; } };
       if (got.rows.some((r) => !r.site && r.site_id != null)) await pubs([]);
       const hits = [];
       for (const r of got.rows) {
@@ -2665,7 +2676,7 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
         if (!num && !tech) continue;
         const m = tbrMetrics(r);
         for (const rule of mine) {
-          const prefix = tbrPatternHit(rule.patterns, [tech, r.site_name]), trigger = prefix ? tbrBlockTrigger(rule, m) : "";
+          const prefix = tbrPatternHit(rule.patterns, [tech, r.site_name], rule.match), trigger = prefix ? tbrBlockTrigger(rule, m) : "";
           if (!trigger) continue;
           const key = `${rule.id}:${a.id}:${num || tech}`;
           if (!done(key) && !failing(key)) hits.push({ kind: "block_account", rule, account: a.id, accountName: a.name, conn: a.conn, siteId: tech, siteNum: num, site: r.site_name || tech || num, prefix, trigger, live: got.live, metrics: m, key, simulated: !!simmed(key) });
