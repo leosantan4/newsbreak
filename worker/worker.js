@@ -5130,6 +5130,19 @@ async function handleRequest(request, env) {
           const all = (j && j.sites) || [];
           return json({ total: all.length, matches: all.filter(has).length, sample: all.filter(has).slice(0, 80) }, 200, origin);
         }
+        if (what === "conv") { // read-only: how conversions per pixel rule come in the site reports
+          const day = tbAccountDay(adv), from = shiftDayKeySP(day, -6), out = { currency: adv.currency || null, from, to: day };
+          try { const j = await taboolaFetch(env, adv.conn, `/api/1.0/${encodeURIComponent(adv.id)}/universal_pixel/conversion_rule`); out.rules = ((j && j.results) || []).slice(0, 30); }
+          catch (e) { out.rules = { error: String((e && e.message) || e).slice(0, 160) }; }
+          for (const [k, dim, extra] of [["multi", "site_breakdown", { include_multi_conversions: "true" }], ["plain", "site_breakdown", {}], ["campSite", "campaign_site_day_breakdown", { include_multi_conversions: "true" }]]) {
+            try {
+              const r = await taboolaReport(env, adv.conn, adv.id, "campaign-summary", dim, { start_date: from, end_date: day, ...extra });
+              const rows = (r && r.results) || [], withConv = rows.filter((x) => tbNum(x.cpa_actions_num) > 0);
+              out[k] = { rows: rows.length, withConv: withConv.length, keys: Object.keys(rows[0] || {}), metadata: (r && r.metadata) || null, first: (withConv.length ? withConv : rows).slice(0, 2) };
+            } catch (e) { out[k] = { error: String((e && e.message) || e).slice(0, 200) }; }
+          }
+          return json(out, 200, origin);
+        }
         if (what === "sites") {
           const day = tbAccountDay(adv), out = { day, timezone: adv.timezone || null };
           for (const [k, rep, dim, params] of [["realtime", "realtime-campaign-summary", "by_site", { start_date: `${day}T00:00:00`, end_date: `${day}T23:59:59` }], ["hourly", "campaign-summary", "site_breakdown", { start_date: day, end_date: day }]]) {
