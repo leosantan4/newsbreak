@@ -2492,10 +2492,66 @@ function tbrClean(b, existingId) {
 }
 
 // returns the first pattern ("prefix") that the site name/id contains, or "" when none does
-function tbrNameMatch(rule, row) {
-  const names = [row.site_name, row.site, row.site_id].filter(Boolean).map((x) => String(x).toLowerCase());
-  for (const p of rule.patterns) { const q = p.toLowerCase(); if (names.some((n) => n.includes(q))) return p; }
+// one spelling for a site name and for what the user typed: "UME - ADU - US" and "ume-adu-us" both read "ume-adu-us"
+function tbrNorm(x) { return String(x == null ? "" : x).toLowerCase().trim().replace(/\s*-\s*/g, "-").replace(/\s+/g, " "); }
+// the pattern (as typed) that one of the names STARTS with; "*text" asks for "contains" instead
+function tbrPatternHit(patterns, names) {
+  const ns = names.filter(Boolean).map(tbrNorm);
+  for (const p of patterns) {
+    const q = tbrNorm(p), any = q.startsWith("*"), t = any ? q.slice(1) : q;
+    if (t && ns.some((n) => (any ? n.includes(t) : n.startsWith(t)))) return p;
+  }
   return "";
+}
+function tbrNameMatch(rule, row) { return tbrPatternHit(rule.patterns, [row.site, row.site_name]); }
+// Taboola's answer as it comes, for lists too big to read in one piece
+async function taboolaRaw(env, conn, path) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await taboolaToken(env, conn, attempt > 0);
+    const resp = await fetch(`${TABOOLA_BASE}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    if (resp.status === 401 && attempt === 0) continue;
+    if (!resp.ok) throw new Error(`taboola ${path} -> ${resp.status}`);
+    return resp;
+  }
+  throw new Error("taboola auth -> 401");
+}
+// walks {"results":[{...},{...}]} as it arrives and hands over one entry at a time (the publisher list has 100k+ entries)
+async function tbrEachResult(resp, onItem) {
+  const reader = resp.body.getReader(), dec = new TextDecoder();
+  let buf = "", i = 0, depth = 0, inStr = false, esc = false, start = -1;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    for (; i < buf.length; i++) {
+      const c = buf.charCodeAt(i);
+      if (inStr) { if (esc) esc = false; else if (c === 92) esc = true; else if (c === 34) inStr = false; continue; }
+      if (c === 34) inStr = true;
+      else if (c === 123) { depth++; if (depth === 2) start = i; }
+      else if (c === 125) { if (depth === 2 && start >= 0) { onItem(buf.slice(start, i + 1)); start = -1; } depth--; }
+    }
+    const keep = start >= 0 ? start : buf.length;
+    buf = buf.slice(keep); i -= keep; if (start >= 0) start = 0;
+  }
+}
+// the sites of an account whose name a rule is after: { site number: technical name }. Today's report gives the number and
+// the display name; the block needs the technical name. Kept for 6 h; read again (at most once an hour) when a number is missing.
+async function tbrPublisherIndex(env, a, patterns, needIds) {
+  const pats = [...new Set(patterns.map(tbrNorm))].sort().join("|"), key = `tbr_pubs:${a.id}`;
+  let c = null; try { c = JSON.parse((await env.COSTS_KV.get(key)) || "null"); } catch { c = null; }
+  if (c && c.pats !== pats) c = null;
+  const age = c ? Date.now() - c.ts : Infinity;
+  if (c && age < 21600000 && (age < 3600000 || !(needIds || []).some((id) => !c.data[id]))) return c.data;
+  const data = {}; let total = 0;
+  await tbrEachResult(await taboolaRaw(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/allowed-publishers/`), (txt) => {
+    let p; try { p = JSON.parse(txt); } catch { return; }
+    if (!p || !p.account_id || p.id == null) return;
+    total++;
+    if (tbrPatternHit(patterns, [p.account_id, p.name])) data[p.id] = p.account_id;
+  });
+  if (!total) throw new Error("taboola publishers -> lista vazia");
+  await env.COSTS_KV.put(key, JSON.stringify({ ts: Date.now(), pats, total, data }));
+  return data;
 }
 function tbrCond(c, m) {
   const v = m[c.metric]; if (v === null || v === undefined) return false;
@@ -2572,20 +2628,31 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
       const hits = [];
       for (const r of got.rows) {
         evaluated++;
-        const id = String(r.site || r.site_id || "");
-        if (!id) continue;
+        const num = r.site_id != null && r.site_id !== "" ? String(r.site_id) : "", tech = r.site ? String(r.site) : "";
+        if (!num && !tech) continue;
         const m = tbrMetrics(r);
         for (const rule of mine) {
           const prefix = tbrNameMatch(rule, r), trigger = prefix ? tbrBlockTrigger(rule, m) : "";
           if (!trigger) continue;
-          const key = `${rule.id}:${a.id}:${id}`;
-          if (!done(key) && !failing(key)) hits.push({ kind: "block_account", rule, account: a.id, accountName: a.name, conn: a.conn, siteId: id, site: r.site_name || id, prefix, trigger, live: got.live, metrics: m, key, simulated: !!simmed(key) });
+          const key = `${rule.id}:${a.id}:${num || tech}`;
+          if (!done(key) && !failing(key)) hits.push({ kind: "block_account", rule, account: a.id, accountName: a.name, conn: a.conn, siteId: tech, siteNum: num, site: r.site_name || tech || num, prefix, trigger, live: got.live, metrics: m, key, simulated: !!simmed(key) });
           break;
         }
       }
       if (hits.length) {
-        const blocked = await taboolaBlockedAtAccount(env, a.conn, a.id);
-        for (const h of hits) if (!blocked.has(h.siteId.toLowerCase())) plan.push(h);
+        // the realtime report names the site by number: the block needs its technical name
+        const need = hits.filter((h) => !h.siteId);
+        if (need.length) {
+          let idx = null;
+          try { idx = await tbrPublisherIndex(env, a, [...new Set(mine.flatMap((r) => r.patterns))], need.map((h) => h.siteNum)); } catch (e) { idx = null; }
+          for (const h of need) {
+            if (idx && idx[h.siteNum]) h.siteId = idx[h.siteNum];
+            else if (idx) h.error = "Não achei esse site na lista de sites do Taboola para a conta, então não deu para bloquear por aqui.";
+          }
+        }
+        const ready = hits.filter((h) => h.siteId || h.error); // list unreachable right now: tries again in the next minute
+        const blocked = ready.some((h) => h.siteId) ? await taboolaBlockedAtAccount(env, a.conn, a.id) : new Set();
+        for (const h of ready) if (!h.siteId || !blocked.has(h.siteId.toLowerCase())) plan.push(h);
       }
     }
     const opts = optRules.filter((r) => inScope(r, a));
@@ -2646,8 +2713,11 @@ async function runTaboolaRules(env, opts) {
   let fresh = plan.filter((p) => !(mode === "notify" && p.simulated));
   // account-level blocks go in one PATCH per account
   const byAcct = new Map();
-  for (const p of fresh.filter((x) => x.kind === "block_account")) { const l = byAcct.get(p.account) || []; l.push(p); byAcct.set(p.account, l); }
   const failedKeys = new Set();
+  for (const p of fresh.filter((x) => x.kind === "block_account")) {
+    if (!p.siteId) { failedKeys.add(p.key); continue; }
+    const l = byAcct.get(p.account) || []; l.push(p); byAcct.set(p.account, l);
+  }
   if (mode === "on") {
     for (const [acct, list] of byAcct) {
       const block = (sites) => taboolaSend(env, list[0].conn, `/api/1.0/${encodeURIComponent(acct)}/block-publisher`, "PATCH", { patch_operation: "ADD", sites });
@@ -2673,8 +2743,8 @@ async function runTaboolaRules(env, opts) {
       result: failed ? "erro" : (mode === "on" ? "feito" : "simulado"), detail: failed ? p.error : (mode === "on" ? (p.kind === "notify" ? "aviso" : "site bloqueado") : "só aviso: teria feito — " + verb) };
     log.unshift(entry);
     if (!failed) { if (mode === "on") state.done[p.key] = Date.now(); else state.sim[p.key] = Date.now(); }
-    if (p.kind === "block_account") blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId, site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" && !failed, trigger: p.trigger || null, metrics: { clicks: p.metrics.clicks, impressions: p.metrics.impressions, cost: p.metrics.cost }, ...(failed ? { failed: true, error: p.error } : {}) });
-    if (p.rule.notify !== false || p.kind === "notify" || failed) lines.push((failed ? "O Taboola recusou o bloqueio: " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
+    if (p.kind === "block_account") blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId || p.siteNum || "", site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" && !failed, trigger: p.trigger || null, metrics: { clicks: p.metrics.clicks, impressions: p.metrics.impressions, cost: p.metrics.cost }, ...(failed ? { failed: true, error: p.error } : {}) });
+    if (p.rule.notify !== false || p.kind === "notify" || failed) lines.push((failed ? "NÃO bloqueou (veja o motivo na regra): " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
   }
   if (blockedAdd.length) {
     const braw = await env.COSTS_KV.get("taboola_blocked");
