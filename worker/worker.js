@@ -2185,15 +2185,16 @@ async function computeTaboolaSites(env, from, to, acctId, campaignId, fast) {
       }
       if (rep && rep["last-used-rawdata-update-time"]) updatedAt = updatedAt && updatedAt > rep["last-used-rawdata-update-time"] ? updatedAt : rep["last-used-rawdata-update-time"];
       const mine = rows.map((r) => ({ account: a.id, accountName: a.name, campaign: campaignId || null, siteId: String(r.site_id || r.site), site: r.site_name || r.site || String(r.site_id), key: r.site ? String(r.site) : null, ic: null, ...tbMetrics(r) }));
-      // with a campaign picked (and not the quick first answer): what is needed to switch a site on/off there
-      if (campaignId && !fast && mine.length) {
+      // not the quick first answer: what is needed to switch a site on/off (inside the campaign picked, or in the whole account when none is)
+      if (!fast && mine.length) {
         const known = {}; for (const x of mine) if (x.key) known[x.siteId] = x.key;
         try {
           const [keys, camp, acctBlocked, split] = await Promise.all([
             tbSiteKeys(env, a, known, mine.filter((x) => !x.key).map((x) => x.siteId)),
-            taboolaFetch(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/campaigns/${encodeURIComponent(campaignId)}`),
+            campaignId ? taboolaFetch(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/campaigns/${encodeURIComponent(campaignId)}`) : null,
             taboolaBlockedAtAccount(env, a.conn, a.id),
-            tbSplitBy(env, a, from, to, "campaign-summary", "campaign_site_day_breakdown", (r) => String(r.site_id || r.site), { campaign: campaignId }),
+            campaignId ? tbSplitBy(env, a, from, to, "campaign-summary", "campaign_site_day_breakdown", (r) => String(r.site_id || r.site), { campaign: campaignId })
+              : tbSplitBy(env, a, from, to, "campaign-summary", "site_breakdown", (r) => String(r.site_id || r.site), {}),
           ]);
           const pt = camp && camp.publisher_targeting, excl = new Set(pt && pt.type === "EXCLUDE" && Array.isArray(pt.value) ? pt.value.map((v) => String(v).toLowerCase()) : []);
           for (const x of mine) {
@@ -3559,7 +3560,7 @@ function describeAction(method, path, body, camps, rj, ok) {
   if (path === "/push/recipients" || path.startsWith("/push/recipients/")) return { type: "notificacoes", label: method === "DELETE" ? "Removeu pessoa das notificações" : "Salvou pessoa nas notificações", item: b.name || "" };
   if (path.startsWith("/mgid/rules")) return { type: "regras", label: "MGID: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : path.endsWith("/mode") ? "mudou o modo das regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/mgid/")) { const what = { "campaign-status": b.enabled === false ? "pausou a campanha" : "ligou a campanha", "teaser-status": b.enabled === false ? "pausou o anúncio" : "ligou o anúncio", "campaign-budget": "mudou o orçamento diário", "campaign-bid": "mudou o lance da campanha", "teaser-cpc": "mudou o CPC do anúncio", "create-campaign": "criou a campanha (" + ((b.teasers || []).length) + " anúncio(s))", "create-teasers": "adicionou anúncios à campanha" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "MGID: " + what, item: String(b.id || b.name || b.campaignId || ""), detail: b.dailyLimit != null ? "US$" + b.dailyLimit : (b.price != null ? "US$" + b.price : "") }; }
-  if (path.startsWith("/taboola/") && !path.startsWith("/taboola/rules")) { const what = { "campaign-status": b.active === false ? "pausou a campanha" : "ligou a campanha", "create-campaign": "criou a campanha" + (b.paused === true ? " (pausada)" : ""), "create-items": "adicionou " + ((b.items || []).length) + " anúncio(s) à campanha", "campaign-budget": "mudou o orçamento diário", "campaign-bid": b.kind === "cpa" ? "mudou o CPA alvo" : "mudou o lance da campanha", "item-status": b.active === false ? "pausou o anúncio" : "ligou o anúncio", "site-block": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na campanha" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "Taboola: " + what, item: b.name || (b.itemId ? "anúncio " + b.itemId : b.campaignId ? "campanha " + b.campaignId : ""), detail: b.dailyCap != null ? "US$" + b.dailyCap : (b.value != null ? "US$" + b.value : "") }; }
+  if (path.startsWith("/taboola/") && !path.startsWith("/taboola/rules")) { const what = { "campaign-status": b.active === false ? "pausou a campanha" : "ligou a campanha", "create-campaign": "criou a campanha" + (b.paused === true ? " (pausada)" : ""), "create-items": "adicionou " + ((b.items || []).length) + " anúncio(s) à campanha", "campaign-budget": "mudou o orçamento diário", "campaign-bid": b.kind === "cpa" ? "mudou o CPA alvo" : "mudou o lance da campanha", "item-status": b.active === false ? "pausou o anúncio" : "ligou o anúncio", "site-block": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na campanha", "site-block-account": (b.blocked === false ? "liberou " : "bloqueou ") + ((b.sites || []).length) + " site(s) na conta inteira" }[path.split("/")[2]] || "alterou"; return { type: "campanhas", label: "Taboola: " + what, item: b.name || (b.itemId ? "anúncio " + b.itemId : b.campaignId ? "campanha " + b.campaignId : ""), detail: b.dailyCap != null ? "US$" + b.dailyCap : (b.value != null ? "US$" + b.value : "") }; }
   if (path.startsWith("/taboola/rules")) return { type: "regras", label: "Taboola: " + (method === "DELETE" ? "apagou regra" : path.endsWith("/run") ? "executou regras" : "salvou regra"), item: b.name || "" };
   if (path.startsWith("/library")) return { type: "galeria", label: method === "DELETE" ? "Excluiu da galeria" : path.endsWith("/rename") ? "Renomeou na galeria" : path.endsWith("/category") ? "Mudou categoria na galeria" : "Enviou para a galeria", item: b.name || "" };
   if (path.startsWith("/links")) return { type: "galeria", label: method === "DELETE" ? "Apagou um link" : "Salvou um link", item: b.name || "" };
@@ -5337,7 +5338,7 @@ async function handleRequest(request, env) {
       } catch (err) { return json({ error: "taboola_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
     }
 
-    if (url.pathname.startsWith("/taboola/") && request.method === "POST" && ["create-campaign", "create-items", "campaign-status", "campaign-budget", "campaign-bid", "item-status", "site-block"].includes(url.pathname.split("/")[2])) {
+    if (url.pathname.startsWith("/taboola/") && request.method === "POST" && ["create-campaign", "create-items", "campaign-status", "campaign-budget", "campaign-bid", "item-status", "site-block", "site-block-account"].includes(url.pathname.split("/")[2])) {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
       let body;
@@ -5353,6 +5354,19 @@ async function handleRequest(request, env) {
           const j = await taboolaSend(env, adv.conn, `/api/1.0/${acct}/campaigns/${id}`, "POST", { is_active: body.active });
           await env.COSTS_KV.put("tb_bust", String(Date.now()));
           return json({ ok: true, active: !(j && j.is_active === false), status: (j && j.status) || null }, 200, origin);
+        } catch (err) { return json({ error: "taboola_refused", ...tbRefused(err) }, 502, origin); }
+      }
+      if (act === "site-block-account") { // on/off of sites for the WHOLE account (every campaign in it)
+        const keys = (Array.isArray(body.sites) ? body.sites : []).map((x) => String(x || "").trim()).filter((x) => /^[A-Za-z0-9_.\-]{2,160}$/.test(x)).slice(0, 200);
+        if (!keys.length || typeof body.blocked !== "boolean") return json({ error: "bad_params" }, 400, origin);
+        try {
+          // Taboola refuses a site that is already in the list (or is not in it): send only what really changes
+          let cur = null;
+          try { const j = await taboolaFetch(env, adv.conn, `/api/1.0/${acct}/block-publisher`); cur = new Set(((j && j.sites) || []).map((x) => String(x).toLowerCase())); } catch (e) { cur = null; }
+          const list = cur ? keys.filter((k) => (body.blocked ? !cur.has(k.toLowerCase()) : cur.has(k.toLowerCase()))) : keys;
+          if (list.length) await taboolaSend(env, adv.conn, `/api/1.0/${acct}/block-publisher`, "PATCH", { sites: list, patch_operation: body.blocked ? "ADD" : "REMOVE" });
+          await env.COSTS_KV.put("tb_bust", String(Date.now()));
+          return json({ ok: true, count: list.length }, 200, origin);
         } catch (err) { return json({ error: "taboola_refused", ...tbRefused(err) }, 502, origin); }
       }
       if (act === "campaign-budget" || act === "campaign-bid" || act === "item-status" || act === "site-block") {

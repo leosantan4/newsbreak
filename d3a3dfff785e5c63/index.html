@@ -1936,6 +1936,16 @@
     .ct-fixed #campWrap{flex:1 1 0; padding-bottom:10px;}
     .ct-fixed #campWrap > .table-scroll{flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain;}
     .ct-fixed #campWrap .ctable thead th{position:sticky; top:0; z-index:3; background:color-mix(in srgb, var(--neutral-bg) 55%, var(--surface-raised)); box-shadow:inset 0 -1px 0 var(--line);}
+    /* the same for the other sources' tables (Taboola, MGID) */
+    .ct-fixed #campOtherPanel, .ct-fixed #campOtherBody, .ct-fixed #tbTableBox, .ct-fixed #mgTableBox{flex:1 1 0; min-height:0; display:flex; flex-direction:column;}
+    .ct-fixed #campOtherPanel{margin-bottom:0;}
+    .ct-fixed #campOtherPanel > *, .ct-fixed #campOtherBody > *, .ct-fixed #tbTableBox > *, .ct-fixed #mgTableBox > *{flex-shrink:0;}
+    .ct-fixed #campOtherPanel > #campOtherBody, .ct-fixed #campOtherBody > #tbTableBox, .ct-fixed #campOtherBody > #mgTableBox{flex:1 1 0; min-height:0;}
+    .ct-fixed #tbTableBox > .table-scroll, .ct-fixed #mgTableBox > .table-scroll{flex:0 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain;}
+    .ct-fixed #tbTableBox .ctable thead th, .ct-fixed #mgTableBox .ctable thead th{position:sticky !important; top:0; z-index:3; background:color-mix(in srgb, var(--neutral-bg) 55%, var(--surface-raised)); box-shadow:inset 0 -1px 0 var(--line);}
+    .ct-fixed #campOtherBody .mg-pager{margin:8px 0 0 !important;}
+    /* the note under the table takes one line here (the whole text shows on hover), so the rows get the room */
+    .ct-fixed .tb-foot-note > p{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:6px 0 0; padding:0;}
   }
   /* ---------- Facebook ---------- */
   .fb-root{padding:14px 18px 18px;} .fb-root .dre-intro{padding:0; margin:8px 0;} .fb-root .integ-subhead{padding-left:0; padding-right:0;} .fb-good{color:var(--good);} .fb-bad{color:var(--bad) !important;} .fb-s{font-size:12px; margin-top:2px;} .fb-n{font-weight:500; min-width:180px; white-space:normal !important; overflow-wrap:anywhere;}
@@ -3478,7 +3488,7 @@
   const tbMetVal = (k, x) => { const m = TB_MET.find(z => z[0] === k); return m ? m[2](x) : null; };
   function tbMetTd(m, x){ const v = m[2](x); const col = m[0] === 'lucro' ? ' style="color:var(--' + (v > 0 ? 'good' : v < 0 ? 'bad' : 'ink') + ');"' : ''; return '<td class="r num"' + col + '>' + (v == null ? '<span class="cell-muted">–</span>' : m[3](v)) + '</td>'; }
   const tbMetOn = () => TB_MET.filter(m => tbColsOff.indexOf(m[0]) === -1);
-  const tbMetHead = () => tbMetOn().map(m => '<th>' + m[1] + '</th>').join('');
+  const tbMetHead = () => subSortHead(tbMetOn(), tbSub[tbTab] || tbSub.sites, 'data-tbs2');
   const tbMetCells = x => tbMetOn().map(m => tbMetTd(m, x)).join('');
   function tbSumX(list){ const t = tbSum(list); t.ic = list.some(x => x.ic != null) ? list.reduce((a, x) => a + (x.ic || 0), 0) : null; return t; }
   function tbFoot(rows, span){
@@ -3554,7 +3564,7 @@
     const sel = tbSelCamps(d), q = tbSearch.trim().toLowerCase(); let rows = [], loading = false, err = '';
     sel.forEach(c => { const x = tbGet('items', { account: c.account, campaign: c.id }); if (!x.data) { loading = true; if (x.error) err = x.error; return; } x.data.items.forEach(t => rows.push(Object.assign({}, t, { _camp: c.name }))); });
     if (q) rows = rows.filter(x => (x.title + ' ' + x.id).toLowerCase().indexOf(q) !== -1);
-    rows.sort((a, b) => b.spent - a.spent);
+    subSortRows(rows, TB_MET, tbSub.anuncios, x => x.title);
     return { sel, rows, loading, err };
   }
   function tbTableAnuncios(){
@@ -3564,7 +3574,7 @@
     if (T.loading && !T.rows.length) return '<div class="empty-state">' + (T.err || 'Carregando anúncios…') + '</div>';
     if (!T.rows.length) return '<div class="empty-state">Nenhum anúncio ' + (T.sel.length === 1 ? 'nesta campanha' : 'nessas campanhas') + '.</div>';
     const rows = T.rows;
-    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (rows.every(x => tbSel.items.has(tbItemKey(x))) ? ' checked' : '') + '></th><th>Liga</th><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th>' + tbMetHead() + '</tr></thead><tbody>' + rows.map(x => {
+    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (rows.every(x => tbSel.items.has(tbItemKey(x))) ? ' checked' : '') + '></th><th>Liga</th>' + subSortName('Anúncio', tbSub.anuncios, 'data-tbs2') + '<th style="text-align:left;">Aprovação</th>' + tbMetHead() + '</tr></thead><tbody>' + rows.map(x => {
       const ap = x.approval === 'REJECTED' ? tbChip('Recusado', 'warn') + tbReasonLine(x.rejectReason, true) : x.approval === 'PENDING' ? tbChip('Em análise', '') : !x.active ? tbChip('Pausado', '') : x.approval === 'APPROVED' ? tbChip('Aprovado', 'act') : '–';
       const sk = tbItemKey(x), isSel = tbSel.items.has(sk);
       return '<tr class="' + (x.active ? '' : 'is-off') + (isSel ? ' is-sel' : '') + '"><td class="c"><input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '></td><td>' + tbSwitch('item', ' data-acc="' + ccEsc(x.account) + '" data-camp="' + ccEsc(x.campaign) + '" data-id="' + ccEsc(x.id) + '" data-name="' + ccEsc(x.title) + '"', x.active) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.thumbnail ? '<img class="ct-prev" src="' + ccEsc(x.thumbnail) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:zoom-in;">' : '') + '<div style="min-width:0;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.title) + '</b></span>' + mgCopyBtn(x.title) + '</span><div class="ctable-sub">ID ' + ccEsc(x.id) + (T.sel.length > 1 ? ' · ' + ccEsc(x._camp) : '') + '</div></div></div></td><td style="text-align:left;">' + ap + '</td>' + tbMetCells(x) + '</tr>';
@@ -3574,16 +3584,17 @@
   function tbSiteRows(d){
     const sel = tbSelCamps(d); let rows = [], loading = false, err = '', idsLoading = false, idsErr = '', note = '';
     // the numbers come first (quick answer); the Liga switches arrive with the full answer
-    if (sel.length) sel.forEach(c => { const full = tbGet('sites', tbSiteParams(c)); let x = full; if (!x.data) { const qx = tbGet('sites', tbSiteParams(c, true)); if (qx.data) { x = qx; if (full.error) idsErr = full.error; else idsLoading = true; } } if (!x.data) { loading = true; if (x.error) err = x.error; return; } if (x.data.note) note = x.data.note; x.data.sites.forEach(t => rows.push(Object.assign({}, t, { campaign: c.id, _camp: sel.length > 1 ? c.name : '' }))); });
-    else { const params = {}; if (tbAcct) params.account = tbAcct; const x = tbGet('sites', params); if (!x.data) { loading = true; err = x.error || ''; } else rows = x.data.sites.slice(); }
+    const read = (base, tag) => { const full = tbGet('sites', base); let x = full; if (!x.data) { const qx = tbGet('sites', Object.assign({}, base, { fast: 1 })); if (qx.data) { x = qx; if (full.error) idsErr = full.error; else idsLoading = true; } } if (!x.data) { loading = true; if (x.error) err = x.error; return; } if (x.data.note) note = x.data.note; x.data.sites.forEach(t => rows.push(Object.assign({}, t, tag))); };
+    if (sel.length) sel.forEach(c => read({ account: c.account, campaign: c.id }, { campaign: c.id, _camp: sel.length > 1 ? c.name : '' }));
+    else read(tbAcct ? { account: tbAcct } : {}, { campaign: '' }); // no campaign picked: the whole account
     const q = tbSearch.trim().toLowerCase(); rows = rows.filter(x => !q || (x.site + ' ' + (x.key || '') + ' ' + x.siteId).toLowerCase().indexOf(q) !== -1);
-    if (sel.length > 1) rows.sort((a, b) => b.spent - a.spent);
+    subSortRows(rows, TB_MET, tbSub.sites, x => x.site);
     return { sel, rows, loading, err, idsLoading, idsErr, note };
   }
   // sites come 50 per page (already ordered by spend); back to page 1 when the campaign selection or the search changes
   let tbSitePg = 0, tbSiteSig = '';
   function tbSitePages(S){ return Math.max(1, Math.ceil(S.rows.length / MG_PG)); }
-  function tbSitePage(S){ const sig = S.sel.map(c => c.account + c.id).join(',') + '|' + tbSearch + '|' + tbAcct; if (sig !== tbSiteSig) { tbSiteSig = sig; tbSitePg = 0; } tbSitePg = Math.min(Math.max(0, tbSitePg), tbSitePages(S) - 1); return S.rows.slice(tbSitePg * MG_PG, tbSitePg * MG_PG + MG_PG); }
+  function tbSitePage(S){ const sig = S.sel.map(c => c.account + c.id).join(',') + '|' + tbSearch + '|' + tbAcct + '|' + tbSub.sites.key + tbSub.sites.dir; if (sig !== tbSiteSig) { tbSiteSig = sig; tbSitePg = 0; } tbSitePg = Math.min(Math.max(0, tbSitePg), tbSitePages(S) - 1); return S.rows.slice(tbSitePg * MG_PG, tbSitePg * MG_PG + MG_PG); }
   function tbPager(S){
     const n = tbSitePages(S); if (n < 2) return '';
     const b = (act, label, dis) => '<button type="button" class="select-all-btn" data-tb-pg="' + act + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
@@ -3593,20 +3604,30 @@
     const ov = tbGet('overview'); if (!ov.data) return '';
     const S = tbSiteRows(ov.data), rows = S.rows, page = tbSitePage(S);
     const withCamp = S.sel.length > 0, ok = page.filter(x => x.sourceId != null);
-    const campPick = !withCamp ? '<select class="camp-search" data-tb-pickcamp title="Escolher a campanha" style="margin:0 0 10px;max-width:420px;"><option value="">Escolher campanha para ligar/bloquear sites…</option>' + tbAllCamps(ov.data).slice().sort((x, y) => y.spent - x.spent).map(c => '<option value="' + ccEsc(tbKey(c.account, c.id)) + '">' + ccEsc(c.name) + ' · ' + fmtUSD(c.spent) + '</option>').join('') + '</select>' : '';
-    const hint = campPick + (!withCamp ? '<p class="dre-intro" style="margin:0 0 8px;">Para ligar ou bloquear sites, marque uma campanha na aba Campanhas (ou clique no nome dela): o bloqueio daqui vale por campanha. Para bloquear na conta inteira, use Regras → Regras de sites.</p>' : '');
+    // no campaign picked: the switch acts on the whole account; with one picked, only inside it
+    const hint = !withCamp ? '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;"><span class="dre-intro" style="margin:0;padding:0;">Sem campanha escolhida, a chave <b>Liga</b> bloqueia o site na <b>conta inteira</b> (todas as campanhas). Para bloquear só numa campanha:</span><select class="camp-search" data-tb-pickcamp title="Escolher a campanha" style="margin:0;min-width:260px;max-width:420px;"><option value="">escolher a campanha…</option>' + tbAllCamps(ov.data).slice().sort((x, y) => y.spent - x.spent).map(c => '<option value="' + ccEsc(tbKey(c.account, c.id)) + '">' + ccEsc(c.name) + ' · ' + fmtUSD(c.spent) + '</option>').join('') + '</select></div>' : '';
     if (S.loading && !rows.length) return hint + '<div class="empty-state">' + (S.err || 'Carregando sites…') + '</div>';
     if (!rows.length) return hint + '<div class="empty-state">Nenhum site com dados nesse período' + (withCamp ? ' para ' + (S.sel.length === 1 ? 'esta campanha' : 'essas campanhas') : '') + '.</div>';
-    return hint + tbPager(S) + '<div class="table-scroll"><table class="ctable"><thead><tr>' + (withCamp ? '<th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (ok.length && ok.every(x => tbSel.sites.has(tbSiteKey(x))) ? ' checked' : '') + '></th><th>Liga</th>' : '') + '<th style="text-align:left;">Site</th><th style="text-align:left;">Conta</th>' + tbMetHead() + '</tr></thead><tbody>' + page.map(x => {
+    return hint + '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (ok.length && ok.every(x => tbSel.sites.has(tbSiteKey(x))) ? ' checked' : '') + '></th><th title="' + (withCamp ? 'Liga ou bloqueia o site nesta campanha' : 'Liga ou bloqueia o site na conta inteira') + '">Liga</th>' + subSortName('Site', tbSub.sites, 'data-tbs2') + '<th style="text-align:left;">Conta</th>' + tbMetHead() + '</tr></thead><tbody>' + page.map(x => {
       const sk = x.sourceId != null ? tbSiteKey(x) : '', isSel = sk && tbSel.sites.has(sk);
-      const sw = x.sourceId != null ? '<label class="toggle-switch small"><input type="checkbox" data-tb-site data-acc="' + ccEsc(x.account) + '" data-camp="' + ccEsc(x.campaign) + '" data-key="' + ccEsc(x.key) + '" data-name="' + ccEsc(x.site) + '"' + (x.blocked ? '' : ' checked') + '><span class="toggle-track"></span></label>' : (S.idsLoading ? '<span class="cell-muted" title="Carregando os botões Liga…">…</span>' : S.idsErr || S.note ? '<span class="cell-muted" title="Os botões Liga não carregaram">–</span>' : '<span class="cell-muted" title="Não achei o nome técnico deste site no Taboola, então não dá para mexer aqui">–</span>');
-      return '<tr class="' + (x.blocked ? 'is-off' : '') + (isSel ? ' is-sel' : '') + '">' + (withCamp ? '<td class="c">' + (sk ? '<input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '>' : '') + '</td><td>' + sw + '</td>' : '') + '<td style="text-align:left;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.site) + '</b></span>' + mgCopyBtn(x.site) + '</span><div class="ctable-sub">ID ' + ccEsc(x.siteId) + (x.key ? ' · ' + ccEsc(x.key) : '') + (x._camp ? ' · ' + ccEsc(x._camp) : '') + '</div>' + (x.blockedAccount ? '<div class="ctable-sub">bloqueado na conta inteira</div>' : x.blocked ? '<div class="ctable-sub">bloqueado nesta campanha</div>' : '') + '</td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + tbMetCells(x) + '</tr>';
-    }).join('') + '</tbody>' + tbFoot(rows, (withCamp ? 2 : 0) + 2) + '</table></div>' + tbPager(S) + (S.idsLoading ? '<p class="dre-intro" style="margin:8px 0 0;">Carregando os botões Liga…</p>' : '') + (S.idsErr || S.note ? '<p class="dre-intro" style="margin:8px 0 0;color:var(--bad);">Não consegui carregar os botões Liga: ' + ccEsc(S.idsErr || S.note) + '</p>' : '');
+      const sw = x.sourceId != null ? '<label class="toggle-switch small" title="' + (x.campaign ? 'Nesta campanha' : 'Na conta inteira') + '"><input type="checkbox" data-tb-site data-acc="' + ccEsc(x.account) + '" data-camp="' + ccEsc(x.campaign || '') + '" data-key="' + ccEsc(x.key) + '" data-name="' + ccEsc(x.site) + '"' + (x.blocked ? '' : ' checked') + '><span class="toggle-track"></span></label>' : (S.idsLoading ? '<span class="cell-muted" title="Carregando os botões Liga…">…</span>' : S.idsErr || S.note ? '<span class="cell-muted" title="Os botões Liga não carregaram">–</span>' : '<span class="cell-muted" title="Não achei o nome técnico deste site no Taboola, então não dá para mexer aqui">–</span>');
+      return '<tr class="' + (x.blocked ? 'is-off' : '') + (isSel ? ' is-sel' : '') + '"><td class="c">' + (sk ? '<input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '>' : '') + '</td><td>' + sw + '</td><td style="text-align:left;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.site) + '</b></span>' + mgCopyBtn(x.site) + '</span><div class="ctable-sub">ID ' + ccEsc(x.siteId) + (x.key ? ' · ' + ccEsc(x.key) : '') + (x._camp ? ' · ' + ccEsc(x._camp) : '') + '</div>' + (x.blockedAccount ? '<div class="ctable-sub">bloqueado na conta inteira</div>' : x.blocked ? '<div class="ctable-sub">bloqueado nesta campanha</div>' : '') + '</td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + tbMetCells(x) + '</tr>';
+    }).join('') + '</tbody>' + tbFoot(rows, 4) + '</table></div>' + tbPager(S) + (S.idsLoading ? '<p class="dre-intro" style="margin:8px 0 0;">Carregando os botões Liga…</p>' : '') + (S.idsErr || S.note ? '<p class="dre-intro" style="margin:8px 0 0;color:var(--bad);">Não consegui carregar os botões Liga: ' + ccEsc(S.idsErr || S.note) + '</p>' : '');
   }
   function tbBody(ov){ return tbTab === 'sites' ? tbTableSites() : tbTab === 'anuncios' ? tbTableAnuncios() : tbTableCampanhas(ov.data); }
+  // Anúncios and Sites: click a header to order by that column (kept per tab); shared by the Taboola and MGID tables
+  function subSortArrow(sort, k){ return sort.key === k ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''; }
+  function subSortHead(mets, sort, attr){ return mets.map(m => '<th ' + attr + '="' + m[0] + '" title="Ordenar">' + m[1] + subSortArrow(sort, m[0]) + '</th>').join(''); }
+  function subSortName(label, sort, attr){ return '<th style="text-align:left;" ' + attr + '="name" title="Ordenar">' + label + subSortArrow(sort, 'name') + '</th>'; }
+  function subSortRows(rows, mets, sort, nameOf){
+    const m = mets.find(z => z[0] === sort.key), val = x => { if (sort.key === 'name' || !m) return String(nameOf(x) || '').toLowerCase(); const v = m[2](x); return v == null ? -Infinity : v; };
+    return rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || String(nameOf(a) || '').localeCompare(String(nameOf(b) || '')); });
+  }
+  function subSortPick(sort, k){ if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = k === 'name' ? 1 : -1; } }
+  const tbSub = { anuncios: { key: 'spent', dir: -1 }, sites: { key: 'spent', dir: -1 } };
   let tbGen = 0; // bumped when the screen must be drawn again even with the same data (an edit box that was cancelled)
-  const tbScrollLeft = el => [...el.querySelectorAll('.table-scroll')].map(x => x.scrollLeft);
-  const tbScrollBack = (el, left) => { el.querySelectorAll('.table-scroll').forEach((x, i) => { if (left[i]) x.scrollLeft = left[i]; }); };
+  const tbScrollLeft = el => [...el.querySelectorAll('.table-scroll')].map(x => [x.scrollLeft, x.scrollTop]);
+  const tbScrollBack = (el, left) => { el.querySelectorAll('.table-scroll').forEach((x, i) => { if (left[i]) { if (left[i][0]) x.scrollLeft = left[i][0]; if (left[i][1]) x.scrollTop = left[i][1]; } }); };
   function tbSetBox(box, ov){ const left = tbScrollLeft(box); box.innerHTML = tbBody(ov); mgDecorate(box, TB_DECOR); tbBind(box); tbScrollBack(box, left); }
   function tbShownRows(){ const ov = tbGet('overview'); if (!ov.data) return []; if (tbTab === 'sites') return tbSitePage(tbSiteRows(ov.data)).filter(x => x.sourceId != null).map(x => ({ key: tbSiteKey(x), o: x })); return tbTab === 'anuncios' ? tbItemRows(ov.data).rows.map(t => ({ key: tbItemKey(t), o: t })) : tbCampRows(ov.data).map(c => ({ key: tbKey(c.account, c.id), o: c })); }
   function tbBulkPaint(){
@@ -3641,11 +3662,11 @@
     bar.querySelectorAll('button,input').forEach(x => { x.disabled = true; });
     let ok = 0; const bad = [];
     if (kind === 2) { // sites: one call per campaign with all its selected sites
-      const groups = {}; rows.forEach(r => { const g = r.account + '|' + r.campaign; (groups[g] = groups[g] || { account: r.account, campaign: r.campaign, keys: [] }).keys.push(r.key); });
+      const groups = {}; rows.forEach(r => { const g = r.account + '|' + r.campaign; (groups[g] = groups[g] || { account: r.account, campaign: r.campaign, keys: [] }).keys.push(r.key); }); // r.key = the site's technical name
       const gl = Object.values(groups);
       for (let i = 0; i < gl.length; i++) {
         msg.textContent = 'Aplicando ' + (i + 1) + '/' + gl.length + '…';
-        try { await tbPost('site-block', { account: gl[i].account, campaignId: gl[i].campaign, sites: gl[i].keys, blocked: status === 'OFF' }); ok += gl[i].keys.length; }
+        try { await tbPost(gl[i].campaign ? 'site-block' : 'site-block-account', gl[i].campaign ? { account: gl[i].account, campaignId: gl[i].campaign, sites: gl[i].keys, blocked: status === 'OFF' } : { account: gl[i].account, sites: gl[i].keys, blocked: status === 'OFF' }); ok += gl[i].keys.length; }
         catch (e) { bad.push(e.message); }
       }
     } else for (let i = 0; i < rows.length; i++) {
@@ -3680,7 +3701,7 @@
     const note = tbFresh(d).replace('</p>', (d.eventSplit ? ' Checkout vem do relatório por hora do Taboola: hoje pode estar algumas horas atrás do gasto.' : ' Checkout aparece quando a conta tem o evento de início de checkout no pixel do Taboola.') + '</p>');
     return warn + '<div class="ct-toolbar" style="padding:0 0 12px;"><input type="text" class="camp-search ct-search" data-tb-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(tbSearch) + '"><div data-tb-drp-slot></div>' +
       (isC ? '<label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" data-tb-spent' + (tbSpentOnly ? ' checked' : '') + '> Só com gasto</label>' + stSel : '') + accSel + (isC ? niSel + colsBtn : '') + '</div>' +
-      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (tbTab === t[0] ? ' active' : '') + '" data-tb-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + tbCampRows(d).length + '</span>' : '') + '</button>').join('') + '</div>' + campChip + '<div class="ct-bulk" id="tbBulk" hidden></div></div><div id="tbTableBox">' + tbBody(ov) + '</div><div class="cell-muted" id="tbMsg" style="margin-top:8px;font-size:12.5px;' + (said && said.bad ? 'color:var(--bad);' : '') + '">' + ccEsc(said ? said.t : '') + '</div>' + note;
+      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (tbTab === t[0] ? ' active' : '') + '" data-tb-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + tbCampRows(d).length + '</span>' : '') + '</button>').join('') + '</div>' + campChip + '<div class="ct-bulk" id="tbBulk" hidden></div></div><div class="cell-muted" id="tbMsg" style="margin:0 0 8px;font-size:12.5px;' + (said && said.bad ? 'color:var(--bad);' : '') + '">' + ccEsc(said ? said.t : '') + '</div><div id="tbTableBox">' + tbBody(ov) + '</div><div class="tb-foot-note" title="' + ccEsc(note.replace(/<[^>]+>/g, '')) + '">' + note + '</div>';
   }
   function tbHtml(mode){
     const ov = tbGet('overview');
@@ -3716,6 +3737,9 @@
       tbSort = tbSort.key === k ? { key: k, dir: -tbSort.dir } : { key: k, dir: k === 'name' || k === 'account' ? 1 : -1 };
       const box = document.getElementById('tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov);
     }));
+    root.querySelectorAll('[data-tbs2]').forEach(h => h.addEventListener('click', () => { if (Date.now() - tbLastDrag < 300) return; subSortPick(tbSub[tbTab] || tbSub.sites, h.dataset.tbs2); tbSitePg = 0; renderSourcePanels(); }));
+    root.querySelectorAll('[data-tb-pg]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.tbPg, ov = tbGet('overview'), n = ov.data ? tbSitePages(tbSiteRows(ov.data)) : 1; tbSitePg = a === 'first' ? 0 : a === 'last' ? n - 1 : a === 'next' ? tbSitePg + 1 : tbSitePg - 1; const sc = document.querySelector('#tbTableBox .table-scroll'); if (sc) sc.scrollTop = 0; renderSourcePanels(); }));
+    root.querySelectorAll('[data-tb-pickcamp]').forEach(pc => pc.addEventListener('change', () => { if (!pc.value) return; pc.blur(); tbSel.campaigns = new Set([pc.value]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; renderSourcePanels(); }));
     root.querySelectorAll('[data-tb-go]').forEach(b => b.addEventListener('click', () => { tbSel.campaigns = new Set([tbKey(b.dataset.acc, b.dataset.id)]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; tbTab = b.dataset.tbGo; savePref('tbTab', tbTab); renderSourcePanels(); }));
     const busy = (x, on) => { const t = x.closest('.toggle-switch'); if (t) { if (on) t.setAttribute('data-busy', '1'); else t.removeAttribute('data-busy'); } };
     root.querySelectorAll('[data-tb-toggle]').forEach(x => x.addEventListener('change', () => {
@@ -3728,7 +3752,7 @@
     }));
     root.querySelectorAll('[data-tb-site]').forEach(x => x.addEventListener('change', () => {
       const on = x.checked; busy(x, true);
-      tbPost('site-block', { account: x.dataset.acc, campaignId: x.dataset.camp, sites: [x.dataset.key], blocked: !on, name: x.dataset.name })
+      tbPost(x.dataset.camp ? 'site-block' : 'site-block-account', x.dataset.camp ? { account: x.dataset.acc, campaignId: x.dataset.camp, sites: [x.dataset.key], blocked: !on, name: x.dataset.name } : { account: x.dataset.acc, sites: [x.dataset.key], blocked: !on, name: x.dataset.name })
         .then(() => { msg(''); tbAfterWrite(); })
         .catch(e => { x.checked = !on; msg('Não consegui ' + (on ? 'liberar' : 'bloquear') + ' "' + x.dataset.name + '". ' + e.message, true); })
         .finally(() => busy(x, false));
@@ -3751,14 +3775,13 @@
     if (mode !== 'dash' && el.contains(document.activeElement) && document.activeElement.matches('input:not(:disabled):not([type=checkbox]), select')) return; // never redraw while a value is being typed
     el.classList.remove('empty-state'); el.classList.add('tb-root');
     const html = tbHtml(mode), sig = mode + '|' + tbGen + '|' + (mode === 'dash' ? period : tbPerRange().join('~')) + '|' + html;
+    if (mode !== 'dash') { const hd = document.getElementById('campOtherHead'), ov0 = tbGet('overview'); if (hd) hd.textContent = ov0.data ? tbHeadText(ov0.data) : 'Campanhas — Taboola'; } // the caller resets the title on every pass
     if (el._tbSig === sig && el.firstChild) return; // nothing changed: leave the screen alone (a redraw would stop a scroll halfway)
     const left = tbScrollLeft(el);
     el._tbSig = sig; el.innerHTML = html; tbScrollBack(el, left);
     el.querySelectorAll('[data-tb-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.tbPeriod; savePref('period', period); renderAll(); }));
     if (mode === 'dash') return;
     el.querySelectorAll('[data-tb-tab]').forEach(b => b.addEventListener('click', () => { tbTab = b.dataset.tbTab; tbSearch = ''; tbLastCheck = null; savePref('tbTab', tbTab); renderSourcePanels(); }));
-    el.querySelectorAll('[data-tb-pg]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.tbPg, ov = tbGet('overview'), n = ov.data ? tbSitePages(tbSiteRows(ov.data)) : 1; tbSitePg = a === 'first' ? 0 : a === 'last' ? n - 1 : a === 'next' ? tbSitePg + 1 : tbSitePg - 1; renderSourcePanels(); }));
-    const pc = el.querySelector('[data-tb-pickcamp]'); if (pc) pc.addEventListener('change', () => { if (!pc.value) return; pc.blur(); tbSel.campaigns = new Set([pc.value]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; renderSourcePanels(); });
     const clr = el.querySelector('[data-tb-clear]'); if (clr) clr.addEventListener('click', () => { tbSel.campaigns = new Set(); tbSel.items = new Set(); tbSel.sites = new Set(); renderSourcePanels(); });
     const sel = el.querySelector('[data-tb-acct]'); if (sel) sel.addEventListener('change', () => { tbAcct = sel.value; sel.blur(); renderSourcePanels(); });
     const slot = el.querySelector('[data-tb-drp-slot]'); if (slot) { slot.appendChild(tbDrpHost); drp(tbDrpHost, { presets: mgPresets(), value: tbDrpValue, pick: tbDrpPick }); }
@@ -3770,7 +3793,6 @@
       cb.addEventListener('click', (e) => { e.stopPropagation(); cp.hidden = !cp.hidden; if (!cp.hidden) { const r = cb.getBoundingClientRect(), w = Math.min(300, window.innerWidth * 0.9); cp.style.top = Math.round(r.bottom + 6) + 'px'; cp.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px'; } });
       cp.addEventListener('change', (e) => { const k = e.target.dataset.tbCol; if (!k) return; tbColsOff = tbColsOff.filter(x => x !== k); if (!e.target.checked) tbColsOff.push(k); savePref('tbColsOff', JSON.stringify(tbColsOff)); const box = el.querySelector('#tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov); });
     }
-    const hd = document.getElementById('campOtherHead'), ov0 = tbGet('overview'); if (hd) hd.textContent = ov0.data ? tbHeadText(ov0.data) : 'Campanhas — Taboola';
     const inp = el.querySelector('[data-tb-search]');
     if (inp) inp.addEventListener('input', () => { tbSearch = inp.value; const box = el.querySelector('#tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov); });
     tbBind(el); mgDecorate(el, TB_DECOR); tbScrollBack(el, left); tbBulkPaint();
@@ -3932,6 +3954,7 @@
     const sel = mgSelCamps(d), q = mgSearch.trim().toLowerCase(); let rows = [], loading = false, err = '';
     sel.forEach(c => { const x = mgGet('teasers', { connection: c.connection, campaign: c.id }); if (!x.data) { loading = true; if (x.error) err = x.error; return; } x.data.teasers.forEach(t => rows.push(Object.assign({}, t, { _camp: c.name }))); });
     if (q) rows = rows.filter(x => x.title.toLowerCase().indexOf(q) !== -1);
+    subSortRows(rows, MG_MET, mgSub.anuncios, x => x.title);
     return { sel, rows, loading, err };
   }
   function mgSiteRows(d){
@@ -3940,13 +3963,14 @@
     if (sel.length) sel.forEach(c => { const full = mgGet('sites', { connection: c.connection, campaign: c.id }); let x = full; if (!x.data) { const qx = mgGet('sites', { connection: c.connection, campaign: c.id, fast: 1 }); if (qx.data) { x = qx; if (full.error) idsErr = full.error; else idsLoading = true; } } if (!x.data) { loading = true; if (x.error) err = x.error; return; } if (x.data.note) note = x.data.note; if (x.data.filterType === 'only') onlyMode = true; x.data.sites.forEach(t => rows.push(Object.assign({}, t, { _camp: sel.length > 1 ? c.name : '', _noRev: d.revenueSource === 'redtrack' }))); });
     else { const params = {}; if (mgConn) params.connection = mgConn; const x = mgGet('sites', params); if (!x.data) { loading = true; err = x.error || ''; } else rows = x.data.sites.map(t => Object.assign({}, t, { _noRev: d.revenueSource === 'redtrack' })); }
     const q = mgSearch.trim().toLowerCase(); rows = rows.filter(x => !q || x.site.toLowerCase().indexOf(q) !== -1);
+    subSortRows(rows, MG_MET, mgSub.sites, x => x.site);
     return { sel, rows, loading, err, onlyMode, idsLoading, idsErr, note };
   }
   const mgSiteKey = x => x.connection + '|' + x.campaign + '|' + x.sourceId;
   // sites come 50 per page (already ordered by spend); back to page 1 when the campaign selection or the search changes
   const MG_PG = 50; let mgSitePg = 0, mgSiteSig = '';
   function mgSitePages(S){ return Math.max(1, Math.ceil(S.rows.length / MG_PG)); }
-  function mgSitePage(S){ const sig = S.sel.map(c => c.connection + c.id).join(',') + '|' + mgSearch; if (sig !== mgSiteSig) { mgSiteSig = sig; mgSitePg = 0; } mgSitePg = Math.min(Math.max(0, mgSitePg), mgSitePages(S) - 1); return S.rows.slice(mgSitePg * MG_PG, mgSitePg * MG_PG + MG_PG); }
+  function mgSitePage(S){ const sig = S.sel.map(c => c.connection + c.id).join(',') + '|' + mgSearch + '|' + mgSub.sites.key + mgSub.sites.dir; if (sig !== mgSiteSig) { mgSiteSig = sig; mgSitePg = 0; } mgSitePg = Math.min(Math.max(0, mgSitePg), mgSitePages(S) - 1); return S.rows.slice(mgSitePg * MG_PG, mgSitePg * MG_PG + MG_PG); }
   function mgPager(S){
     const n = mgSitePages(S); if (n < 2) return '';
     const b = (act, label, dis) => '<button type="button" class="select-all-btn" data-mg-pg="' + act + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
@@ -4065,7 +4089,8 @@
   const mgMetVal = (k, x) => { const m = MG_MET.find(z => z[0] === k); return m ? m[2](x) : null; };
   function mgMetTd(m, x){ const v = m[2](x); const col = m[0] === 'lucro' ? ' style="color:var(--' + (v > 0 ? 'good' : v < 0 ? 'bad' : 'ink') + ');"' : ''; return '<td class="r num"' + col + '>' + (v == null ? '<span class="cell-muted">–</span>' : m[3](v)) + '</td>'; }
   const mgMetOn = () => MG_MET.filter(m => mgColsOff.indexOf(m[0]) === -1);
-  const mgMetHead = () => mgMetOn().map(m => '<th>' + m[1] + '</th>').join('');
+  const mgSub = { anuncios: { key: 'spent', dir: -1 }, sites: { key: 'spent', dir: -1 } };
+  const mgMetHead = () => subSortHead(mgMetOn(), mgSub[mgTab] || mgSub.sites, 'data-mgs2');
   const mgMetCells = x => mgMetOn().map(m => mgMetTd(m, x)).join('');
   function mgSum(list){ const t = tbSum(list); t.ic = list.reduce((a, x) => a + (x.ic || 0), 0); t._noRev = list.some(x => x._noRev); return t; }
   let mgColsOff = (() => { try { return JSON.parse(loadPref('mgColsOff', '[]')) || []; } catch (e) { return []; } })();
@@ -4190,7 +4215,7 @@
     const withCamp = S.sel.length > 0, ok = page.filter(x => x.sourceId != null);
     const campPick = !withCamp ? '<select class="camp-search" data-mg-pickcamp title="Escolher a campanha" style="margin:0 0 10px;max-width:420px;"><option value="">Escolher campanha para ligar/bloquear sites…</option>' + mgAllCamps(ov.data).slice().sort((x, y) => y.spent - x.spent).map(c => '<option value="' + ccEsc(mgKey(c.connection, c.id)) + '">' + ccEsc(c.name) + ' · ' + fmtUSD(c.spent) + '</option>').join('') + '</select>' : '';
     const hint = campPick + (!withCamp ? '<p class="dre-intro" style="margin:0 0 8px;">Para ligar ou bloquear sites, marque uma campanha na aba Campanhas (ou clique no nome dela): o bloqueio vale por campanha.</p>' : S.onlyMode ? '<p class="dre-intro" style="margin:0 0 8px;">Esta campanha usa a lista “só estes sites”: ligado = está na lista; bloquear tira da lista.</p>' : '');
-    return hint + mgPager(S) + '<div class="table-scroll"><table class="ctable"><thead><tr>' + (withCamp ? '<th data-mgk="sel" class="c"><input type="checkbox" data-mg-all title="Marcar todos"' + (ok.length && ok.every(x => mgSel.sites.has(mgSiteKey(x))) ? ' checked' : '') + '></th><th>Liga</th>' : '') + '<th style="text-align:left;">Site / fonte</th><th style="text-align:left;">Conta</th>' + mgMetHead() + '</tr></thead><tbody>' + page.map(x => {
+    return hint + '<div class="table-scroll"><table class="ctable"><thead><tr>' + (withCamp ? '<th data-mgk="sel" class="c"><input type="checkbox" data-mg-all title="Marcar todos"' + (ok.length && ok.every(x => mgSel.sites.has(mgSiteKey(x))) ? ' checked' : '') + '></th><th>Liga</th>' : '') + subSortName('Site / fonte', mgSub.sites, 'data-mgs2') + '<th style="text-align:left;">Conta</th>' + mgMetHead() + '</tr></thead><tbody>' + page.map(x => {
       const sk = x.sourceId != null ? mgSiteKey(x) : '', isSel = sk && mgSel.sites.has(sk);
       const sw = x.sourceId != null ? '<label class="toggle-switch small"><input type="checkbox" data-mg-site data-conn="' + ccEsc(x.connection) + '" data-camp="' + ccEsc(x.campaign) + '" data-sid="' + x.sourceId + '"' + (x.blocked ? '' : ' checked') + '><span class="toggle-track"></span></label>' : (S.idsLoading ? '<span class="cell-muted" title="Carregando os botões Liga…">…</span>' : S.idsErr || S.note ? '<span class="cell-muted" title="Os botões Liga não carregaram">–</span>' : '<span class="cell-muted" title="Não achei o código deste site no MGID, então não dá para mexer aqui">–</span>');
       return '<tr class="' + (x.blocked ? 'is-off' : '') + (isSel ? ' is-sel' : '') + '">' + (withCamp ? '<td class="c">' + (sk ? '<input type="checkbox" data-mg-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '>' : '') + '</td><td>' + sw + '</td>' : '') + '<td style="text-align:left;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.site) + '</b></span>' + mgCopyBtn(x.site) + '</span>' + (x._camp ? '<div class="ctable-sub">' + ccEsc(x._camp) + '</div>' : '') + (x.blocked ? '<div class="ctable-sub">bloqueado nesta campanha</div>' : '') + '</td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + mgMetCells(x) + '</tr>';
@@ -4203,7 +4228,7 @@
     if (T.loading && !T.rows.length) return '<div class="empty-state">' + (T.err || 'Carregando anúncios…') + '</div>';
     if (!T.rows.length) return '<div class="empty-state">Nenhum anúncio ' + (T.sel.length === 1 ? 'nesta campanha' : 'nessas campanhas') + '.</div>';
     const rows = T.rows;
-    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-mg-all title="Marcar todos"' + (rows.every(x => mgSel.teasers.has(mgKey(x.connection, x.id))) ? ' checked' : '') + '></th><th>Liga</th><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th><th>Lance (CPC)</th>' + mgMetHead() + '</tr></thead><tbody>' + rows.map(x => {
+    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-mg-all title="Marcar todos"' + (rows.every(x => mgSel.teasers.has(mgKey(x.connection, x.id))) ? ' checked' : '') + '></th><th>Liga</th>' + subSortName('Anúncio', mgSub.anuncios, 'data-mgs2') + '<th style="text-align:left;">Aprovação</th><th>Lance (CPC)</th>' + mgMetHead() + '</tr></thead><tbody>' + rows.map(x => {
       const ap = x.rejected ? tbChip('Recusado', 'warn') + (x.rejectReason ? '<div class="rule-line cell-muted">' + ccEsc(x.rejectReason) + '</div>' : '') : x.moderation ? tbChip('Em análise', '') : x.blocked ? tbChip('Pausado', '') : tbChip('Aprovado', 'act');
       const sk = mgKey(x.connection, x.id), isSel = mgSel.teasers.has(sk);
       return '<tr class="' + (x.blocked ? 'is-off' : '') + (isSel ? ' is-sel' : '') + '"><td class="c"><input type="checkbox" data-mg-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '></td><td>' + mgSwitch('teaser', x.connection, x.id, !x.blocked) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.image ? '<img class="ct-prev" src="' + ccEsc(x.image) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:zoom-in;">' : '') + '<div><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.title) + '</b></span>' + mgCopyBtn(x.title) + '</span><div class="ctable-sub">ID ' + ccEsc(x.id) + (T.sel.length > 1 ? ' · ' + ccEsc(x._camp) : '') + '</div></div></div></td><td style="text-align:left;">' + ap + '</td><td class="num">' + mgEditCell('cpc', x.connection, x.id, MG_CPC(x.price)) + '</td>' + mgMetCells(x) + '</tr>';
@@ -4254,6 +4279,7 @@
       const done = () => { b.classList.add('done'); b.innerHTML = CT_DONE_ICON; setTimeout(() => { b.classList.remove('done'); b.innerHTML = CT_COPY_ICON; }, 1400); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => uiPrompt('Copie o nome:', txt)); else uiPrompt('Copie o nome:', txt);
     }));
+    root.querySelectorAll('[data-mgs2]').forEach(h => h.addEventListener('click', () => { if (Date.now() - mgLastDrag < 300) return; subSortPick(mgSub[mgTab] || mgSub.sites, h.dataset.mgs2); mgSitePg = 0; renderSourcePanels(); }));
     root.querySelectorAll('[data-mgs]').forEach(h => h.addEventListener('click', () => {
       if (Date.now() - mgLastDrag < 300) return; const k = h.dataset.mgs;
       mgSort = mgSort.key === k ? { key: k, dir: -mgSort.dir } : { key: k, dir: k === 'name' || k === 'account' ? 1 : -1 };
@@ -7864,8 +7890,11 @@
     window.addEventListener('blur', () => { ctHandDown = 0; });
     document.addEventListener('scroll', (e) => { if (inTable(e.target) && !ctKeepingScroll) ctLastScroll = Date.now(); }, true);
   })();
-  // NewsBreak's list only: the analysis of one campaign and the other sources keep the normal page scroll
-  function ctFixedLayout(){ document.getElementById('mainContent').classList.toggle('ct-fixed', view === 'campanhas' && campSource === 'newsbreak' && !document.getElementById('campNbPanel').hidden); }
+  // the list of a source that has the table (NewsBreak, Taboola, MGID): the analysis of one campaign and the other sources keep the normal page scroll
+  function ctFixedLayout(){
+    const nb = campSource === 'newsbreak' && !document.getElementById('campNbPanel').hidden, other = (campSource === 'taboola' && tbReady()) || (campSource === 'mgid' && mgReady());
+    document.getElementById('mainContent').classList.toggle('ct-fixed', view === 'campanhas' && (nb || other));
+  }
   function renderCampanhas(){
     if (ctHandBusy()) { clearTimeout(ctDeferred); ctDeferred = setTimeout(renderCampanhas, 400); return; }
     renderCampSourcePills();
