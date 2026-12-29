@@ -1952,6 +1952,7 @@ function tbCampaign(c, acct) {
     bidType: c.bid_type || c.bid_strategy || null, bid: c.cpc != null ? tbNum(c.cpc) : null,
     dailyCap: c.daily_cap != null ? tbNum(c.daily_cap) : null, spendingLimit: c.spending_limit != null ? tbNum(c.spending_limit) : null, spendingModel: c.spending_limit_model || null,
     startDate: c.start_date || null, country: Array.isArray(c.country_targeting && c.country_targeting.value) ? c.country_targeting.value : null, branding: c.branding_text || null,
+    bidStrategy: c.bid_strategy || null, objective: c.marketing_objective || null, delivery: c.daily_ad_delivery_model || null, trackingCode: c.tracking_code || null, endDate: c.end_date || null,
   };
 }
 
