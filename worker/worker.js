@@ -5274,6 +5274,12 @@ async function handleRequest(request, env) {
       const q = String(url.searchParams.get("q") || "").toLowerCase().slice(0, 40);
       const has = (x) => !q || String(x || "").toLowerCase().includes(q);
       try {
+        if (what === "groups") {
+          const gid = url.searchParams.get("group") || "";
+          const list = await taboolaFetch(env, adv.conn, `/api/1.0/${encodeURIComponent(adv.id)}/campaigns_group`);
+          const one = gid ? await taboolaFetch(env, adv.conn, `/api/1.0/${encodeURIComponent(adv.id)}/campaigns_group/${encodeURIComponent(gid)}`) : null;
+          return json({ list: (list && list.results) || list, group: one }, 200, origin);
+        }
         if (what === "publishers") {
           const j = await taboolaFetch(env, adv.conn, `/api/1.0/${encodeURIComponent(adv.id)}/allowed-publishers/`);
           const all = (j && j.results) || [], hit = all.filter((p) => has(p.name) || has(p.account_id));
