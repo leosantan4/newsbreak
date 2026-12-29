@@ -2037,6 +2037,7 @@
   .integ-conn .integ-res{display:block; margin-top:4px;}
   @media (max-width:720px){ .integ-row.integ-conn{flex-direction:column; align-items:stretch;} .integ-conn .integ-actions{margin-left:0;} }
   .tb-bar{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;}
+  #tbTableBox td.c, #tbTableBox th.c, #mgTableBox td.c, #mgTableBox th.c{text-overflow:clip;} /* the tick column: no "…" beside the box */
   .tb-bar select, .tb-bar input{padding:7px 10px; font-size:13px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink); font-family:inherit; min-width:0;}
   .tb-bar input{flex:1 1 160px; max-width:280px;}
   .tb-x{border:0; background:none; color:inherit; cursor:pointer; font:inherit; padding:0 0 0 4px;}
@@ -3399,7 +3400,7 @@
   const tbCache = {};
   const TB_STATUS = { RUNNING: ['Ativa', 'act'], PAUSED: ['Pausada', ''], PENDING_APPROVAL: ['Em análise', 'warn'], REJECTED: ['Recusada', 'warn'], DEPLETED: ['Orçamento esgotado', 'warn'], DEPLETED_MONTHLY: ['Esgotada no mês', 'warn'], PENDING_START_DATE: ['Agendada', ''], EXPIRED: ['Expirada', ''], FROZEN: ['Congelada', 'warn'], CRAWLING: ['Lendo imagem', ''] };
   function tbReady(){ return campSource === 'taboola' && taboolaState.configured && taboolaState.ok; }
-  function tbRange(){ const d = periodDates(period); return [d[0], d[d.length - 1]]; }
+  function tbRange(){ if (view === 'campanhas' && campSource === 'taboola') return tbPerRange(); const d = periodDates(period); return [d[0], d[d.length - 1]]; }
   function tbGet(kind, params){
     const r = tbRange(), q = new URLSearchParams(Object.assign({ from: r[0], to: r[1] }, params || {}));
     const key = kind + '?' + q.toString();
@@ -3410,7 +3411,7 @@
         .then(x => x.json().then(j => { if (!x.ok || j.error) throw new Error(j.error || 'falhou'); return j; }))
         .then(j => { c.data = j; c.error = null; c.at = Date.now(); })
         .catch(e => { c.error = friendlyError(e.message); c.at = Date.now(); })
-        .finally(() => { c.loading = false; if (!document.activeElement || !document.activeElement.matches('.tb-root input, .tb-root select')) renderSourcePanels(); });
+        .finally(() => { c.loading = false; if (c.again) { c.again = false; c.at = 0; } if (!document.activeElement || !document.activeElement.matches('.tb-root input, .tb-root select')) renderSourcePanels(); });
     }
     return c;
   }
@@ -3439,91 +3440,338 @@
     return '<p class="dre-intro tb-fresh">' + (m ? 'Dados do Taboola atualizados até <b>' + m[1] + '</b> (horário de Brasília). O Taboola atualiza por hora e pode corrigir números depois.' : 'O Taboola atualiza os números por hora e pode corrigi-los depois.') + sales + '</p>';
   }
   function tbPeriodTabs(){ return '<div class="tabs period">' + PERIODS.map(p => '<button type="button" class="tab small' + (period === p.key ? ' active' : '') + '" data-tb-period="' + p.key + '">' + p.label + '</button>').join('') + '</div>'; }
-  // pause / activate sits right beside the state, so it is reachable without scrolling the table sideways
-  function tbToggleBtn(c){
-    if (['TERMINATED', 'EXPIRED', 'REJECTED'].indexOf(c.status) !== -1) return '';
-    const on = tbIsOn(c);
-    return '<button type="button" class="pill small' + (on ? '' : ' active') + '" data-tb-toggle data-on="' + (on ? 1 : 0) + '" data-acc="' + ccEsc(c.account) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '" title="' + (on ? 'Pausa a campanha no Taboola' : 'Liga a campanha no Taboola: ela volta a gastar') + '">' + (on ? 'Pausar' : 'Ativar') + '</button>';
+  // ---------- Taboola: Campanhas in the same mould as the NewsBreak tab (and the MGID one): one calendar, "Só com gasto", status, account, niche,
+  // column picker, tick + act on many, Liga switch on the row, budget/bid edited in place, sortable + resizable columns, totals ----------
+  let tbPer = { preset: 'today', start: null, end: null }, tbStatusF = 'active', tbSpentOnly = false, tbNicheF = 'all';
+  let tbSort = { key: 'spent', dir: -1 }, tbLastDrag = 0, tbLastCheck = null;
+  const tbSel = { campaigns: new Set(), items: new Set(), sites: new Set() }; let tbBulkPending = null;
+  const tbSelSet = () => tbTab === 'campanhas' ? tbSel.campaigns : tbTab === 'anuncios' ? tbSel.items : tbSel.sites;
+  const tbKey = (acc, id) => acc + '|' + id;
+  const tbItemKey = x => x.account + '|' + x.campaign + '|' + x.id;
+  const tbSiteKey = x => x.account + '|' + x.campaign + '|' + x.siteId;
+  let tbWidths = (() => { try { return JSON.parse(loadPref('tbWidths', '{}')) || {}; } catch (e) { return {}; } })();
+  let tbColsOff = (() => { try { return JSON.parse(loadPref('tbColsOff', '[]')) || []; } catch (e) { return []; } })();
+  const TB_DECOR = { widths: tbWidths, key: th => 'tb:' + tbTab + ':' + mgThLabel(th), save: () => savePref('tbWidths', JSON.stringify(tbWidths)), drag: () => { tbLastDrag = Date.now(); } };
+  function tbPerRange(){ if (tbPer.preset) { const p = mgPresets().find(x => x.key === tbPer.preset); if (p) return p.range; } return [tbPer.start, tbPer.end]; }
+  function tbDrpValue(){ const r = tbPerRange(); return { preset: tbPer.preset, start: r[0], end: r[1] }; }
+  // any day other than today: everything that spent that day (whatever its status now); today: the active ones
+  function tbApplyPeriodDefaults(){ const r = tbPerRange(), t = todayKey(); if (r[0] === t && r[1] === t) { tbStatusF = 'active'; tbSpentOnly = false; } else { tbStatusF = 'all'; tbSpentOnly = true; } }
+  function tbDrpPick(preset, st, en){ tbPer = { preset: preset || null, start: st, end: en }; tbApplyPeriodDefaults(); tbFlush(); renderSourcePanels(); }
+  const tbDrpHost = document.createElement('div');
+  // the same metrics, in the same order, as the NewsBreak tables. Checkout = the pixel's start-checkout event, Conversão = the purchase
+  const TB_MET = [
+    ['spent', 'Gasto', x => x.spent, fmtUSD],
+    ['fat', 'Valor de conversão', x => x.revenue || 0, fmtUSD],
+    ['lucro', 'Lucro', x => (x.revenue || 0) - x.spent, fmtUSD],
+    ['ic', 'Checkout', x => x.ic == null ? null : x.ic, tbInt],
+    ['custoIc', 'Custo por IC', x => x.ic ? x.spent / x.ic : null, fmtUSD],
+    ['conv', 'Conversão', x => x.conversions || 0, tbInt],
+    ['cpa', 'CPA', x => x.conversions ? x.spent / x.conversions : null, fmtUSD],
+    ['clicks', 'Cliques', x => x.clicks, tbInt],
+    ['cpc', 'CPC', x => x.clicks ? x.spent / x.clicks : 0, fmtUSD],
+    ['ctr', 'CTR', x => x.impressions ? x.clicks / x.impressions * 100 : 0, tbPct],
+    ['cpm', 'CPM', x => x.impressions ? x.spent / x.impressions * 1000 : 0, fmtUSD],
+    ['impr', 'Impr.', x => x.impressions, tbInt],
+    ['roas', 'ROAS', x => x.spent ? (x.revenue || 0) / x.spent : null, v => v.toFixed(2) + 'x']
+  ];
+  const TB_COLS = [['status', 'Status'], ['account', 'Conta'], ['budget', 'Orç. diário'], ['bid', 'Lance / CPA']].concat(TB_MET.map(m => [m[0], m[1]]));
+  const tbMetVal = (k, x) => { const m = TB_MET.find(z => z[0] === k); return m ? m[2](x) : null; };
+  function tbMetTd(m, x){ const v = m[2](x); const col = m[0] === 'lucro' ? ' style="color:var(--' + (v > 0 ? 'good' : v < 0 ? 'bad' : 'ink') + ');"' : ''; return '<td class="r num"' + col + '>' + (v == null ? '<span class="cell-muted">–</span>' : m[3](v)) + '</td>'; }
+  const tbMetOn = () => TB_MET.filter(m => tbColsOff.indexOf(m[0]) === -1);
+  const tbMetHead = () => tbMetOn().map(m => '<th>' + m[1] + '</th>').join('');
+  const tbMetCells = x => tbMetOn().map(m => tbMetTd(m, x)).join('');
+  function tbSumX(list){ const t = tbSum(list); t.ic = list.some(x => x.ic != null) ? list.reduce((a, x) => a + (x.ic || 0), 0) : null; return t; }
+  function tbFoot(rows, span){
+    const t = tbSumX(rows);
+    return '<tfoot><tr><td class="l" colspan="' + span + '" style="text-align:left;">Total (' + rows.length + ')</td>' + tbMetOn().map(m => { const v = m[2](t); return '<td class="r num">' + (v == null ? '–' : m[3](v)) + '</td>'; }).join('') + '</tr></tfoot>';
   }
-  function tbGoButtons(c){
-    const a = ' data-acc="' + ccEsc(c.account) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '"';
-    return '<button type="button" class="pill small" data-tb-go="sites"' + a + '>Sites</button> <button type="button" class="pill small" data-tb-go="anuncios"' + a + '>Anúncios</button>';
+  function tbAllCamps(d){ const out = []; d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.status !== 'TERMINATED') out.push(c); })); return out; }
+  function tbStKey(c){
+    if (c.status === 'REJECTED') return 'rejected';
+    if (c.status === 'EXPIRED') return 'ended';
+    const lo = tbLocal[c.id]; if (lo && lo.until > Date.now()) return lo.active ? 'active' : 'inactive';
+    if (c.active === false || c.status === 'PAUSED') return 'inactive';
+    if (c.status === 'RUNNING') return 'active';
+    if (c.status === 'PENDING_APPROVAL' || c.status === 'CRAWLING') return 'review';
+    return 'limit'; // on, but not delivering: budget used up, scheduled, frozen
   }
+  function tbStatusOf(c){ const lo = tbLocal[c.id]; return lo && lo.until > Date.now() && c.status !== 'REJECTED' ? (lo.active ? ['Ligada agora', 'act'] : ['Pausada agora', '']) : (TB_STATUS[c.status] || [c.status || '–', '']); }
+  // Taboola's reason comes as a code: say what it is about (the code itself stays in the tooltip)
+  const TB_REASON = [[/LANDING_PAGE/i, 'página de destino'], [/POLICY/i, 'violação de política'], [/THUMBNAIL|IMAGE/i, 'imagem'], [/TITLE|TEXT|DESCRIPTION/i, 'texto do anúncio'], [/BRAND/i, 'marca'], [/URL|LINK/i, 'link']];
+  function tbReasonLine(code, rejected){ if (!code) return ''; const h = TB_REASON.find(x => x[0].test(code)); return '<div class="rule-line cell-muted" title="' + ccEsc(code) + '">' + (rejected ? 'Motivo: ' : 'Aviso do Taboola: ') + ccEsc(h ? h[1] : String(code).replace(/_/g, ' ').toLowerCase()) + '</div>'; }
+  function tbHeadText(d){
+    const all = tbAllCamps(d), act = all.filter(c => tbStKey(c) === 'active').length, off = all.filter(c => ['limit', 'review'].indexOf(tbStKey(c)) !== -1).length;
+    return 'Campanhas — ' + act + ' ativa' + (act === 1 ? '' : 's') + ' de ' + all.length + (off ? ' · ' + off + ' ligada' + (off === 1 ? '' : 's') + ' sem entregar' : '');
+  }
+  function tbCurOf(d){ const m = {}; d.accounts.forEach(a => { m[a.id] = a.currency || 'USD'; }); return m; }
+  function tbSwitch(kind, attrs, on){ return '<label class="toggle-switch small"><input type="checkbox" data-tb-toggle="' + kind + '"' + attrs + (on ? ' checked' : '') + '><span class="toggle-track"></span></label>'; }
+  function tbEditCell(kind, c, text, val){ return '<span class="mg-edit"><button type="button" class="bud-view" data-tb-edit="' + kind + '" data-acc="' + ccEsc(c.account) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '" data-val="' + (val == null ? '' : ccEsc(val)) + '" title="Editar">' + text + BUD_PEN + '</button></span>'; }
+  function tbSelCamps(d){ return tbAllCamps(d).filter(c => tbSel.campaigns.has(tbKey(c.account, c.id))); }
+  function tbCampRows(d){
+    const q = tbSearch.trim().toLowerCase(), rows = [];
+    tbAllCamps(d).forEach(c => {
+      if (tbAcct && c.account !== tbAcct) return;
+      if (q && (c.name + ' ' + c.accountName + ' ' + c.id).toLowerCase().indexOf(q) === -1) return;
+      if (tbStatusF !== 'all' && tbStKey(c) !== tbStatusF) return;
+      if (tbSpentOnly && !(c.spent > 0)) return;
+      if (tbNicheF !== 'all' && (tbNicheF === 'none' ? mgNicheOfName(c.name) !== '' : mgNicheOfName(c.name) !== tbNicheF)) return;
+      rows.push(c);
+    });
+    return rows;
+  }
+  function tbSortVal(c, k){ return k === 'name' ? c.name.toLowerCase() : k === 'status' ? tbStKey(c) : k === 'account' ? String(c.accountName || '').toLowerCase() : k === 'budget' ? (c.dailyCap == null ? -Infinity : c.dailyCap) : k === 'bid' ? (c.strategy === 'TARGET_CPA' ? (c.cpaGoal == null ? -Infinity : c.cpaGoal) : c.bid == null ? -Infinity : c.bid) : (tbMetVal(k, c) == null ? -Infinity : tbMetVal(k, c)); }
   function tbTableCampanhas(d){
-    const q = tbSearch.trim().toLowerCase();
-    const rows = [];
-    d.accounts.forEach(a => a.campaigns.forEach(c => { if (c.status === 'TERMINATED') return; if (tbAcct && c.account !== tbAcct) return; if (q && (c.name + ' ' + c.accountName).toLowerCase().indexOf(q) === -1) return; rows.push(c); }));
-    rows.sort((x, y) => y.spent - x.spent);
-    if (!rows.length) return '<div class="empty-state">' + (d.accounts.some(a => a.campaigns.length) ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas nas ' + d.accounts.length + ' contas do Taboola. Quando a primeira subir, ela aparece aqui.') + '</div>';
-    return '<div class="table-scroll">' + tbTableOpen([124, 88, 290, 190, 80, 104], [160]) + '<thead><tr><th style="text-align:left;">Estado</th><th></th><th style="text-align:left;">Campanha</th><th style="text-align:left;">Conta</th><th>Lance</th><th>Orç. diário</th>' + TB_HEAD + '<th></th></tr></thead><tbody>' + rows.map(c => {
-      const lo = tbLocal[c.id], st = lo && lo.until > Date.now() ? (lo.active ? ['Ligada agora', 'act'] : ['Pausada agora', '']) : (TB_STATUS[c.status] || [c.status, '']);
-      return '<tr><td style="text-align:left;">' + tbChip(st[0], st[1]) + (c.rejectReason ? '<div class="rule-line cell-muted">' + ccEsc(c.rejectReason) + '</div>' : '') + '</td><td>' + tbToggleBtn(c) + '</td><td style="text-align:left;"><b>' + ccEsc(c.name) + '</b></td><td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + '</td><td class="num cell-muted">' + (c.bid === null ? '–' : fmtUSD(c.bid)) + '</td><td class="num cell-muted">' + (c.dailyCap === null ? '–' : fmtUSD(c.dailyCap)) + '</td>' + tbMetricCells(c) +
-        '<td style="white-space:nowrap;">' + tbGoButtons(c) + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
+    const rows = tbCampRows(d), cur = tbCurOf(d);
+    rows.sort((x, y) => { const a = tbSortVal(x, tbSort.key), b = tbSortVal(y, tbSort.key); return (a < b ? -1 : a > b ? 1 : 0) * tbSort.dir || x.name.localeCompare(y.name); });
+    if (!rows.length) return '<div class="empty-state">' + (tbAllCamps(d).length ? 'Nenhuma campanha com esse filtro.' : 'Ainda não há campanhas nas ' + d.accounts.length + ' contas do Taboola. Quando a primeira subir, ela aparece aqui.') + '</div>';
+    const on = k => tbColsOff.indexOf(k) === -1, num = v => '<td class="num">' + v + '</td>';
+    const arrow = k => tbSort.key === k ? (tbSort.dir < 0 ? ' ↓' : ' ↑') : '';
+    const th = (k, label, left) => '<th' + (left ? ' style="text-align:left;"' : '') + ' data-tbs="' + k + '" title="Ordenar">' + label + arrow(k) + '</th>';
+    const heads = { status: th('status', 'Status', 1), account: th('account', 'Conta', 1), budget: th('budget', 'Orç. diário'), bid: th('bid', 'Lance / CPA') }; TB_MET.forEach(m => { heads[m[0]] = th(m[0], m[1]); });
+    const vis = TB_COLS.filter(c => on(c[0]));
+    const t = tbSumX(rows), tot = {}; TB_MET.forEach(m => { const v = m[2](t); tot[m[0]] = v == null ? '–' : m[3](v); });
+    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todas"' + (rows.every(c => tbSel.campaigns.has(tbKey(c.account, c.id))) ? ' checked' : '') + '></th><th>Liga</th>' + th('name', 'Campanha', 1) + vis.map(c => heads[c[0]]).join('') + '</tr></thead><tbody>' + rows.map(c => {
+      const st = tbStatusOf(c), k = tbStKey(c), dead = k === 'rejected' || k === 'ended', isOn = tbIsOn(c);
+      const a = ' data-acc="' + ccEsc(c.account) + '" data-id="' + ccEsc(c.id) + '" data-name="' + ccEsc(c.name) + '"';
+      const bid = c.strategy === 'TARGET_CPA' ? tbEditCell('cpa', c, c.cpaGoal == null ? '–' : MG_CPC(c.cpaGoal), c.cpaGoal) + '<div class="ctable-sub">CPA alvo</div>'
+        : c.strategy === 'MAX_CONVERSIONS' ? '<span class="cell-muted">–</span><div class="ctable-sub">máx. conv.</div>'
+        : c.bid == null ? '<span class="cell-muted">–</span>' : tbEditCell('cpc', c, MG_CPC(c.bid), c.bid) + (c.strategy === 'SMART' ? '<div class="ctable-sub">lance inteligente</div>' : '');
+      const cell = {
+        status: '<td style="text-align:left;">' + tbChip(st[0], st[1]) + tbReasonLine(c.rejectReason, c.status === 'REJECTED') + '</td>',
+        account: '<td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + (cur[c.account] && cur[c.account] !== 'USD' ? ' <span title="Moeda desta conta">· ' + ccEsc(tbCur(cur[c.account])) + '</span>' : '') + '</td>',
+        budget: num(tbEditCell('budget', c, c.dailyCap == null ? '–' : fmtUSD(c.dailyCap), c.dailyCap)),
+        bid: num(bid)
+      };
+      TB_MET.forEach(m => { cell[m[0]] = tbMetTd(m, c); });
+      const sk = tbKey(c.account, c.id), isSel = tbSel.campaigns.has(sk);
+      return '<tr class="' + (isOn ? '' : 'is-off') + (isSel ? ' is-sel' : '') + '"><td class="c"><input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '></td><td>' + (dead ? '<span class="cell-muted" title="Campanha ' + (k === 'rejected' ? 'recusada' : 'encerrada') + ': não dá para ligar">–</span>' : tbSwitch('campaign', a, isOn)) + '</td><td style="text-align:left;"><span class="ct-name-line"><button type="button" class="ctable-name-link" data-tb-go="anuncios"' + a + ' title="Ver os anúncios desta campanha">' + ccEsc(c.name) + '</button>' + mgCopyBtn(c.name) + '</span><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td>' +
+        vis.map(x => cell[x[0]]).join('') + '</tr>';
+    }).join('') + '</tbody><tfoot><tr><td class="l" colspan="3" style="text-align:left;">Total (' + rows.length + ')</td>' + vis.map(c => tot[c[0]] !== undefined ? '<td class="r num">' + tot[c[0]] + '</td>' : '<td></td>').join('') + '</tr></tfoot></table></div>';
   }
-  function tbTableSites(){
-    const params = {}; if (tbCamp) { params.account = tbCamp.account; params.campaign = tbCamp.id; } else if (tbAcct) params.account = tbAcct;
-    const c = tbGet('sites', params);
-    if (!c.data) return '<div class="empty-state">' + (c.error || 'Carregando sites…') + '</div>';
-    const q = tbSearch.trim().toLowerCase();
-    const rows = c.data.sites.filter(x => !q || (x.site + ' ' + x.accountName).toLowerCase().indexOf(q) !== -1);
-    return tbFresh(c.data) + (rows.length ? '<div class="table-scroll">' + tbTableOpen([260, 190]) + '<thead><tr><th style="text-align:left;">Site</th><th style="text-align:left;">Conta</th>' + TB_HEAD + '</tr></thead><tbody>' + rows.map(x => '<tr><td style="text-align:left;"><b>' + ccEsc(x.site) + '</b></td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + tbMetricCells(x) + '</tr>').join('') + '</tbody></table></div>' : '<div class="empty-state">Ainda não há sites com entrega neste período.</div>');
+  function tbItemRows(d){
+    const sel = tbSelCamps(d), q = tbSearch.trim().toLowerCase(); let rows = [], loading = false, err = '';
+    sel.forEach(c => { const x = tbGet('items', { account: c.account, campaign: c.id }); if (!x.data) { loading = true; if (x.error) err = x.error; return; } x.data.items.forEach(t => rows.push(Object.assign({}, t, { _camp: c.name }))); });
+    if (q) rows = rows.filter(x => (x.title + ' ' + x.id).toLowerCase().indexOf(q) !== -1);
+    rows.sort((a, b) => b.spent - a.spent);
+    return { sel, rows, loading, err };
   }
   function tbTableAnuncios(){
-    if (!tbCamp) return '<div class="empty-state">Clique no nome de uma campanha na aba Campanhas para ver os anúncios dela.</div>';
-    const c = tbGet('items', { account: tbCamp.account, campaign: tbCamp.id });
-    if (!c.data) return '<div class="empty-state">' + (c.error || 'Carregando anúncios…') + '</div>';
-    const q = tbSearch.trim().toLowerCase();
-    const rows = c.data.items.filter(x => !q || x.title.toLowerCase().indexOf(q) !== -1);
-    return tbFresh(c.data) + (rows.length ? '<div class="table-scroll">' + tbTableOpen([340, 150]) + '<thead><tr><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th>' + TB_HEAD + '</tr></thead><tbody>' + rows.map(x => {
-      const ap = x.approval === 'REJECTED' ? tbChip('Recusado', 'warn') + (x.rejectReason ? '<div class="rule-line cell-muted">' + ccEsc(x.rejectReason) + '</div>' : '') : x.approval === 'PENDING' ? tbChip('Em análise', '') : x.approval === 'APPROVED' ? tbChip('Aprovado', 'act') : '–';
-      return '<tr><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.thumbnail ? '<img src="' + ccEsc(x.thumbnail) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;">' : '') + '<b>' + ccEsc(x.title) + '</b></div></td><td style="text-align:left;">' + ap + '</td>' + tbMetricCells(x) + '</tr>';
-    }).join('') + '</tbody></table></div>' : '<div class="empty-state">Nenhum anúncio nesta campanha.</div>');
+    const ov = tbGet('overview'); if (!ov.data) return '';
+    const T = tbItemRows(ov.data);
+    if (!T.sel.length) return '<div class="empty-state">Marque uma ou mais campanhas na aba Campanhas (ou clique no nome de uma) para ver os anúncios delas.</div>';
+    if (T.loading && !T.rows.length) return '<div class="empty-state">' + (T.err || 'Carregando anúncios…') + '</div>';
+    if (!T.rows.length) return '<div class="empty-state">Nenhum anúncio ' + (T.sel.length === 1 ? 'nesta campanha' : 'nessas campanhas') + '.</div>';
+    const rows = T.rows;
+    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (rows.every(x => tbSel.items.has(tbItemKey(x))) ? ' checked' : '') + '></th><th>Liga</th><th style="text-align:left;">Anúncio</th><th style="text-align:left;">Aprovação</th>' + tbMetHead() + '</tr></thead><tbody>' + rows.map(x => {
+      const ap = x.approval === 'REJECTED' ? tbChip('Recusado', 'warn') + tbReasonLine(x.rejectReason, true) : x.approval === 'PENDING' ? tbChip('Em análise', '') : !x.active ? tbChip('Pausado', '') : x.approval === 'APPROVED' ? tbChip('Aprovado', 'act') : '–';
+      const sk = tbItemKey(x), isSel = tbSel.items.has(sk);
+      return '<tr class="' + (x.active ? '' : 'is-off') + (isSel ? ' is-sel' : '') + '"><td class="c"><input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '></td><td>' + tbSwitch('item', ' data-acc="' + ccEsc(x.account) + '" data-camp="' + ccEsc(x.campaign) + '" data-id="' + ccEsc(x.id) + '" data-name="' + ccEsc(x.title) + '"', x.active) + '</td><td style="text-align:left;"><div style="display:flex;gap:10px;align-items:center;">' + (x.thumbnail ? '<img class="ct-prev" src="' + ccEsc(x.thumbnail) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:zoom-in;">' : '') + '<div style="min-width:0;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.title) + '</b></span>' + mgCopyBtn(x.title) + '</span><div class="ctable-sub">ID ' + ccEsc(x.id) + (T.sel.length > 1 ? ' · ' + ccEsc(x._camp) : '') + '</div></div></div></td><td style="text-align:left;">' + ap + '</td>' + tbMetCells(x) + '</tr>';
+    }).join('') + '</tbody>' + tbFoot(rows, 4) + '</table></div>';
   }
-  function tbBody(ov){ return tbTab === 'sites' ? tbTableSites() : tbTab === 'anuncios' ? tbTableAnuncios() : tbFresh(ov.data) + tbTableCampanhas(ov.data); }
+  const tbSiteParams = (c, fast) => fast ? { account: c.account, campaign: c.id, fast: 1 } : { account: c.account, campaign: c.id };
+  function tbSiteRows(d){
+    const sel = tbSelCamps(d); let rows = [], loading = false, err = '', idsLoading = false, idsErr = '', note = '';
+    // the numbers come first (quick answer); the Liga switches arrive with the full answer
+    if (sel.length) sel.forEach(c => { const full = tbGet('sites', tbSiteParams(c)); let x = full; if (!x.data) { const qx = tbGet('sites', tbSiteParams(c, true)); if (qx.data) { x = qx; if (full.error) idsErr = full.error; else idsLoading = true; } } if (!x.data) { loading = true; if (x.error) err = x.error; return; } if (x.data.note) note = x.data.note; x.data.sites.forEach(t => rows.push(Object.assign({}, t, { campaign: c.id, _camp: sel.length > 1 ? c.name : '' }))); });
+    else { const params = {}; if (tbAcct) params.account = tbAcct; const x = tbGet('sites', params); if (!x.data) { loading = true; err = x.error || ''; } else rows = x.data.sites.slice(); }
+    const q = tbSearch.trim().toLowerCase(); rows = rows.filter(x => !q || (x.site + ' ' + (x.key || '') + ' ' + x.siteId).toLowerCase().indexOf(q) !== -1);
+    if (sel.length > 1) rows.sort((a, b) => b.spent - a.spent);
+    return { sel, rows, loading, err, idsLoading, idsErr, note };
+  }
+  // sites come 50 per page (already ordered by spend); back to page 1 when the campaign selection or the search changes
+  let tbSitePg = 0, tbSiteSig = '';
+  function tbSitePages(S){ return Math.max(1, Math.ceil(S.rows.length / MG_PG)); }
+  function tbSitePage(S){ const sig = S.sel.map(c => c.account + c.id).join(',') + '|' + tbSearch + '|' + tbAcct; if (sig !== tbSiteSig) { tbSiteSig = sig; tbSitePg = 0; } tbSitePg = Math.min(Math.max(0, tbSitePg), tbSitePages(S) - 1); return S.rows.slice(tbSitePg * MG_PG, tbSitePg * MG_PG + MG_PG); }
+  function tbPager(S){
+    const n = tbSitePages(S); if (n < 2) return '';
+    const b = (act, label, dis) => '<button type="button" class="select-all-btn" data-tb-pg="' + act + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>';
+    return '<div class="mg-pager" style="display:flex;gap:6px;align-items:center;justify-content:center;margin:10px 0;">' + b('first', '«', tbSitePg === 0) + b('prev', '‹ Anterior', tbSitePg === 0) + '<span class="cell-muted" style="padding:0 8px;">Página <b style="color:var(--ink);">' + (tbSitePg + 1) + '</b> de ' + n + ' · ' + S.rows.length + ' sites</span>' + b('next', 'Próxima ›', tbSitePg >= n - 1) + b('last', '»', tbSitePg >= n - 1) + '</div>';
+  }
+  function tbTableSites(){
+    const ov = tbGet('overview'); if (!ov.data) return '';
+    const S = tbSiteRows(ov.data), rows = S.rows, page = tbSitePage(S);
+    const withCamp = S.sel.length > 0, ok = page.filter(x => x.sourceId != null);
+    const campPick = !withCamp ? '<select class="camp-search" data-tb-pickcamp title="Escolher a campanha" style="margin:0 0 10px;max-width:420px;"><option value="">Escolher campanha para ligar/bloquear sites…</option>' + tbAllCamps(ov.data).slice().sort((x, y) => y.spent - x.spent).map(c => '<option value="' + ccEsc(tbKey(c.account, c.id)) + '">' + ccEsc(c.name) + ' · ' + fmtUSD(c.spent) + '</option>').join('') + '</select>' : '';
+    const hint = campPick + (!withCamp ? '<p class="dre-intro" style="margin:0 0 8px;">Para ligar ou bloquear sites, marque uma campanha na aba Campanhas (ou clique no nome dela): o bloqueio daqui vale por campanha. Para bloquear na conta inteira, use Regras → Regras de sites.</p>' : '');
+    if (S.loading && !rows.length) return hint + '<div class="empty-state">' + (S.err || 'Carregando sites…') + '</div>';
+    if (!rows.length) return hint + '<div class="empty-state">Nenhum site com dados nesse período' + (withCamp ? ' para ' + (S.sel.length === 1 ? 'esta campanha' : 'essas campanhas') : '') + '.</div>';
+    return hint + tbPager(S) + '<div class="table-scroll"><table class="ctable"><thead><tr>' + (withCamp ? '<th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (ok.length && ok.every(x => tbSel.sites.has(tbSiteKey(x))) ? ' checked' : '') + '></th><th>Liga</th>' : '') + '<th style="text-align:left;">Site</th><th style="text-align:left;">Conta</th>' + tbMetHead() + '</tr></thead><tbody>' + page.map(x => {
+      const sk = x.sourceId != null ? tbSiteKey(x) : '', isSel = sk && tbSel.sites.has(sk);
+      const sw = x.sourceId != null ? '<label class="toggle-switch small"><input type="checkbox" data-tb-site data-acc="' + ccEsc(x.account) + '" data-camp="' + ccEsc(x.campaign) + '" data-key="' + ccEsc(x.key) + '" data-name="' + ccEsc(x.site) + '"' + (x.blocked ? '' : ' checked') + '><span class="toggle-track"></span></label>' : (S.idsLoading ? '<span class="cell-muted" title="Carregando os botões Liga…">…</span>' : S.idsErr || S.note ? '<span class="cell-muted" title="Os botões Liga não carregaram">–</span>' : '<span class="cell-muted" title="Não achei o nome técnico deste site no Taboola, então não dá para mexer aqui">–</span>');
+      return '<tr class="' + (x.blocked ? 'is-off' : '') + (isSel ? ' is-sel' : '') + '">' + (withCamp ? '<td class="c">' + (sk ? '<input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '>' : '') + '</td><td>' + sw + '</td>' : '') + '<td style="text-align:left;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.site) + '</b></span>' + mgCopyBtn(x.site) + '</span><div class="ctable-sub">ID ' + ccEsc(x.siteId) + (x.key ? ' · ' + ccEsc(x.key) : '') + (x._camp ? ' · ' + ccEsc(x._camp) : '') + '</div>' + (x.blockedAccount ? '<div class="ctable-sub">bloqueado na conta inteira</div>' : x.blocked ? '<div class="ctable-sub">bloqueado nesta campanha</div>' : '') + '</td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + tbMetCells(x) + '</tr>';
+    }).join('') + '</tbody>' + tbFoot(rows, (withCamp ? 2 : 0) + 2) + '</table></div>' + tbPager(S) + (S.idsLoading ? '<p class="dre-intro" style="margin:8px 0 0;">Carregando os botões Liga…</p>' : '') + (S.idsErr || S.note ? '<p class="dre-intro" style="margin:8px 0 0;color:var(--bad);">Não consegui carregar os botões Liga: ' + ccEsc(S.idsErr || S.note) + '</p>' : '');
+  }
+  function tbBody(ov){ return tbTab === 'sites' ? tbTableSites() : tbTab === 'anuncios' ? tbTableAnuncios() : tbTableCampanhas(ov.data); }
+  function tbSetBox(box, ov){ box.innerHTML = tbBody(ov); mgDecorate(box, TB_DECOR); tbBind(box); }
+  function tbShownRows(){ const ov = tbGet('overview'); if (!ov.data) return []; if (tbTab === 'sites') return tbSitePage(tbSiteRows(ov.data)).filter(x => x.sourceId != null).map(x => ({ key: tbSiteKey(x), o: x })); return tbTab === 'anuncios' ? tbItemRows(ov.data).rows.map(t => ({ key: tbItemKey(t), o: t })) : tbCampRows(ov.data).map(c => ({ key: tbKey(c.account, c.id), o: c })); }
+  function tbBulkPaint(){
+    const el = document.getElementById('tbBulk'); if (!el) return;
+    const set = tbSelSet(), n = set.size;
+    el.hidden = !n; if (!n) { tbBulkPending = null; el.innerHTML = ''; return; }
+    const kind = tbTab === 'campanhas' ? 0 : tbTab === 'anuncios' ? 1 : 2;
+    el.innerHTML = '<b>' + n + ' ' + ['campanha', 'anúncio', 'site'][kind] + (n === 1 ? '' : 's') + ' selecionad' + (kind === 0 ? 'a' : 'o') + (n === 1 ? '' : 's') + '</b>' +
+      '<button type="button" class="select-all-btn' + (tbBulkPending === 'ON' ? ' pending' : '') + '" data-tb-bulk="ON">' + (kind === 2 ? 'Liberar' : 'Ativar') + '</button><button type="button" class="select-all-btn' + (tbBulkPending === 'OFF' ? ' pending' : '') + '" data-tb-bulk="OFF">' + (kind === 2 ? 'Bloquear' : 'Pausar') + '</button>' +
+      (kind === 0 ? '<label class="ct-bulk-budget">Orçamento/dia $<input type="number" data-tb-bulkval min="1" step="1" placeholder="—"></label>' : '') +
+      '<button type="button" class="select-all-btn ct-apply" data-tb-bulk="apply" disabled>Aplicar</button><button type="button" class="select-all-btn" data-tb-bulk="clear">Limpar seleção</button><span class="cell-muted" id="tbBulkMsg"></span>';
+    const inp = el.querySelector('[data-tb-bulkval]'), ap = el.querySelector('[data-tb-bulk="apply"]');
+    const sync = () => { const v = inp ? parseFloat(inp.value) : NaN; ap.disabled = !(tbBulkPending || (isFinite(v) && v > 0)); };
+    if (inp) inp.addEventListener('input', sync); sync();
+    el.querySelectorAll('[data-tb-bulk]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.tbBulk;
+      if (a === 'ON' || a === 'OFF') { tbBulkPending = tbBulkPending === a ? null : a; el.querySelectorAll('[data-tb-bulk="ON"],[data-tb-bulk="OFF"]').forEach(x => x.classList.toggle('pending', tbBulkPending === x.dataset.tbBulk)); sync(); }
+      else if (a === 'clear') { set.clear(); tbBulkPending = null; tbSelSync(); }
+      else tbBulkApply();
+    }));
+  }
+  function tbSelSync(){ // after any selection change: tick marks, the bar, the "select all" box
+    document.querySelectorAll('#tbTableBox [data-tb-check]').forEach(c => { const on = tbSelSet().has(c.dataset.tbCheck); c.checked = on; const tr = c.closest('tr'); if (tr) tr.classList.toggle('is-sel', on); });
+    const all = document.querySelector('#tbTableBox [data-tb-all]'), rows = tbShownRows(), set = tbSelSet();
+    if (all) all.checked = rows.length > 0 && rows.every(r => set.has(r.key));
+    tbBulkPaint();
+  }
+  async function tbBulkApply(){
+    const kind = tbTab === 'campanhas' ? 0 : tbTab === 'anuncios' ? 1 : 2, set = tbSelSet(), rows = tbShownRows().filter(r => set.has(r.key)).map(r => r.o);
+    const bar = document.getElementById('tbBulk'), msg = document.getElementById('tbBulkMsg'), inp = bar.querySelector('[data-tb-bulkval]'), v = inp ? parseFloat(inp.value) : NaN, withVal = isFinite(v) && v > 0, status = tbBulkPending;
+    if (!rows.length || !(status || withVal)) return;
+    bar.querySelectorAll('button,input').forEach(x => { x.disabled = true; });
+    let ok = 0; const bad = [];
+    if (kind === 2) { // sites: one call per campaign with all its selected sites
+      const groups = {}; rows.forEach(r => { const g = r.account + '|' + r.campaign; (groups[g] = groups[g] || { account: r.account, campaign: r.campaign, keys: [] }).keys.push(r.key); });
+      const gl = Object.values(groups);
+      for (let i = 0; i < gl.length; i++) {
+        msg.textContent = 'Aplicando ' + (i + 1) + '/' + gl.length + '…';
+        try { await tbPost('site-block', { account: gl[i].account, campaignId: gl[i].campaign, sites: gl[i].keys, blocked: status === 'OFF' }); ok += gl[i].keys.length; }
+        catch (e) { bad.push(e.message); }
+      }
+    } else for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]; msg.textContent = 'Aplicando ' + (i + 1) + '/' + rows.length + '…';
+      try {
+        if (kind === 0) {
+          if (status && ['rejected', 'ended'].indexOf(tbStKey(r)) === -1) { await tbPost('campaign-status', { account: r.account, campaignId: r.id, active: status === 'ON', name: r.name }); tbLocal[r.id] = { active: status === 'ON', until: Date.now() + 310000 }; }
+          if (withVal) await tbPost('campaign-budget', { account: r.account, campaignId: r.id, dailyCap: v, name: r.name });
+        } else if (status) await tbPost('item-status', { account: r.account, campaignId: r.campaign, itemId: r.id, active: status === 'ON' });
+        ok++;
+      } catch (e) { bad.push((r.name || r.title || r.id) + ': ' + e.message); }
+    }
+    tbBulkPending = null; tbSay(ok + ' feito' + (ok === 1 ? '' : 's') + (bad.length ? ', ' + bad.length + ' não deu: ' + bad[0] : '') + '.', bad.length > 0); tbAfterWrite();
+  }
+  // what was just said stays on screen through the redraw that follows an action
+  let tbNote = null;
+  function tbSay(t, bad){ tbNote = t ? { t: t, bad: !!bad, at: Date.now() } : null; const m = document.getElementById('tbMsg'); if (m) { m.textContent = t || ''; m.style.color = bad ? 'var(--bad)' : ''; } }
+  // after a change: ask Taboola again and redraw only when the new numbers arrive (never flash the old state back)
+  function tbAfterWrite(){ tbFlush(); const a = document.activeElement; if (a && a.blur && a.closest && a.closest('.tb-root')) a.blur(); tbHtml('camp'); }
+  function tbCampHtml(ov, warn){
+    const d = ov.data, isC = tbTab === 'campanhas', said = tbNote && Date.now() - tbNote.at < 20000 ? tbNote : null;
+    if (isC) tbSelCamps(d).slice(0, 5).forEach(c => { tbGet('items', { account: c.account, campaign: c.id }); tbGet('sites', tbSiteParams(c, true)); tbGet('sites', tbSiteParams(c)); }); // warm up what the next tabs will ask for
+    const tabs = [['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']];
+    const accSel = '<select class="camp-search" title="Conta" data-tb-acct><option value="">Todas as contas</option>' + d.accounts.map(a => '<option value="' + ccEsc(a.id) + '"' + (tbAcct === a.id ? ' selected' : '') + '>' + ccEsc(a.name) + '</option>').join('') + '</select>';
+    const nset = {}; tbAllCamps(d).forEach(c => { const n = mgNicheOfName(c.name); if (n) nset[n] = 1; }); if (tbNicheF !== 'all' && tbNicheF !== 'none') nset[tbNicheF] = 1;
+    const niSel = '<select class="camp-search" title="Nicho" data-tb-niche><option value="all">Todos os nichos</option>' + Object.keys(nset).sort().map(n => '<option value="' + ccEsc(n) + '"' + (tbNicheF === n ? ' selected' : '') + '>' + ccEsc(n) + '</option>').join('') + '<option value="none"' + (tbNicheF === 'none' ? ' selected' : '') + '>Sem nicho no nome</option></select>';
+    const stSel = '<select class="camp-search" title="Status" data-tb-status>' + [['all', 'Todos os status'], ['active', 'Ativos'], ['inactive', 'Pausados'], ['rejected', 'Recusados'], ['review', 'Em análise'], ['limit', 'Ligados sem entregar'], ['ended', 'Encerrados']].map(o => '<option value="' + o[0] + '"' + (tbStatusF === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+    const colsBtn = '<div class="ct-cols-wrap"><button type="button" class="select-all-btn" data-tb-colsbtn>Colunas</button><div class="ct-cols-panel" data-mg-colspanel data-tb-colspanel hidden>' + TB_COLS.map(k => '<label style="display:flex;gap:8px;align-items:center;padding:5px 4px;font-size:13px;cursor:pointer;"><input type="checkbox" data-tb-col="' + k[0] + '"' + (tbColsOff.indexOf(k[0]) === -1 ? ' checked' : '') + '> ' + k[1] + '</label>').join('') + '</div></div>';
+    const selCs = tbSelCamps(d), nSelC = selCs.length, selNames = selCs.map(c => c.name || ('ID ' + c.id));
+    const chipTxt = nSelC === 1 ? selNames[0] : nSelC === 2 ? selNames.join(' · ') : nSelC ? selNames[0] + ' +' + (nSelC - 1) : '';
+    const campChip = nSelC && !isC ? '<span class="ct-chip" title="' + ccEsc(nSelC + (nSelC === 1 ? ' campanha selecionada: ' : ' campanhas selecionadas: ') + selNames.join(' | ')) + '"><span class="mg-chip-txt">' + ccEsc(chipTxt) + '</span> <button type="button" data-tb-clear title="Tirar o filtro">✕</button></span>' : '';
+    const note = tbFresh(d).replace('</p>', (d.eventSplit ? ' Checkout vem do relatório por hora do Taboola: hoje pode estar algumas horas atrás do gasto.' : ' Checkout aparece quando a conta tem o evento de início de checkout no pixel do Taboola.') + '</p>');
+    return warn + '<div class="ct-toolbar" style="padding:0 0 12px;"><input type="text" class="camp-search ct-search" data-tb-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(tbSearch) + '"><div data-tb-drp-slot></div>' +
+      (isC ? '<label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" data-tb-spent' + (tbSpentOnly ? ' checked' : '') + '> Só com gasto</label>' + stSel : '') + accSel + (isC ? niSel + colsBtn : '') + '</div>' +
+      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (tbTab === t[0] ? ' active' : '') + '" data-tb-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + tbCampRows(d).length + '</span>' : '') + '</button>').join('') + '</div>' + campChip + '<div class="ct-bulk" id="tbBulk" hidden></div></div><div id="tbTableBox">' + tbBody(ov) + '</div><div class="cell-muted" id="tbMsg" style="margin-top:8px;font-size:12.5px;' + (said && said.bad ? 'color:var(--bad);' : '') + '">' + ccEsc(said ? said.t : '') + '</div>' + note;
+  }
   function tbHtml(mode){
     const ov = tbGet('overview');
-    if (!ov.data) return tbPeriodTabs() + '<div class="empty-state">' + (ov.error ? ov.error : 'Carregando dados do Taboola…') + '</div>';
+    if (!ov.data) return (mode === 'dash' ? tbPeriodTabs() : '') + '<div class="empty-state">' + (ov.error ? ov.error : 'Carregando dados do Taboola…') + '</div>';
     const d = ov.data, all = [].concat.apply([], d.accounts.map(a => a.campaigns));
     const failed = d.accounts.filter(a => !a.ok);
     const warn = failed.length ? '<p class="dre-intro" style="color:var(--bad);">Não consegui ler ' + failed.map(a => ccEsc(a.name)).join(', ') + ' agora' + (failed[0].status ? ' (status ' + failed[0].status + ')' : '') + '. As outras contas aparecem normalmente.</p>' : '';
-    if (mode === 'dash') {
-      const t = tbSum(d.accounts.map(a => a.total));
-      const cards = [['Gasto', fmtUSD(t.spent)], ['Faturamento', fmtUSD(t.revenue)], ['Lucro', fmtUSD(t.revenue - t.spent)], ['ROAS', t.spent ? (t.revenue / t.spent).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–'], ['Vendas', tbInt(t.conversions)], ['CPA', t.cpa === null ? '–' : fmtUSD(t.cpa)], ['Cliques', tbInt(t.clicks)], ['CPC médio', fmtUSD(t.cpc)]];
-      return tbPeriodTabs() + warn + '<section class="summary-grid">' + cards.map(c => '<div class="card"><div class="card-label"><span>' + c[0] + '</span></div><div class="card-spend num">' + c[1] + '</div></div>').join('') + '</section>' +
-        '<div class="table-scroll">' + tbTableOpen([230, 110]) + '<thead><tr><th style="text-align:left;">Conta</th><th style="text-align:left;">Campanhas</th>' + TB_HEAD + '</tr></thead><tbody>' + d.accounts.map(a => '<tr><td style="text-align:left;"><b>' + ccEsc(a.name) + '</b></td><td class="cell-muted" style="text-align:left;">' + a.campaigns.filter(c => c.status !== 'TERMINATED').length + '</td>' + tbMetricCells(a.total) + '</tr>').join('') + '</tbody></table></div>' + tbFresh(d) +
-        (all.length ? '' : '<div class="empty-state">Ainda não há campanhas nas ' + d.accounts.length + ' contas. Quando a primeira subir, os números aparecem aqui.</div>');
-    }
-    const tabs = [['campanhas', 'Campanhas'], ['sites', 'Sites'], ['anuncios', 'Anúncios']];
-    const accSel = '<select data-tb-acct><option value="">Todas as contas</option>' + d.accounts.map(a => '<option value="' + ccEsc(a.id) + '"' + (tbAcct === a.id ? ' selected' : '') + '>' + ccEsc(a.name) + '</option>').join('') + '</select>';
-    const campChip = tbCamp ? '<span class="rule-chip act">Campanha: ' + ccEsc(tbCamp.name) + ' <button type="button" class="tb-x" data-tb-clear title="Tirar filtro">✕</button></span>' : '';
-    return tbPeriodTabs() + warn + '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (tbTab === t[0] ? ' active' : '') + '" data-tb-tab="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>' + accSel + '<input type="text" data-tb-search placeholder="Buscar…" value="' + ccEsc(tbSearch) + '">' + campChip + '</div><div id="tbTableBox">' + tbBody(ov) + '</div>';
+    if (mode !== 'dash') return tbCampHtml(ov, warn);
+    const t = tbSum(d.accounts.map(a => a.total));
+    const cards = [['Gasto', fmtUSD(t.spent)], ['Faturamento', fmtUSD(t.revenue)], ['Lucro', fmtUSD(t.revenue - t.spent)], ['ROAS', t.spent ? (t.revenue / t.spent).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–'], ['Vendas', tbInt(t.conversions)], ['CPA', t.cpa === null ? '–' : fmtUSD(t.cpa)], ['Cliques', tbInt(t.clicks)], ['CPC médio', fmtUSD(t.cpc)]];
+    return tbPeriodTabs() + warn + '<section class="summary-grid">' + cards.map(c => '<div class="card"><div class="card-label"><span>' + c[0] + '</span></div><div class="card-spend num">' + c[1] + '</div></div>').join('') + '</section>' +
+      '<div class="table-scroll">' + tbTableOpen([230, 110]) + '<thead><tr><th style="text-align:left;">Conta</th><th style="text-align:left;">Campanhas</th>' + TB_HEAD + '</tr></thead><tbody>' + d.accounts.map(a => '<tr><td style="text-align:left;"><b>' + ccEsc(a.name) + '</b></td><td class="cell-muted" style="text-align:left;">' + a.campaigns.filter(c => c.status !== 'TERMINATED').length + '</td>' + tbMetricCells(a.total) + '</tr>').join('') + '</tbody></table></div>' + tbFresh(d) +
+      (all.length ? '' : '<div class="empty-state">Ainda não há campanhas nas ' + d.accounts.length + ' contas. Quando a primeira subir, os números aparecem aqui.</div>');
   }
-  function tbBindGo(root){
-    root.querySelectorAll('[data-tb-go]').forEach(b => b.addEventListener('click', () => { tbCamp = { account: b.dataset.acc, id: b.dataset.id, name: b.dataset.name }; tbTab = b.dataset.tbGo; savePref('tbTab', tbTab); renderSourcePanels(); }));
-    root.querySelectorAll('[data-tb-toggle]').forEach(b => b.addEventListener('click', async () => {
-      const on = b.dataset.on === '1'; b.disabled = true; b.textContent = on ? 'Pausando…' : 'Ativando…';
-      try { await tbPost('campaign-status', { account: b.dataset.acc, campaignId: b.dataset.id, active: !on }); tbLocal[b.dataset.id] = { active: !on, until: Date.now() + 310000 }; tbFlush(); renderSourcePanels(); }
-      catch (e) { b.disabled = false; b.textContent = on ? 'Pausar' : 'Ativar'; uiAlert('Não consegui ' + (on ? 'pausar' : 'ativar') + ' "' + b.dataset.name + '". ' + e.message); }
+  function tbBind(root){
+    const msg = tbSay;
+    const boxes = [...root.querySelectorAll('[data-tb-check]')];
+    // tick one; hold Shift and tick another: everything between them follows
+    boxes.forEach((c, i) => c.addEventListener('click', (e) => {
+      const set = tbSelSet();
+      if (e.shiftKey && tbLastCheck != null && boxes[tbLastCheck] && tbLastCheck !== i) { for (let k = Math.min(i, tbLastCheck); k <= Math.max(i, tbLastCheck); k++) { if (c.checked) set.add(boxes[k].dataset.tbCheck); else set.delete(boxes[k].dataset.tbCheck); } }
+      else if (c.checked) set.add(c.dataset.tbCheck); else set.delete(c.dataset.tbCheck);
+      tbLastCheck = i; tbSelSync();
+    }));
+    root.querySelectorAll('[data-tb-all]').forEach(c => c.addEventListener('change', () => { const set = tbSelSet(); tbShownRows().forEach(r => { if (c.checked) set.add(r.key); else set.delete(r.key); }); tbSelSync(); }));
+    root.querySelectorAll('[data-mg-copy]').forEach(b => b.addEventListener('click', (e) => {
+      e.stopPropagation(); const txt = b.dataset.mgCopy;
+      const done = () => { b.classList.add('done'); b.innerHTML = CT_DONE_ICON; setTimeout(() => { b.classList.remove('done'); b.innerHTML = CT_COPY_ICON; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => uiPrompt('Copie o nome:', txt)); else uiPrompt('Copie o nome:', txt);
+    }));
+    root.querySelectorAll('[data-tbs]').forEach(h => h.addEventListener('click', () => {
+      if (Date.now() - tbLastDrag < 300) return; const k = h.dataset.tbs;
+      tbSort = tbSort.key === k ? { key: k, dir: -tbSort.dir } : { key: k, dir: k === 'name' || k === 'account' ? 1 : -1 };
+      const box = document.getElementById('tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov);
+    }));
+    root.querySelectorAll('[data-tb-go]').forEach(b => b.addEventListener('click', () => { tbSel.campaigns = new Set([tbKey(b.dataset.acc, b.dataset.id)]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; tbTab = b.dataset.tbGo; savePref('tbTab', tbTab); renderSourcePanels(); }));
+    const busy = (x, on) => { const t = x.closest('.toggle-switch'); if (t) { if (on) t.setAttribute('data-busy', '1'); else t.removeAttribute('data-busy'); } };
+    root.querySelectorAll('[data-tb-toggle]').forEach(x => x.addEventListener('change', () => {
+      const kind = x.dataset.tbToggle, on = x.checked, nm = x.dataset.name || ''; busy(x, true);
+      const p = kind === 'campaign' ? tbPost('campaign-status', { account: x.dataset.acc, campaignId: x.dataset.id, active: on, name: nm }).then(() => { tbLocal[x.dataset.id] = { active: on, until: Date.now() + 310000 }; })
+        : tbPost('item-status', { account: x.dataset.acc, campaignId: x.dataset.camp, itemId: x.dataset.id, active: on });
+      p.then(() => { msg(''); tbAfterWrite(); })
+        .catch(e => { x.checked = !on; msg('Não consegui ' + (on ? 'ligar' : 'pausar') + (nm ? ' "' + nm + '"' : '') + '. ' + e.message, true); })
+        .finally(() => busy(x, false));
+    }));
+    root.querySelectorAll('[data-tb-site]').forEach(x => x.addEventListener('change', () => {
+      const on = x.checked; busy(x, true);
+      tbPost('site-block', { account: x.dataset.acc, campaignId: x.dataset.camp, sites: [x.dataset.key], blocked: !on, name: x.dataset.name })
+        .then(() => { msg(''); tbAfterWrite(); })
+        .catch(e => { x.checked = !on; msg('Não consegui ' + (on ? 'liberar' : 'bloquear') + ' "' + x.dataset.name + '". ' + e.message, true); })
+        .finally(() => busy(x, false));
+    }));
+    root.querySelectorAll('[data-tb-edit]').forEach(b => b.addEventListener('click', () => {
+      const kind = b.dataset.tbEdit, cell = b.closest('.mg-edit'), isB = kind === 'budget';
+      cell.innerHTML = '<span class="bud"><span class="bud-form">$<input type="number" class="adset-budget-input mg-bud-input" min="' + (isB ? '1' : '0.001') + '" step="' + (isB ? '1' : '0.001') + '" value="' + (b.dataset.val || '') + '" title="' + (isB ? 'Por dia' : kind === 'cpa' ? 'CPA alvo, por venda' : 'Por clique') + '"><button type="button" class="budget-confirm" title="Confirmar">✓</button><button type="button" class="budget-cancel" title="Cancelar">✕</button></span></span>';
+      const inp = cell.querySelector('input'); inp.focus(); inp.select();
+      const done = () => { const v = parseFloat(inp.value); if (!isFinite(v) || v <= 0) { msg('Digite um valor válido.', true); return; } inp.disabled = true; inp.blur();
+        const base = { account: b.dataset.acc, campaignId: b.dataset.id, name: b.dataset.name };
+        tbPost(isB ? 'campaign-budget' : 'campaign-bid', isB ? Object.assign(base, { dailyCap: v }) : Object.assign(base, { value: v, kind: kind }))
+          .then(() => { msg(''); tbAfterWrite(); }).catch(e => { inp.disabled = false; msg(e.message, true); }); };
+      cell.querySelector('.budget-confirm').addEventListener('click', done);
+      cell.querySelector('.budget-cancel').addEventListener('click', () => { msg(''); inp.disabled = true; renderSourcePanels(); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') { inp.disabled = true; renderSourcePanels(); } });
     }));
   }
   function tbMount(el, mode){
     if (!el) return;
+    if (mode !== 'dash' && el.contains(document.activeElement) && document.activeElement.matches('input:not(:disabled):not([type=checkbox]), select')) return; // never redraw while a value is being typed
     el.classList.remove('empty-state'); el.classList.add('tb-root');
     el.innerHTML = tbHtml(mode);
     el.querySelectorAll('[data-tb-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.tbPeriod; savePref('period', period); renderAll(); }));
-    el.querySelectorAll('[data-tb-tab]').forEach(b => b.addEventListener('click', () => { tbTab = b.dataset.tbTab; tbSearch = ''; savePref('tbTab', tbTab); renderSourcePanels(); }));
-    tbBindGo(el);
-    const clr = el.querySelector('[data-tb-clear]'); if (clr) clr.addEventListener('click', () => { tbCamp = null; renderSourcePanels(); });
-    const sel = el.querySelector('[data-tb-acct]'); if (sel) sel.addEventListener('change', () => { tbAcct = sel.value; renderSourcePanels(); });
+    if (mode === 'dash') return;
+    el.querySelectorAll('[data-tb-tab]').forEach(b => b.addEventListener('click', () => { tbTab = b.dataset.tbTab; tbSearch = ''; tbLastCheck = null; savePref('tbTab', tbTab); renderSourcePanels(); }));
+    el.querySelectorAll('[data-tb-pg]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.tbPg, ov = tbGet('overview'), n = ov.data ? tbSitePages(tbSiteRows(ov.data)) : 1; tbSitePg = a === 'first' ? 0 : a === 'last' ? n - 1 : a === 'next' ? tbSitePg + 1 : tbSitePg - 1; renderSourcePanels(); }));
+    const pc = el.querySelector('[data-tb-pickcamp]'); if (pc) pc.addEventListener('change', () => { if (!pc.value) return; pc.blur(); tbSel.campaigns = new Set([pc.value]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; renderSourcePanels(); });
+    const clr = el.querySelector('[data-tb-clear]'); if (clr) clr.addEventListener('click', () => { tbSel.campaigns = new Set(); tbSel.items = new Set(); tbSel.sites = new Set(); renderSourcePanels(); });
+    const sel = el.querySelector('[data-tb-acct]'); if (sel) sel.addEventListener('change', () => { tbAcct = sel.value; sel.blur(); renderSourcePanels(); });
+    const slot = el.querySelector('[data-tb-drp-slot]'); if (slot) { slot.appendChild(tbDrpHost); drp(tbDrpHost, { presets: mgPresets(), value: tbDrpValue, pick: tbDrpPick }); }
+    const sp = el.querySelector('[data-tb-spent]'); if (sp) sp.addEventListener('change', () => { tbSpentOnly = sp.checked; renderSourcePanels(); });
+    const stS = el.querySelector('[data-tb-status]'); if (stS) stS.addEventListener('change', () => { tbStatusF = stS.value; stS.blur(); renderSourcePanels(); });
+    const niS = el.querySelector('[data-tb-niche]'); if (niS) niS.addEventListener('change', () => { tbNicheF = niS.value; niS.blur(); renderSourcePanels(); });
+    const cb = el.querySelector('[data-tb-colsbtn]'), cp = el.querySelector('[data-tb-colspanel]');
+    if (cb && cp) {
+      cb.addEventListener('click', (e) => { e.stopPropagation(); cp.hidden = !cp.hidden; if (!cp.hidden) { const r = cb.getBoundingClientRect(), w = Math.min(300, window.innerWidth * 0.9); cp.style.top = Math.round(r.bottom + 6) + 'px'; cp.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px'; } });
+      cp.addEventListener('change', (e) => { const k = e.target.dataset.tbCol; if (!k) return; tbColsOff = tbColsOff.filter(x => x !== k); if (!e.target.checked) tbColsOff.push(k); savePref('tbColsOff', JSON.stringify(tbColsOff)); const box = el.querySelector('#tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov); });
+    }
+    const hd = document.getElementById('campOtherHead'), ov0 = tbGet('overview'); if (hd) hd.textContent = ov0.data ? tbHeadText(ov0.data) : 'Campanhas — Taboola';
     const inp = el.querySelector('[data-tb-search]');
-    if (inp) inp.addEventListener('input', () => { tbSearch = inp.value; const box = el.querySelector('#tbTableBox'), ov = tbGet('overview'); if (box && ov.data) { box.innerHTML = tbBody(ov); tbBindGo(box); } });
+    if (inp) inp.addEventListener('input', () => { tbSearch = inp.value; const box = el.querySelector('#tbTableBox'), ov = tbGet('overview'); if (box && ov.data) tbSetBox(box, ov); });
+    tbBind(el); mgDecorate(el, TB_DECOR); tbBulkPaint();
   }
   function tbUnmount(el){ if (el && el.classList.contains('tb-root')) { el.classList.remove('tb-root'); el.classList.add('empty-state'); } }
   // ---- Taboola: actions (pause / activate) and what its refusals mean, in plain words ----
   const tbLocal = {}; // campaign id -> { active, until }: what was just changed here, shown until the Taboola report catches up
   function tbIsOn(c){ const lo = tbLocal[c.id]; return lo && lo.until > Date.now() ? lo.active : c.active !== false; }
-  function tbFlush(){ Object.keys(tbCache).forEach(k => { if (tbCache[k]) tbCache[k].at = 0; }); }
+  function tbFlush(){ Object.keys(tbCache).forEach(k => { const c = tbCache[k]; if (c) { c.at = 0; if (c.loading) c.again = true; } }); }
   const TB_ERR = { account_not_found: 'Essa conta do Taboola não está mais na lista. Recarregue a página.', invalid_items: 'Algum anúncio está sem título ou com a imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_name: 'Nome da campanha vazio ou longo demais.', invalid_branding: 'A Marca está vazia ou longa demais (até 60 letras).', invalid_budget: 'Orçamento diário inválido.', invalid_strategy: 'Escolha a estratégia de novo.', invalid_objective: 'Objetivo da campanha inválido.', invalid_countries: 'Escolha pelo menos um país.', invalid_platforms: 'Escolha as plataformas de novo.', invalid_dates: 'Confira as datas de início e fim.', invalid_schedule: 'Confira os horários marcados.', invalid_tracking: 'O rastreamento geral está longo demais.', invalid_cpc: 'Lance por clique inválido.', invalid_cpa: 'CPA alvo inválido.', bad_params: 'Faltou um dado no pedido. Recarregue a página e tente de novo.', unauthorized: 'Sem acesso. Recarregue a página.', taboola_not_configured: 'O Taboola não está conectado. Veja em Integrações.' };
   function tbPlainRefusal(status, field, detail){
     const st = Number(status) || 0, d = String(detail || '').trim();
@@ -3748,14 +3996,15 @@
     setTimeout(() => { const m = document.getElementById('mgBulkMsg'); if (m) { m.textContent = ok + ' feito' + (ok === 1 ? '' : 's') + (bad.length ? ', ' + bad.length + ' não deu: ' + bad[0] : ''); m.style.color = bad.length ? 'var(--bad)' : ''; } }, 400);
   }
   let mgWidths = (() => { try { return JSON.parse(loadPref('mgWidths', '{}')) || {}; } catch (e) { return {}; } })();
-  function mgDefW(label){ const l = String(label).toLowerCase(); if (l === 'sel') return 40; if (l === 'liga') return 70; if (l === '') return 190; if (l === 'campanha' || l === 'anúncio' || l === 'site / fonte') return 300; if (l === 'status' || l === 'aprovação') return 130; if (l === 'conta') return 140; return Math.max(88, label.length * 9 + 38); }
+  function mgDefW(label){ const l = String(label).toLowerCase(); if (l === 'sel') return 40; if (l === 'liga') return 70; if (l === '') return 190; if (l === 'campanha' || l === 'anúncio' || l === 'site / fonte' || l === 'site') return 300; if (l === 'status' || l === 'aprovação') return 130; if (l === 'conta') return 140; return Math.max(88, label.length * 9 + 38); }
   function mgThLabel(th){ return th.dataset.mgk || th.textContent.replace(/[↑↓]/g, '').trim(); }
   function mgThKey(th){ return mgTab + ':' + mgThLabel(th); }
   // same behaviour as the NewsBreak table: every column has its own width (drag the edge; double-click fits it), saved on this device
-  function mgDecorate(root){
+  function mgDecorate(root, cfg){
+    const W = cfg ? cfg.widths : mgWidths, keyOf = cfg ? cfg.key : mgThKey, save = cfg ? cfg.save : () => savePref('mgWidths', JSON.stringify(mgWidths)), drag = cfg ? cfg.drag : () => { mgLastDrag = Date.now(); };
     root.querySelectorAll('table.ctable').forEach(table => {
       const ths = [...table.querySelectorAll('thead th')]; if (!ths.length) return;
-      const keys = ths.map(mgThKey), base = ths.map((th, i) => Math.max(40, Math.round(mgWidths[keys[i]] || mgDefW(mgThLabel(th)))));
+      const keys = ths.map(keyOf), base = ths.map((th, i) => Math.max(40, Math.round(W[keys[i]] || mgDefW(mgThLabel(th)))));
       let cg = table.querySelector('colgroup'); if (cg) cg.remove();
       cg = document.createElement('colgroup'); cg.innerHTML = base.map(x => '<col style="width:' + x + 'px">').join(''); table.insertBefore(cg, table.firstChild);
       // the table always fills the page: with room to spare the columns grow together (proportionally); too narrow, it scrolls
@@ -3766,7 +4015,7 @@
         th.style.position = 'relative';
         const h = document.createElement('span'); h.className = 'col-rs'; th.appendChild(h);
         h.addEventListener('click', (e) => e.stopPropagation());
-        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete mgWidths[keys[i]]; savePref('mgWidths', JSON.stringify(mgWidths)); mgLastDrag = Date.now(); base[i] = Math.max(40, mgDefW(mgThLabel(th))); cg.children[i].style.width = base[i] + 'px'; fill(); });
+        h.addEventListener('dblclick', (e) => { e.stopPropagation(); e.preventDefault(); delete W[keys[i]]; save(); drag(); base[i] = Math.max(40, mgDefW(mgThLabel(th))); cg.children[i].style.width = base[i] + 'px'; fill(); });
         h.addEventListener('mousedown', (e) => {
           e.preventDefault(); e.stopPropagation();
           // while dragging, freeze the columns at what is on screen so the edge follows the mouse exactly
@@ -3777,8 +4026,8 @@
           const mv = (ev) => { nw = Math.max(40, Math.round(startW + ev.clientX - startX)); cg.children[i].style.width = nw + 'px'; table.style.width = (shown.reduce((a, b) => a + b, 0) - startW + nw) + 'px'; };
           const up = () => {
             document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); h.classList.remove('on'); document.body.classList.remove('col-resizing');
-            if (nw !== startW) { base[i] = nw; mgWidths[keys[i]] = nw; savePref('mgWidths', JSON.stringify(mgWidths)); }
-            base.forEach((x, k) => { cg.children[k].style.width = x + 'px'; }); fill(); mgLastDrag = Date.now();
+            if (nw !== startW) { base[i] = nw; W[keys[i]] = nw; save(); }
+            base.forEach((x, k) => { cg.children[k].style.width = x + 'px'; }); fill(); drag();
           };
           document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
         });
