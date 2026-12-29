@@ -2453,7 +2453,8 @@ const TBR_ACTIONS = ["block_site", "notify"];
 async function tbrLoadRules(env) {
   const raw = await env.COSTS_KV.get("taboola_rules");
   if (!raw) return [];
-  try { return JSON.parse(raw); } catch { return []; }
+  // name rules saved before impressions existed: the first impression counts too (whichever comes first)
+  try { return JSON.parse(raw).map((r) => (r && r.type === "block_pattern" && r.minImpressions === undefined ? { ...r, minImpressions: 1 } : r)); } catch { return []; }
 }
 async function tbrMode(env) {
   const m = await env.COSTS_KV.get("taboola_engine_mode");
@@ -2470,9 +2471,11 @@ function tbrClean(b, existingId) {
   if (type === "block_pattern") {
     const pats = (Array.isArray(b.patterns) ? b.patterns : String(b.patterns || "").split(/[\n,]/)).map((x) => String(x).trim()).filter(Boolean);
     if (!pats.length || pats.length > 30 || pats.some((x) => x.length < 2 || x.length > 60)) return { error: "patterns_invalid" };
-    const minClicks = Math.round(Number(b.minClicks));
+    const lim = (v, max) => { const n = Math.round(Number(v)); return isFinite(n) && n >= 1 && n <= max ? n : 0; };
     rule.patterns = pats;
-    rule.minClicks = isFinite(minClicks) && minClicks >= 1 && minClicks <= 1000 ? minClicks : 1;
+    rule.minClicks = lim(b.minClicks, 1000);
+    rule.minImpressions = b.minImpressions === undefined ? 1 : lim(b.minImpressions, 1000000); // a page opened before this field existed sends none
+    if (!rule.minClicks && !rule.minImpressions) rule.minClicks = 1;
   } else {
     const conds = Array.isArray(b.conditions) ? b.conditions : [];
     if (!conds.length || conds.length > 8) return { error: "conditions_invalid" };
@@ -2520,6 +2523,28 @@ async function taboolaWrite(env, conn, path, method, body) {
   throw new Error("taboola auth -> 401");
 }
 
+// "today" as the account sees it: Taboola reads report dates in the account's time zone, not in Brasília's
+function tbAccountDay(a) {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: a.timezone || "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  catch { return todayKeySaoPaulo(); }
+}
+// which trigger of a name rule the site reached: "clique", "impressão" or "" (whichever comes first blocks)
+function tbrBlockTrigger(rule, m) {
+  if (rule.minClicks > 0 && m.clicks >= rule.minClicks) return "clique";
+  if (rule.minImpressions > 0 && m.impressions >= rule.minImpressions) return "impressão";
+  return "";
+}
+// today's sites of an account, newest numbers first: the realtime report (minutes old), else the hourly one
+async function tbrTodaySites(env, a) {
+  const day = tbAccountDay(a);
+  try { const rep = await taboolaRealtime(env, a, "realtime-campaign-summary", "by_site", day, null); if (rep && Array.isArray(rep.results)) return { rows: rep.results, live: true }; } catch (e) { /* hourly below */ }
+  const rep = await taboolaReport(env, a.conn, a.id, "campaign-summary", "site_breakdown", { start_date: day, end_date: day });
+  return { rows: (rep && rep.results) || [], live: false };
+}
+async function tbrHasRunning(env, a) {
+  try { return await getCached(env, `tbr_running:${a.id}`, 300, async () => ({ n: ((await taboolaFetch(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/campaigns/`)).results || []).filter((c) => /^(RUNNING|DEPLETED)/.test(c.status || "")).length })).then((x) => x.n > 0); }
+  catch { return true; } // could not tell: look at the sites anyway
+}
 async function taboolaBlockedAtAccount(env, conn, acct) {
   try { const j = await taboolaFetch(env, conn, `/api/1.0/${encodeURIComponent(acct)}/block-publisher`); return new Set(((j && j.sites) || []).map((x) => String(x).toLowerCase())); }
   catch { return new Set(); }
@@ -2537,23 +2562,30 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
   const inScope = (r, a) => !r.accounts || !r.accounts.length || r.accounts.includes(a.id);
   const done = (k) => !ignoreState && state.done && state.done[k];
   const simmed = (k) => !ignoreState && state.sim && state.sim[k];
+  // a block Taboola refused is tried again only after an hour (and not every minute, with a warning each time)
+  const failing = (k) => !ignoreState && state.fail && state.fail[k] && Date.now() - state.fail[k] < 3600000;
   for (const a of advs) {
     const mine = blockRules.filter((r) => inScope(r, a));
-    if (mine.length) {
-      let rep; try { rep = await taboolaReport(env, a.conn, a.id, "campaign-summary", "site_breakdown", { start_date: today, end_date: today }); } catch { continue; }
-      const blocked = await taboolaBlockedAtAccount(env, a.conn, a.id);
-      for (const r of (rep && rep.results) || []) {
+    if (mine.length && (await tbrHasRunning(env, a))) {
+      let got; try { got = await tbrTodaySites(env, a); } catch { continue; }
+      // only the sites whose name a rule is after and that already showed up (a click or an impression)
+      const hits = [];
+      for (const r of got.rows) {
         evaluated++;
         const id = String(r.site || r.site_id || "");
-        if (!id || blocked.has(id.toLowerCase()) || tbNum(r.clicks) < 1) continue;
+        if (!id) continue;
+        const m = tbrMetrics(r);
         for (const rule of mine) {
-          const prefix = tbrNameMatch(rule, r);
-          if (tbNum(r.clicks) < rule.minClicks || !prefix) continue;
+          const prefix = tbrNameMatch(rule, r), trigger = prefix ? tbrBlockTrigger(rule, m) : "";
+          if (!trigger) continue;
           const key = `${rule.id}:${a.id}:${id}`;
-          if (done(key)) continue;
-          plan.push({ kind: "block_account", rule, account: a.id, accountName: a.name, conn: a.conn, siteId: id, site: r.site_name || id, prefix, metrics: tbrMetrics(r), key, simulated: !!simmed(key) });
+          if (!done(key) && !failing(key)) hits.push({ kind: "block_account", rule, account: a.id, accountName: a.name, conn: a.conn, siteId: id, site: r.site_name || id, prefix, trigger, live: got.live, metrics: m, key, simulated: !!simmed(key) });
           break;
         }
+      }
+      if (hits.length) {
+        const blocked = await taboolaBlockedAtAccount(env, a.conn, a.id);
+        for (const h of hits) if (!blocked.has(h.siteId.toLowerCase())) plan.push(h);
       }
     }
     const opts = optRules.filter((r) => inScope(r, a));
@@ -2602,37 +2634,47 @@ async function runTaboolaRules(env, opts) {
   if (!((await loadConnections(env)).taboola || []).length) return { ran: false };
   const stRaw = await env.COSTS_KV.get("taboola_rules_state");
   const state = stRaw ? JSON.parse(stRaw) : {};
-  state.done = state.done || {}; state.sim = state.sim || {};
+  state.done = state.done || {}; state.sim = state.sim || {}; state.fail = state.fail || {};
+  if (opts && opts.onlyRuleId) for (const k of Object.keys(state.fail)) if (k.startsWith(opts.onlyRuleId + ":")) delete state.fail[k]; // "run now" tries the refused ones again
+  for (const k of Object.keys(state.fail)) if (Date.now() - state.fail[k] > 86400000) delete state.fail[k];
   const { plan, evaluated } = await planTaboolaRules(env, rules, state, false);
   if (!plan.length) return { ran: true, evaluated, actions: 0, mode };
   const logRaw = await env.COSTS_KV.get("taboola_rules_log");
   const log = logRaw ? JSON.parse(logRaw) : [];
   const lines = [];
   const blockedAdd = [];
-  const fresh = plan.filter((p) => !(mode === "notify" && p.simulated));
+  let fresh = plan.filter((p) => !(mode === "notify" && p.simulated));
   // account-level blocks go in one PATCH per account
   const byAcct = new Map();
   for (const p of fresh.filter((x) => x.kind === "block_account")) { const l = byAcct.get(p.account) || []; l.push(p); byAcct.set(p.account, l); }
   const failedKeys = new Set();
   if (mode === "on") {
     for (const [acct, list] of byAcct) {
-      try { await taboolaWrite(env, list[0].conn, `/api/1.0/${encodeURIComponent(acct)}/block-publisher`, "PATCH", { patch_operation: "ADD", sites: list.map((p) => p.siteId) }); }
-      catch (e) { list.forEach((p) => { p.error = String((e && e.message) || e).slice(0, 200); failedKeys.add(p.key); }); }
+      const block = (sites) => taboolaSend(env, list[0].conn, `/api/1.0/${encodeURIComponent(acct)}/block-publisher`, "PATCH", { patch_operation: "ADD", sites });
+      const fail = (p, e) => { p.error = tbRefusedText(e).slice(0, 200); failedKeys.add(p.key); };
+      try { await block(list.map((p) => p.siteId)); }
+      catch (e) {
+        if (e.status !== 400 || list.length === 1) { list.forEach((p) => fail(p, e)); continue; }
+        for (const p of list.slice(0, 12)) { try { await block([p.siteId]); } catch (e1) { fail(p, e1); } }
+        list.slice(12).forEach((p) => { p.later = true; }); // the rest goes in the next minute
+      }
     }
     for (const p of fresh.filter((x) => x.kind === "block_campaign_site")) {
       try { await taboolaWrite(env, p.conn, `/api/1.0/${encodeURIComponent(p.account)}/campaigns/${encodeURIComponent(p.campaignId)}`, "PATCH", { patch_operation: "ADD", publisher_targeting: { type: "EXCLUDE", value: [p.siteId] } }); }
       catch (e) { p.error = String((e && e.message) || e).slice(0, 200); failedKeys.add(p.key); }
     }
   }
+  fresh = fresh.filter((p) => !p.later);
   for (const p of fresh) {
     const failed = failedKeys.has(p.key);
+    if (failed) state.fail[p.key] = Date.now();
     const verb = p.kind === "block_account" ? "bloquear na conta" : p.kind === "block_campaign_site" ? "bloquear na campanha" : "avisar";
-    const entry = { at: Date.now(), ruleId: p.rule.id, ruleName: p.rule.name, kind: p.kind, account: p.accountName, campaign: p.campaign || null, site: p.site, siteId: p.siteId, metrics: p.metrics,
+    const entry = { at: Date.now(), ruleId: p.rule.id, ruleName: p.rule.name, kind: p.kind, account: p.accountName, campaign: p.campaign || null, site: p.site, siteId: p.siteId, metrics: p.metrics, trigger: p.trigger || null,
       result: failed ? "erro" : (mode === "on" ? "feito" : "simulado"), detail: failed ? p.error : (mode === "on" ? (p.kind === "notify" ? "aviso" : "site bloqueado") : "só aviso: teria feito — " + verb) };
     log.unshift(entry);
     if (!failed) { if (mode === "on") state.done[p.key] = Date.now(); else state.sim[p.key] = Date.now(); }
-    if (p.kind === "block_account" && !failed) blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId, site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" });
-    if (p.rule.notify !== false || p.kind === "notify" || failed) lines.push((failed ? "FALHOU: " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
+    if (p.kind === "block_account") blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId, site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" && !failed, trigger: p.trigger || null, metrics: { clicks: p.metrics.clicks, impressions: p.metrics.impressions, cost: p.metrics.cost }, ...(failed ? { failed: true, error: p.error } : {}) });
+    if (p.rule.notify !== false || p.kind === "notify" || failed) lines.push((failed ? "O Taboola recusou o bloqueio: " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
   }
   if (blockedAdd.length) {
     const braw = await env.COSTS_KV.get("taboola_blocked");
@@ -2650,7 +2692,7 @@ async function runTaboolaRules(env, opts) {
     await env.COSTS_KV.put("taboola_rules_log", JSON.stringify(log.slice(0, 200)));
     if (lines.length) await sendPush(env, "Taboola" + (mode === "notify" ? " (só aviso)" : "") + ": " + lines.length + (lines.length === 1 ? " site" : " sites"), lines.slice(0, 6).join("\n"), "rules");
   }
-  return { ran: true, evaluated, actions: fresh.length, mode };
+  return { ran: true, evaluated, actions: fresh.length, failed: fresh.filter((p) => failedKeys.has(p.key)).length, mode };
 }
 
 
@@ -4959,11 +5001,31 @@ async function handleRequest(request, env) {
     if (url.pathname === "/taboola/peek" && request.method === "GET") {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
-      const acct = url.searchParams.get("account") || "", id = url.searchParams.get("campaign") || "";
-      if (!/^\d{3,20}$/.test(id)) return json({ error: "bad_params" }, 400, origin);
+      const acct = url.searchParams.get("account") || "", id = url.searchParams.get("campaign") || "", what = url.searchParams.get("what") || "campaign";
       const adv = (await taboolaAllAdvertisers(env)).find((a) => a.id === acct);
       if (!adv) return json({ error: "account_not_found" }, 404, origin);
+      const q = String(url.searchParams.get("q") || "").toLowerCase().slice(0, 40);
+      const has = (x) => !q || String(x || "").toLowerCase().includes(q);
       try {
+        if (what === "publishers") {
+          const j = await taboolaFetch(env, adv.conn, `/api/1.0/${encodeURIComponent(adv.id)}/allowed-publishers/`);
+          const all = (j && j.results) || [], hit = all.filter((p) => has(p.name) || has(p.account_id));
+          return json({ total: all.length, metadata: (j && j.metadata) || null, matches: hit.length, types: [...new Set(all.map((p) => p.type))].slice(0, 10), sample: hit.slice(0, 80).map((p) => ({ id: p.id, name: p.name, account_id: p.account_id, type: p.type, partner_types: p.partner_types })) }, 200, origin);
+        }
+        if (what === "blocked") {
+          const j = await taboolaFetch(env, adv.conn, `/api/1.0/${encodeURIComponent(adv.id)}/block-publisher`);
+          const all = (j && j.sites) || [];
+          return json({ total: all.length, matches: all.filter(has).length, sample: all.filter(has).slice(0, 80) }, 200, origin);
+        }
+        if (what === "sites") {
+          const day = tbAccountDay(adv), out = { day, timezone: adv.timezone || null };
+          for (const [k, rep, dim, params] of [["realtime", "realtime-campaign-summary", "by_site", { start_date: `${day}T00:00:00`, end_date: `${day}T23:59:59` }], ["hourly", "campaign-summary", "site_breakdown", { start_date: day, end_date: day }]]) {
+            try { const r = await taboolaReport(env, adv.conn, adv.id, rep, dim, params); const rows = (r && r.results) || []; out[k] = { rows: rows.length, noClick: rows.filter((x) => !tbNum(x.clicks)).length, first: rows.slice(0, 3), named: rows.filter((x) => q && (has(x.site) || has(x.site_name))).slice(0, 10) }; }
+            catch (e) { out[k] = { error: String((e && e.message) || e).slice(0, 160) }; }
+          }
+          return json(out, 200, origin);
+        }
+        if (!/^\d{3,20}$/.test(id)) return json({ error: "bad_params" }, 400, origin);
         const base = `/api/1.0/${encodeURIComponent(adv.id)}/campaigns/${id}`;
         const campaign = await taboolaFetch(env, adv.conn, base);
         const items = await taboolaFetch(env, adv.conn, `${base}/items/`).catch(() => null);
@@ -5052,7 +5114,7 @@ async function handleRequest(request, env) {
         const logRaw = await env.COSTS_KV.get("taboola_rules_log");
         const braw = await env.COSTS_KV.get("taboola_blocked");
         const blocked = braw ? JSON.parse(braw) : {};
-        const rules = (await tbrLoadRules(env)).map((r) => { const l = blocked[r.id] || []; return r.type === "block_pattern" ? { ...r, blockedCount: l.filter((x) => !x.simulated).length, simCount: l.filter((x) => x.simulated).length } : r; });
+        const rules = (await tbrLoadRules(env)).map((r) => { const l = blocked[r.id] || []; return r.type === "block_pattern" ? { ...r, blockedCount: l.filter((x) => !x.simulated && !x.failed).length, simCount: l.filter((x) => x.simulated).length, failCount: l.filter((x) => x.failed).length } : r; });
         return json({ rules, mode: await tbrMode(env), log: (logRaw ? JSON.parse(logRaw) : []).slice(0, 100) }, 200, origin);
       }
       if (request.method === "GET" && sub && url.pathname.split("/")[4] === "blocked") {
