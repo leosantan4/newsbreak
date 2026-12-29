@@ -3497,7 +3497,7 @@
   }
   function tbStatusOf(c){ const lo = tbLocal[c.id]; return lo && lo.until > Date.now() && c.status !== 'REJECTED' ? (lo.active ? ['Ligada agora', 'act'] : ['Pausada agora', '']) : (TB_STATUS[c.status] || [c.status || '–', '']); }
   // Taboola's reason comes as a code: say what it is about (the code itself stays in the tooltip)
-  const TB_REASON = [[/LANDING_PAGE/i, 'página de destino'], [/POLICY/i, 'violação de política'], [/THUMBNAIL|IMAGE/i, 'imagem'], [/TITLE|TEXT|DESCRIPTION/i, 'texto do anúncio'], [/BRAND/i, 'marca'], [/URL|LINK/i, 'link']];
+  const TB_REASON = [[/LANDING_PAGE_REQUIRES_LICENSING/i, 'a página de destino precisa mostrar os dados de licença/registro do negócio'], [/LANDING_PAGE/i, 'página de destino'], [/POLICY/i, 'violação de política'], [/THUMBNAIL|IMAGE/i, 'imagem'], [/TITLE|TEXT|DESCRIPTION/i, 'texto do anúncio'], [/BRAND/i, 'marca'], [/URL|LINK/i, 'link']];
   function tbReasonLine(code, rejected){ if (!code) return ''; const h = TB_REASON.find(x => x[0].test(code)); return '<div class="rule-line cell-muted" title="' + ccEsc(code) + '">' + (rejected ? 'Motivo: ' : 'Aviso do Taboola: ') + ccEsc(h ? h[1] : String(code).replace(/_/g, ' ').toLowerCase()) + '</div>'; }
   function tbHeadText(d){
     const all = tbAllCamps(d), act = all.filter(c => tbStKey(c) === 'active').length, off = all.filter(c => ['limit', 'review'].indexOf(tbStKey(c)) !== -1).length;
@@ -3539,7 +3539,7 @@
         : c.strategy === 'MAX_CONVERSIONS' ? '<span class="cell-muted">–</span><div class="ctable-sub">máx. conv.</div>'
         : c.bid == null ? '<span class="cell-muted">–</span>' : tbEditCell('cpc', c, MG_CPC(c.bid), c.bid) + (c.strategy === 'SMART' ? '<div class="ctable-sub">lance inteligente</div>' : '');
       const cell = {
-        status: '<td style="text-align:left;">' + tbChip(st[0], st[1]) + tbReasonLine(c.rejectReason, c.status === 'REJECTED') + '</td>',
+        status: '<td style="text-align:left;">' + tbChip(st[0], st[1]) + (c.status === 'REJECTED' || c.approval === 'REJECTED' ? tbReasonLine(c.rejectReason, true) : '') + '</td>',
         account: '<td class="cell-muted" style="text-align:left;">' + ccEsc(c.accountName) + (cur[c.account] && cur[c.account] !== 'USD' ? ' <span title="Moeda desta conta">· ' + ccEsc(tbCur(cur[c.account])) + '</span>' : '') + '</td>',
         budget: num(tbEditCell('budget', c, c.dailyCap == null ? '–' : fmtUSD(c.dailyCap), c.dailyCap)),
         bid: num(bid)
