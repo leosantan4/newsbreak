@@ -3454,8 +3454,8 @@
   // column picker, tick + act on many, Liga switch on the row, budget/bid edited in place, sortable + resizable columns, totals ----------
   let tbPer = { preset: 'today', start: null, end: null }, tbStatusF = 'active', tbSpentOnly = false, tbNicheF = 'all';
   let tbSort = { key: 'spent', dir: -1 }, tbLastDrag = 0, tbLastCheck = null;
-  const tbSel = { campaigns: new Set(), items: new Set(), sites: new Set() }; let tbBulkPending = null;
-  const tbSelSet = () => tbTab === 'campanhas' ? tbSel.campaigns : tbTab === 'anuncios' ? tbSel.items : tbSel.sites;
+  const tbSel = { groups: new Set(), campaigns: new Set(), items: new Set(), sites: new Set() }; let tbBulkPending = null;
+  const tbSelSet = () => tbTab === 'grupos' ? tbSel.groups : tbTab === 'campanhas' ? tbSel.campaigns : tbTab === 'anuncios' ? tbSel.items : tbSel.sites;
   const tbKey = (acc, id) => acc + '|' + id;
   const tbItemKey = x => x.account + '|' + x.campaign + '|' + x.id;
   const tbSiteKey = x => x.account + '|' + x.campaign + '|' + x.siteId;
@@ -3523,6 +3523,7 @@
     const q = tbSearch.trim().toLowerCase(), rows = [];
     tbAllCamps(d).forEach(c => {
       if (tbAcct && c.account !== tbAcct) return;
+      if (tbSel.groups.size && !tbSel.groups.has(tbKey(c.account, tbGidOf(c)))) return;
       if (q && (c.name + ' ' + c.accountName + ' ' + c.id).toLowerCase().indexOf(q) === -1) return;
       if (tbStatusF !== 'all' && tbStKey(c) !== tbStatusF) return;
       if (tbSpentOnly && !(c.spent > 0)) return;
@@ -3556,7 +3557,7 @@
       };
       TB_MET.forEach(m => { cell[m[0]] = tbMetTd(m, c); });
       const sk = tbKey(c.account, c.id), isSel = tbSel.campaigns.has(sk);
-      return '<tr class="' + (isOn ? '' : 'is-off') + (isSel ? ' is-sel' : '') + '"><td class="c"><input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '></td><td>' + (dead ? '<span class="cell-muted" title="Campanha ' + (k === 'rejected' ? 'recusada' : 'encerrada') + ': não dá para ligar">–</span>' : tbSwitch('campaign', a, isOn)) + '</td><td style="text-align:left;"><span class="ct-name-line"><button type="button" class="ctable-name-link" data-tb-go="anuncios"' + a + ' title="Ver os anúncios desta campanha">' + ccEsc(c.name) + '</button>' + mgCopyBtn(c.name) + '</span><div class="ctable-sub">ID ' + ccEsc(c.id) + '</div></td>' +
+      return '<tr class="' + (isOn ? '' : 'is-off') + (isSel ? ' is-sel' : '') + '"><td class="c"><input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '></td><td>' + (dead ? '<span class="cell-muted" title="Campanha ' + (k === 'rejected' ? 'recusada' : 'encerrada') + ': não dá para ligar">–</span>' : tbSwitch('campaign', a, isOn)) + '</td><td style="text-align:left;"><span class="ct-name-line"><button type="button" class="ctable-name-link" data-tb-go="anuncios"' + a + ' title="Ver os anúncios desta campanha">' + ccEsc(c.name) + '</button>' + mgCopyBtn(c.name) + '</span><div class="ctable-sub">ID ' + ccEsc(c.id) + (c.groupName ? ' · grupo ' + ccEsc(c.groupName) : '') + '</div></td>' +
         vis.map(x => cell[x[0]]).join('') + '</tr>';
     }).join('') + '</tbody><tfoot><tr><td class="l" colspan="3" style="text-align:left;">Total (' + rows.length + ')</td>' + vis.map(c => tot[c[0]] !== undefined ? '<td class="r num">' + tot[c[0]] + '</td>' : '<td></td>').join('') + '</tr></tfoot></table></div>';
   }
@@ -3614,7 +3615,35 @@
       return '<tr class="' + (x.blocked ? 'is-off' : '') + (isSel ? ' is-sel' : '') + '"><td class="c">' + (sk ? '<input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '>' : '') + '</td><td>' + sw + '</td><td style="text-align:left;"><span class="ct-name-line"><span class="ct-name-text"><b>' + ccEsc(x.site) + '</b></span>' + mgCopyBtn(x.site) + '</span><div class="ctable-sub">ID ' + ccEsc(x.siteId) + (x.key ? ' · ' + ccEsc(x.key) : '') + (x._camp ? ' · ' + ccEsc(x._camp) : '') + '</div>' + (x.blockedAccount ? '<div class="ctable-sub">bloqueado na conta inteira</div>' : x.blocked ? '<div class="ctable-sub">bloqueado nesta campanha</div>' : '') + '</td><td class="cell-muted" style="text-align:left;">' + ccEsc(x.accountName) + '</td>' + tbMetCells(x) + '</tr>';
     }).join('') + '</tbody>' + tbFoot(rows, 4) + '</table></div>' + tbPager(S) + (S.idsLoading ? '<p class="dre-intro" style="margin:8px 0 0;">Carregando os botões Liga…</p>' : '') + (S.idsErr || S.note ? '<p class="dre-intro" style="margin:8px 0 0;color:var(--bad);">Não consegui carregar os botões Liga: ' + ccEsc(S.idsErr || S.note) + '</p>' : '');
   }
-  function tbBody(ov){ return tbTab === 'sites' ? tbTableSites() : tbTab === 'anuncios' ? tbTableAnuncios() : tbTableCampanhas(ov.data); }
+  // ---- campaign groups: the level above the campaign (group > campaign > ads/sites), like Taboola's own tabs ----
+  // a campaign counts as "in a group" only when that group is in the account's list (the Worker names it then)
+  let tbGroupPrev = null; // the status / spend filters as they were before a group was opened (put back when its chip is closed)
+  const tbGidOf = c => c.groupName != null && c.groupId ? c.groupId : '';
+  const tbGroupOn = g => { const lo = tbLocal['g' + g.id]; return lo && lo.until > Date.now() ? lo.active : g.active !== false; };
+  function tbGroupRows(d){
+    const q = tbSearch.trim().toLowerCase(), rows = [];
+    d.accounts.forEach(a => {
+      if (tbAcct && a.id !== tbAcct) return;
+      const camps = a.campaigns.filter(c => c.status !== 'TERMINATED');
+      const mk = (g, list) => Object.assign(tbSumX(list), { account: a.id, accountName: a.name, id: g.id, name: g.name, status: g.status, active: g.active, nCamps: list.length, nOn: list.filter(c => tbStKey(c) === 'active').length, none: !g.id });
+      (a.groups || []).forEach(g => rows.push(mk(g, camps.filter(c => tbGidOf(c) === g.id))));
+      const loose = camps.filter(c => !tbGidOf(c));
+      if (loose.length) rows.push(mk({ id: '', name: 'Sem grupo', status: null, active: true }, loose));
+    });
+    return rows.filter(r => !q || (r.name + ' ' + r.accountName + ' ' + r.id).toLowerCase().indexOf(q) !== -1);
+  }
+  function tbTableGrupos(d){
+    const rows = subSortRows(tbGroupRows(d), TB_MET, tbSub.grupos, x => x.name);
+    if (!rows.length) return '<div class="empty-state">' + (d.accounts.some(a => (a.groups || []).length || a.campaigns.length) ? 'Nenhum grupo com esse filtro.' : 'Ainda não há grupos de campanha nestas contas do Taboola. O primeiro nasce junto com a primeira campanha, em Criar campanha.') + '</div>';
+    const pick = rows.filter(r => !r.none);
+    return '<div class="table-scroll"><table class="ctable"><thead><tr><th data-mgk="sel" class="c"><input type="checkbox" data-tb-all title="Marcar todos"' + (pick.length && pick.every(r => tbSel.groups.has(tbKey(r.account, r.id))) ? ' checked' : '') + '></th><th>Liga</th>' + subSortName('Grupo de campanha', tbSub.grupos, 'data-tbs2') + '<th style="text-align:left;">Status</th><th style="text-align:left;">Conta</th>' + tbMetHead() + '</tr></thead><tbody>' + rows.map(r => {
+      const on = tbGroupOn(r), sk = tbKey(r.account, r.id), isSel = tbSel.groups.has(sk), lo = tbLocal['g' + r.id], run = r.status === 'RUNNING' || !r.status;
+      const a = ' data-acc="' + ccEsc(r.account) + '" data-id="' + ccEsc(r.id) + '" data-name="' + ccEsc(r.name) + '"';
+      const st = r.none ? '<span class="cell-muted">–</span>' : lo && lo.until > Date.now() ? tbChip(lo.active ? 'Ligado agora' : 'Pausado agora', lo.active ? 'act' : '') : !on ? tbChip('Pausado', '') : run ? tbChip('Ativo', 'act') : '<span title="' + ccEsc(r.status) + '">' + tbChip('Ligado sem entregar', 'warn') + '</span>';
+      return '<tr class="' + (on ? '' : 'is-off') + (isSel ? ' is-sel' : '') + '"><td class="c">' + (r.none ? '' : '<input type="checkbox" data-tb-check="' + ccEsc(sk) + '"' + (isSel ? ' checked' : '') + '>') + '</td><td>' + (r.none ? '<span class="cell-muted" title="Campanhas que não estão em nenhum grupo">–</span>' : tbSwitch('group', a + ' title="Liga ou pausa o grupo inteiro (todas as campanhas dele)"', on)) + '</td><td style="text-align:left;"><span class="ct-name-line"><button type="button" class="ctable-name-link" data-tb-gogroup' + a + ' title="Ver as campanhas deste grupo">' + ccEsc(r.name) + '</button>' + (r.none ? '' : mgCopyBtn(r.name)) + '</span><div class="ctable-sub">' + (r.none ? '' : 'ID ' + ccEsc(r.id) + ' · ') + r.nCamps + ' campanha' + (r.nCamps === 1 ? '' : 's') + (r.nCamps ? ' · ' + r.nOn + ' ativa' + (r.nOn === 1 ? '' : 's') : '') + '</div></td><td style="text-align:left;">' + st + '</td><td class="cell-muted" style="text-align:left;">' + ccEsc(r.accountName) + '</td>' + tbMetCells(r) + '</tr>';
+    }).join('') + '</tbody>' + tbFoot(rows, 5) + '</table></div>';
+  }
+  function tbBody(ov){ return tbTab === 'grupos' ? tbTableGrupos(ov.data) : tbTab === 'sites' ? tbTableSites() : tbTab === 'anuncios' ? tbTableAnuncios() : tbTableCampanhas(ov.data); }
   // Anúncios and Sites: click a header to order by that column (kept per tab); shared by the Taboola and MGID tables
   function subSortArrow(sort, k){ return sort.key === k ? (sort.dir < 0 ? ' ↓' : ' ↑') : ''; }
   function subSortHead(mets, sort, attr){ return mets.map(m => '<th ' + attr + '="' + m[0] + '" title="Ordenar">' + m[1] + subSortArrow(sort, m[0]) + '</th>').join(''); }
@@ -3624,18 +3653,18 @@
     return rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || String(nameOf(a) || '').localeCompare(String(nameOf(b) || '')); });
   }
   function subSortPick(sort, k){ if (sort.key === k) sort.dir = -sort.dir; else { sort.key = k; sort.dir = k === 'name' ? 1 : -1; } }
-  const tbSub = { anuncios: { key: 'spent', dir: -1 }, sites: { key: 'spent', dir: -1 } };
+  const tbSub = { grupos: { key: 'spent', dir: -1 }, anuncios: { key: 'spent', dir: -1 }, sites: { key: 'spent', dir: -1 } };
   let tbGen = 0; // bumped when the screen must be drawn again even with the same data (an edit box that was cancelled)
   const tbScrollLeft = el => [...el.querySelectorAll('.table-scroll')].map(x => [x.scrollLeft, x.scrollTop]);
   const tbScrollBack = (el, left) => { el.querySelectorAll('.table-scroll').forEach((x, i) => { if (left[i]) { if (left[i][0]) x.scrollLeft = left[i][0]; if (left[i][1]) x.scrollTop = left[i][1]; } }); };
   function tbSetBox(box, ov){ const left = tbScrollLeft(box); box.innerHTML = tbBody(ov); mgDecorate(box, TB_DECOR); tbBind(box); tbScrollBack(box, left); }
-  function tbShownRows(){ const ov = tbGet('overview'); if (!ov.data) return []; if (tbTab === 'sites') return tbSitePage(tbSiteRows(ov.data)).filter(x => x.sourceId != null).map(x => ({ key: tbSiteKey(x), o: x })); return tbTab === 'anuncios' ? tbItemRows(ov.data).rows.map(t => ({ key: tbItemKey(t), o: t })) : tbCampRows(ov.data).map(c => ({ key: tbKey(c.account, c.id), o: c })); }
+  function tbShownRows(){ const ov = tbGet('overview'); if (!ov.data) return []; if (tbTab === 'grupos') return tbGroupRows(ov.data).filter(r => !r.none).map(r => ({ key: tbKey(r.account, r.id), o: r })); if (tbTab === 'sites') return tbSitePage(tbSiteRows(ov.data)).filter(x => x.sourceId != null).map(x => ({ key: tbSiteKey(x), o: x })); return tbTab === 'anuncios' ? tbItemRows(ov.data).rows.map(t => ({ key: tbItemKey(t), o: t })) : tbCampRows(ov.data).map(c => ({ key: tbKey(c.account, c.id), o: c })); }
   function tbBulkPaint(){
     const el = document.getElementById('tbBulk'); if (!el) return;
     const set = tbSelSet(), n = set.size;
     el.hidden = !n; if (!n) { tbBulkPending = null; el.innerHTML = ''; return; }
-    const kind = tbTab === 'campanhas' ? 0 : tbTab === 'anuncios' ? 1 : 2;
-    el.innerHTML = '<b>' + n + ' ' + ['campanha', 'anúncio', 'site'][kind] + (n === 1 ? '' : 's') + ' selecionad' + (kind === 0 ? 'a' : 'o') + (n === 1 ? '' : 's') + '</b>' +
+    const kind = tbTab === 'grupos' ? 3 : tbTab === 'campanhas' ? 0 : tbTab === 'anuncios' ? 1 : 2;
+    el.innerHTML = '<b>' + n + ' ' + ['campanha', 'anúncio', 'site', 'grupo'][kind] + (n === 1 ? '' : 's') + ' selecionad' + (kind === 0 ? 'a' : 'o') + (n === 1 ? '' : 's') + '</b>' +
       '<button type="button" class="select-all-btn' + (tbBulkPending === 'ON' ? ' pending' : '') + '" data-tb-bulk="ON">' + (kind === 2 ? 'Liberar' : 'Ativar') + '</button><button type="button" class="select-all-btn' + (tbBulkPending === 'OFF' ? ' pending' : '') + '" data-tb-bulk="OFF">' + (kind === 2 ? 'Bloquear' : 'Pausar') + '</button>' +
       (kind === 0 ? '<label class="ct-bulk-budget">Orçamento/dia $<input type="number" data-tb-bulkval min="1" step="1" placeholder="—"></label>' : '') +
       '<button type="button" class="select-all-btn ct-apply" data-tb-bulk="apply" disabled>Aplicar</button><button type="button" class="select-all-btn" data-tb-bulk="clear">Limpar seleção</button><span class="cell-muted" id="tbBulkMsg"></span>';
@@ -3656,7 +3685,7 @@
     tbBulkPaint();
   }
   async function tbBulkApply(){
-    const kind = tbTab === 'campanhas' ? 0 : tbTab === 'anuncios' ? 1 : 2, set = tbSelSet(), rows = tbShownRows().filter(r => set.has(r.key)).map(r => r.o);
+    const kind = tbTab === 'grupos' ? 3 : tbTab === 'campanhas' ? 0 : tbTab === 'anuncios' ? 1 : 2, set = tbSelSet(), rows = tbShownRows().filter(r => set.has(r.key)).map(r => r.o);
     const bar = document.getElementById('tbBulk'), msg = document.getElementById('tbBulkMsg'), inp = bar.querySelector('[data-tb-bulkval]'), v = inp ? parseFloat(inp.value) : NaN, withVal = isFinite(v) && v > 0, status = tbBulkPending;
     if (!rows.length || !(status || withVal)) return;
     bar.querySelectorAll('button,input').forEach(x => { x.disabled = true; });
@@ -3675,6 +3704,8 @@
         if (kind === 0) {
           if (status && ['rejected', 'ended'].indexOf(tbStKey(r)) === -1) { await tbPost('campaign-status', { account: r.account, campaignId: r.id, active: status === 'ON', name: r.name }); tbLocal[r.id] = { active: status === 'ON', until: Date.now() + 310000 }; }
           if (withVal) await tbPost('campaign-budget', { account: r.account, campaignId: r.id, dailyCap: v, name: r.name });
+        } else if (kind === 3) {
+          if (status) { await tbPost('group-status', { account: r.account, groupId: r.id, active: status === 'ON', name: r.name }); tbLocal['g' + r.id] = { active: status === 'ON', until: Date.now() + 60000 }; }
         } else if (status) await tbPost('item-status', { account: r.account, campaignId: r.campaign, itemId: r.id, active: status === 'ON' });
         ok++;
       } catch (e) { bad.push((r.name || r.title || r.id) + ': ' + e.message); }
@@ -3689,7 +3720,10 @@
   function tbCampHtml(ov, warn){
     const d = ov.data, isC = tbTab === 'campanhas', said = tbNote && Date.now() - tbNote.at < 20000 ? tbNote : null;
     if (isC) tbSelCamps(d).slice(0, 5).forEach(c => { tbGet('items', { account: c.account, campaign: c.id }); tbGet('sites', tbSiteParams(c, true)); tbGet('sites', tbSiteParams(c)); }); // warm up what the next tabs will ask for
-    const tabs = [['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']];
+    const tabs = [['grupos', 'Grupos'], ['campanhas', 'Campanhas'], ['anuncios', 'Anúncios'], ['sites', 'Sites']];
+    const gAll = []; d.accounts.forEach(a => (a.groups || []).forEach(g => gAll.push({ key: tbKey(a.id, g.id), name: g.name, account: a.id }))); d.accounts.forEach(a => gAll.push({ key: tbKey(a.id, ''), name: 'Sem grupo', account: a.id }));
+    const gSel = gAll.filter(g => tbSel.groups.has(g.key)).map(g => g.name), nGroups = gAll.filter(g => g.name !== 'Sem grupo' && (!tbAcct || g.account === tbAcct)).length;
+    const groupChip = gSel.length && isC ? '<span class="ct-chip" title="' + ccEsc('Mostrando só as campanhas de: ' + gSel.join(' | ')) + '"><span class="mg-chip-txt">Grupo: ' + ccEsc(gSel.length > 2 ? gSel[0] + ' +' + (gSel.length - 1) : gSel.join(' · ')) + '</span> <button type="button" data-tb-clearg title="Mostrar as campanhas de todos os grupos">✕</button></span>' : '';
     const accSel = '<select class="camp-search" title="Conta" data-tb-acct><option value="">Todas as contas</option>' + d.accounts.map(a => '<option value="' + ccEsc(a.id) + '"' + (tbAcct === a.id ? ' selected' : '') + '>' + ccEsc(a.name) + '</option>').join('') + '</select>';
     if (tbNicheF !== 'all' && tbNicheF !== 'none' && topNiches().indexOf(tbNicheF) === -1) tbNicheF = 'all';
     const niSel = '<select class="camp-search" title="Nicho" data-tb-niche><option value="all">Todos os nichos</option>' + topNiches().map(n => '<option value="' + ccEsc(n) + '"' + (tbNicheF === n ? ' selected' : '') + '>' + ccEsc(nicheLabel(n)) + '</option>').join('') + '<option value="none"' + (tbNicheF === 'none' ? ' selected' : '') + '>Sem nicho no nome</option></select>';
@@ -3701,7 +3735,7 @@
     const note = tbFresh(d).replace('</p>', (d.eventSplit ? ' Checkout vem do relatório por hora do Taboola: hoje pode estar algumas horas atrás do gasto.' : ' Checkout aparece quando a conta tem o evento de início de checkout no pixel do Taboola.') + '</p>');
     return warn + '<div class="ct-toolbar" style="padding:0 0 12px;"><input type="text" class="camp-search ct-search" data-tb-search placeholder="Buscar por nome ou ID…" value="' + ccEsc(tbSearch) + '"><div data-tb-drp-slot></div>' +
       (isC ? '<label class="ct-spent" title="Mostrar só o que gastou no período"><input type="checkbox" data-tb-spent' + (tbSpentOnly ? ' checked' : '') + '> Só com gasto</label>' + stSel : '') + accSel + (isC ? niSel + colsBtn : '') + '</div>' +
-      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (tbTab === t[0] ? ' active' : '') + '" data-tb-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + tbCampRows(d).length + '</span>' : '') + '</button>').join('') + '</div>' + campChip + '<div class="ct-bulk" id="tbBulk" hidden></div></div><div class="cell-muted" id="tbMsg" style="margin:0 0 8px;font-size:12.5px;' + (said && said.bad ? 'color:var(--bad);' : '') + '">' + ccEsc(said ? said.t : '') + '</div><div id="tbTableBox">' + tbBody(ov) + '</div><div class="tb-foot-note" title="' + ccEsc(note.replace(/<[^>]+>/g, '')) + '">' + note + '</div>';
+      '<div class="tb-bar"><div class="tabs" style="margin:0;">' + tabs.map(t => '<button type="button" class="tab small' + (tbTab === t[0] ? ' active' : '') + '" data-tb-tab="' + t[0] + '">' + t[1] + (t[0] === 'campanhas' ? ' <span class="cell-muted">' + tbCampRows(d).length + '</span>' : t[0] === 'grupos' ? ' <span class="cell-muted">' + nGroups + '</span>' : '') + '</button>').join('') + '</div>' + groupChip + campChip + '<div class="ct-bulk" id="tbBulk" hidden></div></div><div class="cell-muted" id="tbMsg" style="margin:0 0 8px;font-size:12.5px;' + (said && said.bad ? 'color:var(--bad);' : '') + '">' + ccEsc(said ? said.t : '') + '</div><div id="tbTableBox">' + tbBody(ov) + '</div><div class="tb-foot-note" title="' + ccEsc(note.replace(/<[^>]+>/g, '')) + '">' + note + '</div>';
   }
   function tbHtml(mode){
     const ov = tbGet('overview');
@@ -3740,11 +3774,14 @@
     root.querySelectorAll('[data-tbs2]').forEach(h => h.addEventListener('click', () => { if (Date.now() - tbLastDrag < 300) return; subSortPick(tbSub[tbTab] || tbSub.sites, h.dataset.tbs2); tbSitePg = 0; renderSourcePanels(); }));
     root.querySelectorAll('[data-tb-pg]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.tbPg, ov = tbGet('overview'), n = ov.data ? tbSitePages(tbSiteRows(ov.data)) : 1; tbSitePg = a === 'first' ? 0 : a === 'last' ? n - 1 : a === 'next' ? tbSitePg + 1 : tbSitePg - 1; const sc = document.querySelector('#tbTableBox .table-scroll'); if (sc) sc.scrollTop = 0; renderSourcePanels(); }));
     root.querySelectorAll('[data-tb-pickcamp]').forEach(pc => pc.addEventListener('change', () => { if (!pc.value) return; pc.blur(); tbSel.campaigns = new Set([pc.value]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; renderSourcePanels(); }));
+    // a group's name opens its campaigns: all of them, whatever their status or spend
+    root.querySelectorAll('[data-tb-gogroup]').forEach(b => b.addEventListener('click', () => { tbSel.groups = new Set([tbKey(b.dataset.acc, b.dataset.id)]); tbSel.campaigns = new Set(); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; if (!tbGroupPrev) tbGroupPrev = { st: tbStatusF, sp: tbSpentOnly }; tbStatusF = 'all'; tbSpentOnly = false; tbSearch = ''; tbTab = 'campanhas'; savePref('tbTab', tbTab); renderSourcePanels(); }));
     root.querySelectorAll('[data-tb-go]').forEach(b => b.addEventListener('click', () => { tbSel.campaigns = new Set([tbKey(b.dataset.acc, b.dataset.id)]); tbSel.items = new Set(); tbSel.sites = new Set(); tbBulkPending = null; tbTab = b.dataset.tbGo; savePref('tbTab', tbTab); renderSourcePanels(); }));
     const busy = (x, on) => { const t = x.closest('.toggle-switch'); if (t) { if (on) t.setAttribute('data-busy', '1'); else t.removeAttribute('data-busy'); } };
     root.querySelectorAll('[data-tb-toggle]').forEach(x => x.addEventListener('change', () => {
       const kind = x.dataset.tbToggle, on = x.checked, nm = x.dataset.name || ''; busy(x, true);
       const p = kind === 'campaign' ? tbPost('campaign-status', { account: x.dataset.acc, campaignId: x.dataset.id, active: on, name: nm }).then(() => { tbLocal[x.dataset.id] = { active: on, until: Date.now() + 310000 }; })
+        : kind === 'group' ? tbPost('group-status', { account: x.dataset.acc, groupId: x.dataset.id, active: on, name: nm }).then(() => { tbLocal['g' + x.dataset.id] = { active: on, until: Date.now() + 60000 }; })
         : tbPost('item-status', { account: x.dataset.acc, campaignId: x.dataset.camp, itemId: x.dataset.id, active: on });
       p.then(() => { msg(''); tbAfterWrite(); })
         .catch(e => { x.checked = !on; msg('Não consegui ' + (on ? 'ligar' : 'pausar') + (nm ? ' "' + nm + '"' : '') + '. ' + e.message, true); })
@@ -3782,6 +3819,7 @@
     el.querySelectorAll('[data-tb-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.tbPeriod; savePref('period', period); renderAll(); }));
     if (mode === 'dash') return;
     el.querySelectorAll('[data-tb-tab]').forEach(b => b.addEventListener('click', () => { tbTab = b.dataset.tbTab; tbSearch = ''; tbLastCheck = null; savePref('tbTab', tbTab); renderSourcePanels(); }));
+    const clg = el.querySelector('[data-tb-clearg]'); if (clg) clg.addEventListener('click', () => { tbSel.groups = new Set(); if (tbGroupPrev) { tbStatusF = tbGroupPrev.st; tbSpentOnly = tbGroupPrev.sp; tbGroupPrev = null; } renderSourcePanels(); });
     const clr = el.querySelector('[data-tb-clear]'); if (clr) clr.addEventListener('click', () => { tbSel.campaigns = new Set(); tbSel.items = new Set(); tbSel.sites = new Set(); renderSourcePanels(); });
     const sel = el.querySelector('[data-tb-acct]'); if (sel) sel.addEventListener('change', () => { tbAcct = sel.value; sel.blur(); renderSourcePanels(); });
     const slot = el.querySelector('[data-tb-drp-slot]'); if (slot) { slot.appendChild(tbDrpHost); drp(tbDrpHost, { presets: mgPresets(), value: tbDrpValue, pick: tbDrpPick }); }
@@ -3802,20 +3840,23 @@
   const tbLocal = {}; // campaign id -> { active, until }: what was just changed here, shown until the Taboola report catches up
   function tbIsOn(c){ const lo = tbLocal[c.id]; return lo && lo.until > Date.now() ? lo.active : c.active !== false; }
   function tbFlush(){ Object.keys(tbCache).forEach(k => { const c = tbCache[k]; if (c) { c.at = 0; if (c.loading) c.again = true; } }); }
-  const TB_ERR = { account_not_found: 'Essa conta do Taboola não está mais na lista. Recarregue a página.', invalid_items: 'Algum anúncio está sem título ou com a imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_name: 'Nome da campanha vazio ou longo demais.', invalid_branding: 'A Marca está vazia ou longa demais (até 60 letras).', invalid_budget: 'Orçamento diário inválido.', invalid_strategy: 'Escolha a estratégia de novo.', invalid_objective: 'Objetivo da campanha inválido.', invalid_countries: 'Escolha pelo menos um país.', invalid_platforms: 'Escolha as plataformas de novo.', invalid_dates: 'Confira as datas de início e fim.', invalid_schedule: 'Confira os horários marcados.', invalid_tracking: 'O rastreamento geral está longo demais.', invalid_cpc: 'Lance por clique inválido.', invalid_cpa: 'CPA alvo inválido.', bad_params: 'Faltou um dado no pedido. Recarregue a página e tente de novo.', unauthorized: 'Sem acesso. Recarregue a página.', taboola_not_configured: 'O Taboola não está conectado. Veja em Integrações.' };
+  const TB_ERR = { account_not_found: 'Essa conta do Taboola não está mais na lista. Recarregue a página.', invalid_items: 'Algum anúncio está sem título ou com a imagem inválida.', invalid_url: 'O link de destino precisa começar com https://.', invalid_name: 'Nome da campanha vazio ou longo demais.', invalid_branding: 'A Marca está vazia ou longa demais (até 60 letras).', invalid_budget: 'Orçamento diário inválido.', invalid_strategy: 'Escolha a estratégia de novo.', invalid_objective: 'Objetivo da campanha inválido.', invalid_countries: 'Escolha pelo menos um país.', invalid_platforms: 'Escolha as plataformas de novo.', invalid_dates: 'Confira as datas de início e fim.', invalid_schedule: 'Confira os horários marcados.', invalid_tracking: 'O rastreamento geral está longo demais.', invalid_cpc: 'Lance por clique inválido.', invalid_cpa: 'CPA alvo inválido.', invalid_group: 'Escolha o grupo de campanha de novo (ou crie um novo).', invalid_cta: 'Escolha o botão do anúncio de novo.', bad_params: 'Faltou um dado no pedido. Recarregue a página e tente de novo.', unauthorized: 'Sem acesso. Recarregue a página.', taboola_not_configured: 'O Taboola não está conectado. Veja em Integrações.' };
   function tbPlainRefusal(status, field, detail){
     const st = Number(status) || 0, d = String(detail || '').trim();
     if (st === 401 || st === 403) return 'O Taboola recusou o acesso desta conta' + (d ? ' (' + d + ')' : '') + '. Confira a conexão em Integrações. Em conta nova, criar pela API às vezes precisa ser liberado pelo gerente do Taboola.';
     if (st === 429) return 'O Taboola pediu pra esperar (muitos envios seguidos). Tente de novo em 1 minuto.';
     if (st >= 500) return 'O Taboola não respondeu agora. Tente de novo em alguns minutos.';
-    const names = [[/strategy/i, 'a estratégia'], [/daily_cap|spending|budget|delivery/i, 'o orçamento'], [/cpa_goal/i, 'o CPA alvo'], [/cpc|bid/i, 'o lance'], [/branding/i, 'a marca'], [/thumbnail|image/i, 'a imagem'], [/title/i, 'o título'], [/description/i, 'a descrição'], [/tracking/i, 'o rastreamento'], [/url/i, 'o link'], [/country|geo/i, 'os países'], [/platform/i, 'as plataformas'], [/date|schedule/i, 'as datas ou os horários'], [/objective/i, 'o objetivo'], [/name/i, 'o nome da campanha']];
+    const names = [[/strategy/i, 'a estratégia'], [/daily_cap|spending|budget|delivery/i, 'o orçamento'], [/cpa_goal/i, 'o CPA alvo'], [/cpc|bid/i, 'o lance'], [/branding/i, 'a marca'], [/thumbnail|image/i, 'a imagem'], [/title/i, 'o título'], [/description/i, 'a descrição'], [/tracking/i, 'o rastreamento'], [/url/i, 'o link'], [/country|geo/i, 'os países'], [/platform/i, 'as plataformas'], [/date|schedule/i, 'as datas ou os horários'], [/objective/i, 'o objetivo'], [/campaign_group/i, 'o grupo de campanha'], [/cta/i, 'o botão do anúncio'], [/name/i, 'o nome da campanha']];
     const hit = names.find(n => n[0].test(field || '')) || (field ? null : names.find(n => n[0].test(d)));
     return 'O Taboola não aceitou' + (hit ? ' ' + hit[1] : field ? ' o campo "' + field + '"' : '') + (d ? '. O que ele disse: ' + d : '.');
   }
-  function tbPlainError(j){ return TB_ERR[j.error] || (j.error === 'taboola_refused' ? tbPlainRefusal(j.status, j.field, j.detail) : friendlyError(j.error || 'falhou')); }
+  function tbPlainError(j){
+    if (j.error === 'taboola_refused' && j.step === 'group' && Number(j.status) === 400) return 'O Taboola não aceitou o grupo de campanha' + (j.detail ? '. O que ele disse: ' + String(j.detail).trim() : '.');
+    return TB_ERR[j.error] || (j.error === 'taboola_refused' ? tbPlainRefusal(j.status, j.field, j.detail) : friendlyError(j.error || 'falhou'));
+  }
   function tbPost(act, body){
     return fetch(TB_API + act, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Access-Key': COSTS_API_KEY }, body: JSON.stringify(body) })
-      .then(r => r.json().catch(() => ({ error: 'falhou' })).then(j => { if (!r.ok || j.error) throw Object.assign(new Error(tbPlainError(j)), { status: Number(j.status) || r.status }); return j; }));
+      .then(r => r.json().catch(() => ({ error: 'falhou' })).then(j => { if (!r.ok || j.error) throw Object.assign(new Error(tbPlainError(j)), { status: Number(j.status) || r.status, groupId: j.groupId || null, groupName: j.groupName || null }); return j; }));
   }
   // ---- Taboola: what the shared "Criar campanha" form (mgc) needs that is only Taboola's ----
   function tbcStratMap(){ try { return JSON.parse(loadPref('tbcStratBy', '{}')) || {}; } catch (e) { return {}; } }
@@ -3827,13 +3868,84 @@
     mgc.strategy = TBC_STRAT[saved] ? saved : /(^|[^a-z])(bid|cpc)([^a-z]|$)/i.test(name) ? 'FIXED' : 'MAX_CONVERSIONS';
     mgc.price = tbcSavedStrat(mgc.conn, mgc.strategy).price; mgc.stratFor = mgc.conn;
   }
-  // United States until another choice is saved
+  // Brazil (the model campaign) until another choice is saved
   function tbcCountryDefault(){
     if (mgc.ctryInit) return;
     const items = mgc.dict['countries:tb']; if (!items) { mgcDict('countries'); return; }
     if (!items.length) return;
     mgc.ctryInit = true;
-    if (!mgc.countries.length && loadPref('tbcCountries', '') === '') { const us = items.find(x => x.iso === 'US'); if (us) mgc.countries = [{ id: us.id, name: us.name, iso: us.iso }]; }
+    if (!mgc.countries.length && loadPref('tbcCountries', '') === '') { const br = items.find(x => x.iso === 'BR'); if (br) mgc.countries = [{ id: br.id, name: br.name, iso: br.iso }]; }
+  }
+  // ---- campaign groups in the create form: every Taboola campaign is born inside one, and can never change group ----
+  const TBC_GOBJ = [['ONLINE_PURCHASES', 'Vendas online'], ['LEADS_GENERATION', 'Leads (cadastros)'], ['DRIVE_WEBSITE_TRAFFIC', 'Visitas ao site']];
+  const TBC_CTA = [['LEARN_MORE', 'Saiba mais'], ['SHOP_NOW', 'Compre agora'], ['NONE', 'Sem botão']];
+  function tbcGroupMap(){ try { return JSON.parse(loadPref('tbcGroupBy', '{}')) || {}; } catch (e) { return {}; } }
+  const tbcGroupKey = () => 'groups:tb:' + mgc.conn;
+  // null = still reading
+  function tbcGroups(force){
+    const k = tbcGroupKey();
+    if (force) { delete mgc.dict[k]; delete mgc.dict[k + '!']; }
+    if (mgc.dict[k]) return mgc.dict[k];
+    if (!mgc.dictLoading[k]) {
+      mgc.dictLoading[k] = true;
+      fetch(TB_API + 'groups?account=' + encodeURIComponent(mgc.conn), { headers: { 'X-Access-Key': COSTS_API_KEY }, cache: 'no-store' })
+        .then(r => r.json()).then(j => { mgc.dict[k] = j.groups || []; if (j.error) mgc.dict[k + '!'] = true; })
+        .catch(() => { mgc.dict[k] = []; mgc.dict[k + '!'] = true; })
+        .finally(() => { mgc.dictLoading[k] = false; tbcGroupPaint(); });
+    }
+    return null;
+  }
+  function tbcGroupSuggest(){ const iso = mgc.countries.map(c => c.iso || c.name).join('+'); return (mgc.niche || 'Grupo') + (iso ? ' - ' + iso : ''); }
+  // the group used last time for this account + niche comes picked; a niche never used here asks (the choice is final on Taboola's side)
+  function tbcGroupDefault(list){
+    const key = mgc.conn + '#' + (mgc.niche || '');
+    if (mgc.tbGroupFor !== key) { const saved = tbcGroupMap()[key]; mgc.tbGroup = list.some(g => g.id === saved) ? saved : ''; mgc.tbGroupFor = key; }
+    if (mgc.tbGroup && mgc.tbGroup !== 'new' && !list.some(g => g.id === mgc.tbGroup)) mgc.tbGroup = '';
+    if (!mgc.tbGroup && !list.length) mgc.tbGroup = 'new';
+    if (!mgc.tbGroupName || mgc.tbGroupName === mgc.tbGroupAuto) mgc.tbGroupName = mgc.tbGroupAuto = tbcGroupSuggest();
+  }
+  function tbcGroupDup(){ const n = String(mgc.tbGroupName || '').trim().toLowerCase(); return mgc.tbGroup === 'new' && n ? (mgc.dict[tbcGroupKey()] || []).find(g => String(g.name).trim().toLowerCase() === n) : null; }
+  function tbcGroupProblem(){
+    const list = mgc.dict[tbcGroupKey()];
+    if (!list) return 'Aguarde: lendo os grupos desta conta no Taboola.';
+    if (mgc.tbGroup === 'new') return !String(mgc.tbGroupName || '').trim() ? 'Dê um nome ao grupo de campanha novo.' : tbcGroupDup() ? 'Já existe um grupo com esse nome nesta conta: use ele (passo Grupo de campanha).' : '';
+    return mgc.tbGroup && list.some(g => g.id === mgc.tbGroup) ? '' : 'Escolha o grupo de campanha, ou crie um novo.';
+  }
+  function tbcGroupLabel(){ const g = (mgc.dict[tbcGroupKey()] || []).find(x => x.id === mgc.tbGroup); return mgc.tbGroup === 'new' ? 'novo: ' + (String(mgc.tbGroupName || '').trim() || '—') : g ? g.name : '—'; }
+  function tbcGroupNote(){
+    const list = mgc.dict[tbcGroupKey()] || [], cur = list.find(g => g.id === mgc.tbGroup), dup = tbcGroupDup();
+    if (mgc.tbGroup === 'new') return dup ? '<span style="color:var(--bad);">Já existe um grupo com esse nome nesta conta.</span> <button type="button" class="pill small" data-tbc-guse="' + ccEsc(dup.id) + '">Usar o grupo ' + ccEsc(dup.name) + '</button>'
+      : 'O grupo nasce junto com a campanha e não tem orçamento próprio: cada campanha dele tem o seu. <b>O objetivo do grupo não dá para mudar depois.</b>';
+    if (cur) return (cur.active ? '' : '<span style="color:var(--bad);"><b>Este grupo está pausado no Taboola:</b> a campanha só roda depois que ele for ligado (aba Grupos, em Campanhas).</span> ') + 'A campanha entra neste grupo e <b>não dá para trocar de grupo depois</b>.';
+    return 'Escolha em qual grupo a campanha entra, ou crie um novo. <b>Depois de criada, não dá para trocar de grupo.</b>';
+  }
+  function tbcGroupHtml(){
+    const list = tbcGroups();
+    if (!list) return '<span class="cell-muted" style="font-size:12.5px;">Lendo os grupos desta conta no Taboola…</span>';
+    tbcGroupDefault(list);
+    const isNew = mgc.tbGroup === 'new';
+    return '<div class="form-grid">' +
+      (mgc.dict[tbcGroupKey() + '!'] ? '<div class="form-field span2"><div class="mgc-link bad">Não consegui ler os grupos desta conta agora. <button type="button" class="pill small" data-tbc-greload>Tentar de novo</button></div></div>' : '') +
+      '<div class="form-field span2"><label>Grupo</label><select data-tbc-group>' + (list.length ? '<option value=""' + (mgc.tbGroup === '' ? ' selected' : '') + '>— escolha o grupo —</option>' : '') + list.map(g => '<option value="' + ccEsc(g.id) + '"' + (mgc.tbGroup === g.id ? ' selected' : '') + '>' + ccEsc(g.name) + (g.active ? '' : ' (pausado)') + '</option>').join('') + '<option value="new"' + (isNew ? ' selected' : '') + '>+ Criar um grupo novo</option></select></div>' +
+      (isNew ? '<div class="form-field"><label>Nome do grupo novo</label><input type="text" data-tbc-gname value="' + ccEsc(mgc.tbGroupName) + '" maxlength="200"></div>' +
+        '<div class="form-field"><label>Objetivo do grupo</label><select data-tbc-gobj>' + TBC_GOBJ.map(o => '<option value="' + o[0] + '"' + (mgc.tbGroupObj === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' : '') +
+      '<div class="form-field span2"><span class="cell-muted" style="font-size:12.5px;" id="tbcGroupNote">' + tbcGroupNote() + '</span></div></div>';
+  }
+  function tbcGroupNotePaint(){ const n = document.getElementById('tbcGroupNote'); if (!n) return; n.innerHTML = tbcGroupNote(); n.querySelectorAll('[data-tbc-guse]').forEach(el => el.addEventListener('click', () => { mgc.tbGroup = el.dataset.tbcGuse; tbcGroupPaint(); })); }
+  function tbcGroupPaint(){ const box = document.getElementById('tbcGroupBox'); if (box && mgcTb()) { box.innerHTML = tbcGroupHtml(); tbcGroupBind(box); } mgcSumPaint(); }
+  function tbcGroupBind(root){
+    root.querySelectorAll('[data-tbc-group]').forEach(el => el.addEventListener('change', () => { mgc.tbGroup = el.value; mgc.msg = ''; el.blur(); tbcGroupPaint(); }));
+    root.querySelectorAll('[data-tbc-gname]').forEach(el => el.addEventListener('input', () => { mgc.tbGroupName = el.value; tbcGroupNotePaint(); mgcSumPaint(); }));
+    root.querySelectorAll('[data-tbc-gobj]').forEach(el => el.addEventListener('change', () => { mgc.tbGroupObj = el.value; mgcSumPaint(); }));
+    root.querySelectorAll('[data-tbc-greload]').forEach(el => el.addEventListener('click', () => { tbcGroups(true); tbcGroupPaint(); }));
+    root.querySelectorAll('[data-tbc-guse]').forEach(el => el.addEventListener('click', () => { mgc.tbGroup = el.dataset.tbcGuse; tbcGroupPaint(); }));
+  }
+  // what the Worker said about the group: a group it has just made is kept (never made twice), and the choice is remembered per account + niche
+  function tbcGroupAdopt(id, name, isNew, L){
+    if (!id) return;
+    const list = mgc.dict[tbcGroupKey()];
+    if (isNew) { if (list && !list.some(g => g.id === id)) list.push({ id: id, name: name || String(mgc.tbGroupName || '').trim(), status: 'RUNNING', active: true, objective: mgc.tbGroupObj }); mgc.tbGroup = id; mgc.tbGroupName = mgc.tbGroupAuto = ''; if (L) L('Grupo "' + (name || id) + '" criado.', 'ok'); }
+    const gm = tbcGroupMap(); gm[mgc.conn + '#' + (mgc.niche || '')] = id; savePref('tbcGroupBy', JSON.stringify(gm));
   }
   function tbcConvHtml(){
     const k = 'conversions:tb:' + mgc.conn, list = mgc.dict[k], need = mgc.strategy === 'MAX_CONVERSIONS' || mgc.strategy === 'TARGET_CPA';
@@ -3864,7 +3976,8 @@
       prog.status = 'Enviando os anúncios… ' + prog.done + '/' + prog.total; mgcProgPaint();
       for (let tries = 0; ; tries++) {
         try {
-          const j = await tbPost('create-items', { account: mgc.conn, campaignId, url, items: part.map(i => all[i]) });
+          const j = await tbPost('create-items', { account: mgc.conn, campaignId, url, cta: mgc.cta && mgc.cta !== 'NONE' ? mgc.cta : undefined, items: part.map(i => all[i]) });
+          if (j.ctaDropped && !prog.ctaSaid) { prog.ctaSaid = true; L('O Taboola não aceitou o botão "' + ((TBC_CTA.find(c => c[0] === mgc.cta) || [])[1] || mgc.cta) + '": os anúncios subiram sem botão.'); }
           prog.ok += (j.created || 0); prog.done += part.length; L((j.created || 0) + ' anúncio(s) enviado(s).', 'ok'); return null;
         } catch (e) {
           if (e.status === 429 && tries < 2) { L('O Taboola pediu pra esperar. Tentando de novo em 1 minuto (' + (tries + 1) + '/2)…'); await tbcWait(prog, 60, 'O Taboola pediu pra esperar. Nova tentativa em'); continue; }
@@ -3895,7 +4008,7 @@
     const acct = mgcConnOk().find(c => c.id === mgc.conn) || {}, cur = mgcCur().sym, strat = mgcStratOf();
     const campName = mgcFinalName(), renamed = campName !== mgc.name.trim(), url = mgcLinkUrl(), tracking = tbcTracking(url), paused = !!mgc.paused;
     if (!(await uiDialog({ title: 'Criar esta campanha no Taboola?', okText: 'Criar campanha', cancelText: 'Voltar', rows: [
-      ['Nome', campName + (renamed ? ' (o nome sem número já existe)' : '')], ['Conta', acct.name || mgc.conn], ['Marca', mgc.showName.trim()], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
+      ['Nome', campName + (renamed ? ' (o nome sem número já existe)' : '')], ['Conta', acct.name || mgc.conn], ['Grupo', tbcGroupLabel()], ['Marca', mgc.showName.trim()], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
       ['Orçamento', cur + mgc.budget + '/dia'], ['Estratégia', strat[0] + (strat[1] ? ' · ' + cur + mgc.price : '')], ['Plataformas', mgcPlatLabel()], ['Início', paused ? 'pausada' : mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : [], [['Link', shortLinkForDisplay(url)], ['Rastreamento', tracking ? 'geral do Taboola' : 'já está no link']]),
       note: paused ? 'A campanha sobe <b>pausada</b>: não gasta nada até você ativar em Campanhas.' : 'A campanha é criada <b>ativa</b> e começa a gastar assim que o Taboola aprovar os anúncios.' }))) return;
     mgcSync();
@@ -3910,15 +4023,18 @@
       const j = await tbPost('create-campaign', { account: mgc.conn, name: campName, brandingText: mgc.showName.trim(), dailyBudget: parseFloat(mgc.budget), strategy: mgc.strategy,
         cpc: mgc.strategy === 'FIXED' || mgc.strategy === 'SMART' ? parseFloat(mgc.price) : undefined, cpaGoal: mgc.strategy === 'TARGET_CPA' ? parseFloat(mgc.price) : undefined,
         countries: mgc.countries.map(c => c.id), platforms: mgcPlatList().map(p => p[2]), startDate: future ? mgc.startDate : null, endDate: mgc.sched === 'time' && mgc.endDate ? mgc.endDate : null,
-        schedule: mgcDayparting(), trackingCode: tracking, paused, url, items: [] });
+        schedule: mgcDayparting(), trackingCode: tracking, paused, url, items: [],
+        group: mgc.tbGroup === 'new' ? { name: String(mgc.tbGroupName || '').trim(), objective: mgc.tbGroupObj } : { id: mgc.tbGroup } });
+      tbcGroupAdopt(j.groupId, j.groupName, j.groupNew, L);
       campaignId = j.campaignId; L('Campanha criada (id ' + campaignId + ')' + (paused ? ', pausada.' : '.'), 'ok');
       rememberCampName('taboola', campName);
       const sm = tbcStratMap(), mine = sm[mgc.conn] || {}; sm[mgc.conn] = { strategy: mgc.strategy, prices: Object.assign({}, mine.prices, strat[1] ? { [mgc.strategy]: mgc.price } : {}) };
-      savePref('tbcStratBy', JSON.stringify(sm)); savePref('tbcBudget', mgc.budget); savePref('tbcShowName', mgc.showName); if (mgc.niche) savePref('tbcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('tbcDesc', mgc.desc); savePref('tbcCountries', JSON.stringify(mgc.countries));
+      savePref('tbcStratBy', JSON.stringify(sm)); savePref('tbcBudget', mgc.budget); savePref('tbcShowName', mgc.showName); if (mgc.niche) savePref('tbcShowNames', JSON.stringify(Object.assign(mgcShowNames(), { [mgc.niche.toUpperCase()]: mgc.showName.trim() }))); savePref('tbcDesc', mgc.desc); savePref('tbcCta', mgc.cta || 'NONE'); savePref('tbcCountries', JSON.stringify(mgc.countries));
       await tbcSendItems(prog, L, campaignId, url, all, all.map((_, i) => i));
       tbcDone(prog, campaignId, url, list, prog.ok, paused);
     } catch (e) {
       prog.err = true; prog.status = campaignId ? 'Parou no meio: ' + e.message : 'Não criou a campanha'; prog.open = true; L(e.message, 'err');
+      if (!campaignId && e.groupId) { tbcGroupAdopt(e.groupId, e.groupName, true, null); L('O grupo "' + (e.groupName || e.groupId) + '" já ficou criado no Taboola e está escolhido aqui: corrija o que ele recusou e clique em Criar campanha de novo (o grupo não é criado duas vezes).'); }
       if (!campaignId) { mgc.msg = e.message; mgc.msgBad = true; }
     }
     mgc.sending = false; mgcPaint();
@@ -4363,7 +4479,7 @@
   function mgcFresh(src){ // only Taboola starts here: the MGID form is the object declared above
     const json = (k, d) => { try { const v = JSON.parse(loadPref(k, 'null')); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } };
     const pl = json('tbcPlat', null);
-    return { src, conn: '', name: '', niche: loadPref('tbcNiche', loadPref('mgcNiche', '')), countries: json('tbcCountries', []), languages: [], budget: loadPref('tbcBudget', ''), strategy: '', price: '', stratFor: '', showName: '', autoShow: '',
+    return { src, conn: '', name: '', niche: loadPref('tbcNiche', loadPref('mgcNiche', '')), countries: json('tbcCountries', []), languages: [], budget: loadPref('tbcBudget', '200'), strategy: '', price: '', stratFor: '', tbGroup: '', tbGroupFor: '', tbGroupName: '', tbGroupAuto: '', tbGroupObj: 'ONLINE_PURCHASES', cta: loadPref('tbcCta', 'LEARN_MORE'), showName: '', autoShow: '',
       sched: 'time', startDate: '', dayPicked: false, endDate: '', cronoOpen: true, dpOpen: false, cal: null, grid: null, bizOnly: false, template: null, tplId: '', tplBusy: false,
       url: '', utm: loadPref('tbcUtm', TBC_UTM_DEFAULT), desc: loadPref('tbcDesc', ''), ads: [], hl: '', pick: false, pickFolder: '__niche', pickSel: [], sending: false, result: null, msg: '', ms: '', msq: '', srcOpt: false, paused: false,
       imgs: [], over: {}, extra: [], seq: 0, combine: 'all', descOpen: new Set(), plat: pl ? { desktop: !!pl.desktop, mobile: !!pl.mobile, tablet: !!pl.tablet, tv: false } : { desktop: false, mobile: true, tablet: false, tv: false },
@@ -4662,13 +4778,20 @@
     const linkLine = lk ? '' : '<div class="form-field span2"><div class="mgc-link bad">Sem link para esta conta' + (mgc.niche ? ' / nicho ' + ccEsc(mgc.niche) : '') + '. <button type="button" class="pill small" data-mgc-act="gotolinks">Cadastrar em Links das contas</button></div></div>';
     hlRankLoad();
     const cp = mgcNicheCopy();
+    const fBudget = '<div class="form-field"><label>Orçamento diário (' + mgcCur().code + ')</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"' + (tb ? ' placeholder="quanto gastar por dia"' : '') + '><small id="mgcMinHint"></small></div>';
+    const fStrat = '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(mgcStrats()).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + mgcStrats()[k][0] + '</option>').join('') + '</select></div>' +
+      (mgcStratOf()[1] ? '<div class="form-field"><label>' + mgcStratOf()[1] + (tb ? ' (' + mgcCur().code + ')' : '') + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' : '<div class="form-field"><label>&nbsp;</label><span class="cell-muted" style="font-size:12.5px;">O Taboola escolhe o lance sozinho para trazer o máximo de vendas com o orçamento do dia.</span></div>');
+    const fBrand = '<div class="form-field span2"><label>' + (tb ? 'Marca — o nome que aparece embaixo do anúncio (obrigatório)' : 'Nome de exibição (obrigatório)') + '</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="' + (tb ? 60 : 120) + '"></div>';
+    const fName = '<div class="form-field span2">' + (tb ? '<label>Nome da campanha</label>' : '') + '<input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div>';
+    const fPaused = '<div class="form-field span2"><label>Criar pausada</label><div style="display:flex;gap:12px;align-items:center;"><label class="toggle-switch"><input type="checkbox" data-mgc-paused' + (mgc.paused ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="cell-muted" style="font-size:12.5px;">' + (mgc.paused ? '<b>Sobe pausada:</b> não gasta nada até você ativar em Campanhas.' : 'Desligado: a campanha sobe ativa e começa a gastar quando o Taboola aprovar os anúncios.') + '</span></div></div>';
+    const fSrcOpt = '<div class="form-field span2"><label>Otimização de fontes</label><div style="display:flex;gap:12px;align-items:center;"><label class="toggle-switch"><input type="checkbox" data-mgc-srcopt' + (mgc.srcOpt ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="cell-muted" style="font-size:12.5px;">' + (mgc.srcOpt ? 'Ativada (padrão do MGID).' : 'Desativada.') + ' <b>Não dá para mudar depois que a campanha é criada.</b></span></div></div>';
     const main =
       result +
       step(1, 'Nicho', 'escolha o nicho — define o link e as imagens da galeria', nichePills) +
       step(2, 'Conta', 'conta do ' + mgcSrcLabel() + ' que vai rodar a campanha', '<div class="form-grid"><div class="form-field span2">' + connSel + connPick + '</div>' + linkLine + '</div>') +
-      step(3, 'Orçamento', 'quanto gastar por dia', '<div class="form-grid">' +
-        '<div class="form-field"><label>Orçamento diário (' + mgcCur().code + ')</label><input type="number" data-mgc="budget" min="1" step="1" value="' + ccEsc(mgc.budget) + '"' + (tb ? ' placeholder="quanto gastar por dia"' : '') + '><small id="mgcMinHint"></small></div><div></div>' +
-        '</div>') +
+      (tb ? step(3, 'Grupo de campanha', 'no Taboola toda campanha fica dentro de um grupo', '<div id="tbcGroupBox">' + tbcGroupHtml() + '</div>') +
+          step(4, 'Campanha', 'nome, marca e se já sobe ligada', '<div class="form-grid">' + fName + fBrand + fPaused + '</div>')
+        : step(3, 'Orçamento', 'quanto gastar por dia', '<div class="form-grid">' + fBudget + '<div></div></div>')) +
       step(4, 'Cronograma', '<button type="button" class="mgc-chev" data-mgc-crono title="' + (mgc.cronoOpen ? 'Recolher' : 'Abrir') + '">' + (mgc.cronoOpen ? '▴' : '▾') + '</button>', !mgc.cronoOpen ? '' :
         '<div class="mgc-crono"><div class="mgc-ch">Selecione quando exibir anúncios</div>' +
         '<div class="mgc-radios"><label><input type="radio" name="mgcSched" value="approved"' + (mgc.sched === 'approved' ? ' checked' : '') + '> Quando aprovado</label><label><input type="radio" name="mgcSched" value="time"' + (mgc.sched === 'time' ? ' checked' : '') + '> No horário</label></div>' +
@@ -4676,21 +4799,17 @@
         '<button type="button" class="mgc-dplink" data-mgc-dp>Defina o horário e os dias. ' + (mgc.dpOpen ? '⌃' : '⌄') + '</button>' + (mgc.dpOpen ? mgcGridHtml() : '') + '</div>') +
       step(5, 'Segmentação', 'onde a campanha roda', '<div class="form-grid">' + mgcMsField('countries') + (tb ? '' : mgcMsField('languages')) +
         '<div class="form-field span2"><label>Plataformas</label><div class="pill-row">' + mgcPlats().map(p => '<button type="button" class="pill' + (mgc.plat[p[0]] ? ' active' : '') + '" data-mgc-plat="' + p[0] + '">' + p[1] + '</button>').join('') + '</div><span class="cell-muted" style="font-size:12.5px;">' + (mgcPlatList().length && mgcPlatList().length < mgcPlats().length ? 'Só ' + ccEsc(mgcPlatList().map(x => x[1]).join(' + ')) + (tb ? '.' : ' — o MGID usa todos os sistemas operacionais desses aparelhos.') : tb ? '<b>Roda em todos os aparelhos</b> (mobile, desktop e tablet).' : mgcPlatList().length ? 'Todas as plataformas.' : '<b>Nenhuma marcada = o MGID segmenta em todas as plataformas</b> (desktop, mobile, tablet e Smart TV), como no painel dele.') + '</span></div></div>') +
-      step(6, 'Estratégia', 'como o ' + mgcSrcLabel() + ' gasta o orçamento', '<div class="form-grid">' +
-        '<div class="form-field"><label>Estratégia</label><select data-mgc="strategy">' + Object.keys(mgcStrats()).map(k => '<option value="' + k + '"' + (mgc.strategy === k ? ' selected' : '') + '>' + mgcStrats()[k][0] + '</option>').join('') + '</select></div>' +
-        (mgcStratOf()[1] ? '<div class="form-field"><label>' + mgcStratOf()[1] + (tb ? ' (' + mgcCur().code + ')' : '') + '</label><input type="number" data-mgc="price" min="0.001" step="0.001" value="' + ccEsc(mgc.price) + '"></div>' : '<div class="form-field"><label>&nbsp;</label><span class="cell-muted" style="font-size:12.5px;">O Taboola escolhe o lance sozinho para trazer o máximo de vendas com o orçamento do dia.</span></div>') +
-        '<div class="form-field span2"><label>' + (tb ? 'Marca — o nome que aparece embaixo do anúncio (obrigatório)' : 'Nome de exibição (obrigatório)') + '</label><input type="text" data-mgc="showName" value="' + ccEsc(mgc.showName) + '" maxlength="' + (tb ? 60 : 120) + '"></div>' +
-        (tb ? '<div class="form-field span2" id="tbcConvBox">' + tbcConvHtml() + '</div>' +
-          '<div class="form-field span2"><label>Criar pausada</label><div style="display:flex;gap:12px;align-items:center;"><label class="toggle-switch"><input type="checkbox" data-mgc-paused' + (mgc.paused ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="cell-muted" style="font-size:12.5px;">' + (mgc.paused ? '<b>Sobe pausada:</b> não gasta nada até você ativar em Campanhas.' : 'Desligado: a campanha sobe ativa e começa a gastar quando o Taboola aprovar os anúncios.') + '</span></div></div></div>'
-        : '<div class="form-field span2"><label>Otimização de fontes</label><div style="display:flex;gap:12px;align-items:center;"><label class="toggle-switch"><input type="checkbox" data-mgc-srcopt' + (mgc.srcOpt ? ' checked' : '') + '><span class="toggle-track"></span></label><span class="cell-muted" style="font-size:12.5px;">' + (mgc.srcOpt ? 'Ativada (padrão do MGID).' : 'Desativada.') + ' <b>Não dá para mudar depois que a campanha é criada.</b></span></div></div></div>')) +
+      (tb ? step(7, 'Orçamento e lance', 'quanto gastar por dia e como o Taboola gasta', '<div class="form-grid">' + fBudget + '<div></div>' + fStrat + '<div class="form-field span2" id="tbcConvBox">' + tbcConvHtml() + '</div></div>')
+        : step(6, 'Estratégia', 'como o MGID gasta o orçamento', '<div class="form-grid">' + fStrat + fBrand + fSrcOpt + '</div>')) +
       (tb ? '' : step(7, 'Rastreamento', 'o evento de conversão que o MGID otimiza e conta', trkBody)) +
-      step(8, 'Nome da campanha', '', '<div class="form-grid"><div class="form-field span2"><input type="text" data-mgc="name" value="' + ccEsc(mgc.name) + '" maxlength="120"></div></div>') +
-      step(9, 'Anúncio', 'cada imagem combina com cada título — os anúncios se montam sozinhos', '<div class="form-grid"><div class="form-field span2 mgc-hlbox"><div class="cc-hl-top"><label>Título</label><div class="mgc-hlbtns">' +
+      (tb ? '' : step(8, 'Nome da campanha', '', '<div class="form-grid">' + fName + '</div>')) +
+      step(9, tb ? 'Anúncios' : 'Anúncio', 'cada imagem combina com cada título — os anúncios se montam sozinhos', '<div class="form-grid"><div class="form-field span2 mgc-hlbox"><div class="cc-hl-top"><label>Título</label><div class="mgc-hlbtns">' +
           (cp.length ? '<button type="button" class="pill small" data-mgc-act="usecopy" title="Usa de uma vez todos os títulos salvos deste nicho">' + (cp.length === 1 ? 'Usar o título salvo do nicho ' : 'Usar os ' + cp.length + ' títulos salvos do nicho ') + ccEsc(mgc.niche) + '</button>' : '') +
           '</div></div>' +
           hlLines.map((t, i) => '<div class="mgc-hlrow"><div class="mgc-hlin"><input type="text" data-mgc-hli="' + i + '" value="' + ccEsc(t) + '" maxlength="200" placeholder="' + (i === 0 ? 'Título do anúncio (ou escolha na setinha)' : 'Outro título') + '" autocomplete="off"><button type="button" class="mgc-hlarrow" data-mgc-hlarrow="' + i + '" title="Escolher entre os títulos salvos" aria-label="Títulos salvos">▾</button></div>' + (hlLines.length > 1 ? '<button type="button" class="budget-cancel" data-mgc-hlrm="' + i + '" title="Tirar este título">✕</button>' : '') + '</div>').join('') +
           '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hladd">+ Adicionar título</button><button type="button" class="pill small" data-mgc-act="hlsave" title="Guarda estes títulos (com a descrição) para usar de novo, aqui e no NewsBreak">Salvar estes títulos</button>' + (mgc.hlNote ? '<span class="cell-muted"><b>' + ccEsc(mgc.hlNote) + '</b></span>' : '') + '<span class="cell-muted">' + (hlLines.length > 1 ? 'cada título combina com cada imagem' : 'este título vai em todos os anúncios — use "+ Adicionar título" para testar mais de um') + '</span></div><div id="mgcMode">' + mgcModeHtml() + '</div></div>' +
           '<div class="form-field span2"><label>Descrição (vale para todos' + (tb ? '; opcional' : '') + ')</label><input type="text" data-mgc="desc" value="' + ccEsc(mgc.desc) + '" maxlength="300"></div>' +
+          (tb ? '<div class="form-field"><label>Botão do anúncio</label><select data-mgc="cta">' + TBC_CTA.map(c => '<option value="' + c[0] + '"' + ((mgc.cta || 'NONE') === c[0] ? ' selected' : '') + '>' + c[1] + '</option>').join('') + '</select></div><div></div>' : '') +
           '<div class="form-field span2">' + (mgc.niche ? '<div class="hl-box">' + hlTopHtml(mgc.niche, 'data-mgc-usehl', 'data-mgc-rmhl', 'data-mgc-act="hlsaved"') + '</div>' : (copyPresets.some(c => c.headline) ? '<div class="mgc-hladd"><button type="button" class="pill small" data-mgc-act="hlsaved">Ver todos os títulos salvos</button></div>' : '')) + '</div></div>' +
         '<div class="step-head step-sub"><div class="step-head-left"><span class="step-title" style="font-size:13px;">Imagem do anúncio</span></div><span class="step-desc">escolha na galeria — dá pra marcar várias de uma vez</span></div>' +
         '<div class="creative-search"><button type="button" class="gallery-action-btn accent" data-mgc-act="pickopen">Abrir galeria</button><input type="text" data-mgc-q list="mgcMediaList" value="' + ccEsc(mgc.pickQ || '') + '" placeholder="ou digite o nome/número do anúncio… (Enter adiciona)" autocomplete="off"><datalist id="mgcMediaList">' + libraryItems.filter(i => ccGalType(i) === 'image' && inFolder(itemCategory(i), mgcNicheFolder())).map(i => '<option value="' + ccEsc(i.name) + '">').join('') + '</datalist><span class="cell-muted" id="mgcAdCount">' + mgcCountText() + '</span></div>' +
@@ -4704,7 +4823,7 @@
     const cn = (mgcConnOk().find(c => c.id === mgc.conn) || {}).name || '—', lkx = mgcLinkUrl(), bad = mgcValidate();
     const budget = parseFloat(mgc.budget) || 0;
     const fin = mgcFinalName();
-    el.innerHTML = row('Conta', ccEsc(cn)) + row('Nome', ccEsc(fin || '—') + (fin !== mgcNamed() ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : ''), fin) +
+    el.innerHTML = row('Conta', ccEsc(cn)) + (mgcTb() ? row('Grupo', ccEsc(tbcGroupLabel())) : '') + row('Nome', ccEsc(fin || '—') + (fin !== mgcNamed() ? '<small class="cc-warn">esse nome já existe: vai com o número no fim</small>' : ''), fin) +
       row('Estratégia', ccEsc(mgcStratOf()[0]) + (mgcStratOf()[1] ? ' · ' + (mgcTb() ? mgcCur().sym : '$') + ccEsc(mgc.price || '—') : '')) + row('Orçamento/dia', (mgcTb() ? mgcCur().sym : '$') + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
       (mgcTb() ? row('Marca', ccEsc(mgc.showName.trim() || '—')) + (mgc.paused ? row('Estado', '<b>Sobe pausada</b>') : '') + row('Rastreamento', !lkx ? '—' : tbcTracking(lkx) ? 'geral do Taboola (ref_id, sub1…)' : 'já está no link', tbcTracking(lkx)) : row('Rastreamento', mgcTrkLabel())) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + (mgcTb() ? '' : row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos'))) +
@@ -4740,12 +4859,13 @@
   function mgcValidate(){
     mgcSync();
     if (!mgc.niche) return 'Escolha o nicho (passo 1).';
+    if (mgcTb()) { const gp = tbcGroupProblem(); if (gp) return gp; }
     if (!mgc.name.trim()) return 'Dê um nome à campanha.';
     if (!mgc.countries.length) return 'Escolha pelo menos um país.';
-    if (!(parseFloat(mgc.budget) >= 1)) return mgcTb() && !String(mgc.budget).trim() ? 'Diga quanto gastar por dia (passo 3).' : 'Orçamento diário inválido.';
-    if (mgcStratOf()[1] && !(parseFloat(mgc.price) > 0)) return mgcTb() ? 'Preencha o valor de "' + mgcStratOf()[1] + '" (passo 6).' : 'Valor da estratégia inválido (CPA ou lance).';
+    if (!(parseFloat(mgc.budget) >= 1)) return mgcTb() && !String(mgc.budget).trim() ? 'Diga quanto gastar por dia (em Orçamento e lance).' : 'Orçamento diário inválido.';
+    if (mgcStratOf()[1] && !(parseFloat(mgc.price) > 0)) return mgcTb() ? 'Preencha o valor de "' + mgcStratOf()[1] + '" (em Orçamento e lance).' : 'Valor da estratégia inválido (CPA ou lance).';
     const mn = mgcMin(); if (mn && mn.low) return 'Orçamento baixo pra esse CPA: com CPA de US$ ' + mn.price + ', o mínimo é US$ ' + mn.min + ' por dia.';
-    if (!mgc.showName.trim()) return mgcTb() ? 'Preencha a Marca (passo 6): o Taboola não aceita sem ela.' : 'Preencha o Nome de exibição (passo 6): o MGID não aceita sem ele.';
+    if (!mgc.showName.trim()) return mgcTb() ? 'Preencha a Marca (passo Campanha): o Taboola não aceita sem ela.' : 'Preencha o Nome de exibição (passo 6): o MGID não aceita sem ele.';
     if (!mgcTb() && mgc.strategy !== 'manualBidding' && !mgc.trk.buy) return 'Rastreamento: escolha o evento de Compra (a estratégia ' + mgcStratOf()[0] + ' precisa dele).';
     if (!mgcLinkUrl()) return 'Falta o link desta conta' + (mgc.niche ? ' / nicho ' + mgc.niche : '') + ': cadastre em Links das contas.';
     if (mgcTb()) { const lp = tbcLinkProblem(mgcLinkUrl()); if (lp) return lp; }
@@ -5066,7 +5186,7 @@
     mgcGridSync();
   }
   function mgcBind(root){
-    mgcBindGrid(root);
+    mgcBindGrid(root); if (mgcTb()) tbcGroupBind(root);
     const dictFind = (kind, v) => { const q = v.trim().toLowerCase(); return mgcDict(kind).find(x => (x.name + (x.iso ? ' (' + x.iso + ')' : '')).toLowerCase() === q || (x.iso && x.iso.toLowerCase() === q) || x.name.toLowerCase() === q); };
     root.querySelectorAll('[data-mgc]').forEach(el => {
       const k = el.dataset.mgc;
