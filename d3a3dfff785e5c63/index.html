@@ -4039,7 +4039,7 @@
     const campName = mgcFinalName(), renamed = campName !== mgc.name.trim(), url = mgcLinkUrl(), tracking = tbcTracking(url), paused = !!mgc.paused;
     if (!(await uiDialog({ title: 'Criar esta campanha no Taboola?', okText: 'Criar campanha', cancelText: 'Voltar', rows: [
       ['Nome', campName + (renamed ? ' (o nome sem número já existe)' : '')], ['Conta', acct.name || mgc.conn], ['Grupo', tbcGroupLabel()], ['Conversão', tbcConvName() || 'todas as da conta'], ['Marca', mgc.showName.trim()], ['Anúncios', String(mgc.ads.length)], ['Países', mgc.countries.map(c => c.iso || c.name).join(', ')],
-      ['Orçamento', cur + mgc.budget + '/dia'], ['Estratégia', strat[0] + (strat[1] ? ' · ' + cur + mgc.price : '')], ['Plataformas', mgcPlatLabel()], ['Início', paused ? 'pausada' : mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : [], [['Link', shortLinkForDisplay(url)], ['Rastreamento', tracking ? 'geral do Taboola' : 'já está no link']]),
+      ['Orçamento', cur + mgc.budget + '/dia'], ['Estratégia', strat[0] + (strat[1] ? ' · ' + cur + mgc.price : '')], ['Plataformas', mgcPlatLabel()], ['Início', paused ? 'pausada' : mgcStartLabel()]].concat(mgc.sched === 'time' && mgc.endDate ? [['Término', mgcEndLabel()]] : [], [['Link', mgcLinkPlain(url)], ['Rastreamento', tracking ? 'geral do Taboola' : 'já está no link']]),
       note: paused ? 'A campanha sobe <b>pausada</b>: não gasta nada até você ativar em Campanhas.' : 'A campanha é criada <b>ativa</b> e começa a gastar assim que o Taboola aprovar os anúncios.' }))) return;
     mgcSync();
     const list = mgc.ads.slice(), all = tbcTeasers(list);
@@ -4714,6 +4714,8 @@
     const base = (mgc.niche ? '[' + mgc.niche + '] ' : '') + '[' + mgcDeviceTag() + '] ' + country + (levas.length ? '[' + levas.join('+') + '] ' : '') + day;
     return freeCampBase(base, mgcTakenNames());
   }
+  // the link as people read it: site and page only, never the tracking parameters
+  function mgcLinkPlain(u){ return String(u || '').replace(/^https?:\/\//i, '').replace(/[?#].*$/, '').replace(/\/$/, ''); }
   function mgcAutoName(){ if (!mgc.name || mgc.name === mgc.autoName) { mgc.name = mgcDefaultName(); mgc.autoName = mgc.name; } }
   function mgcNamed(){ // the niche tag is mandatory, even on a name typed by hand
     const code = String(mgc.niche || '').toUpperCase(); let n = mgc.name.trim();
@@ -4922,7 +4924,7 @@
       row('Estratégia', ccEsc(mgcStratOf()[0]) + (mgcStratOf()[1] ? ' · ' + (mgcTb() ? mgcCur().sym : '$') + ccEsc(mgc.price || '—') : '')) + row('Orçamento/dia', (mgcTb() ? mgcCur().sym : '$') + budget.toLocaleString('en-US', { maximumFractionDigits: 2 })) +
       row('Início', '<b>' + ccEsc(mgcStartLabel()) + '</b>') + row('Fim', '<b>' + ccEsc(mgcEndLabel()) + '</b>') + row('Horários', ccEsc(mgcGridSummary())) +
       (mgcTb() ? row('Conversão', ccEsc(tbcConvName() || 'todas as da conta')) + row('Marca', ccEsc(mgc.showName.trim() || '—')) + (mgc.paused ? row('Estado', '<b>Sobe pausada</b>') : '') + row('Rastreamento', !lkx ? '—' : tbcTracking(lkx) ? 'geral do Taboola (ref_id, sub1…)' : 'já está no link', tbcTracking(lkx)) : row('Rastreamento', mgcTrkLabel())) + row('Plataformas', ccEsc(mgcPlatLabel())) + row('Países', ccEsc(mgc.countries.map(c => c.iso || c.name).join(', ') || '—')) + (mgcTb() ? '' : row('Idiomas', ccEsc(mgc.languages.map(c => c.name).join(', ') || 'todos'))) +
-      row('Link', lkx ? ccEsc(shortLinkForDisplay(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
+      row('Link', lkx ? ccEsc(mgcLinkPlain(lkx)) : '<small class="cc-warn">sem link</small>', lkx) + row('Anúncios', mgc.ads.length ? String(mgc.ads.length) : 'nenhum') +
       '<div class="cc-sum-status' + (bad ? ' bad' : '') + '">' + (bad ? ccEsc(bad) : 'Pronto para criar.') + '</div>';
     const mn = mgcMin(), hint = document.getElementById('mgcMinHint');
     if (hint) { hint.textContent = mn ? 'Mínimo com CPA de US$ ' + mn.price + ': US$ ' + mn.min + ' por dia.' : ''; hint.style.color = mn && mn.low ? 'var(--bad)' : 'var(--muted)'; }
