@@ -4955,6 +4955,21 @@ async function handleRequest(request, env) {
     }
 
     // lists for the "Criar campanha" form of Taboola: countries (shared by every account) and an account's conversion rules
+    // Read-only: one campaign and its first ad exactly as Taboola returns them (to check field names against the real account).
+    if (url.pathname === "/taboola/peek" && request.method === "GET") {
+      const key = request.headers.get("X-Access-Key");
+      if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
+      const acct = url.searchParams.get("account") || "", id = url.searchParams.get("campaign") || "";
+      if (!/^\d{3,20}$/.test(id)) return json({ error: "bad_params" }, 400, origin);
+      const adv = (await taboolaAllAdvertisers(env)).find((a) => a.id === acct);
+      if (!adv) return json({ error: "account_not_found" }, 404, origin);
+      try {
+        const base = `/api/1.0/${encodeURIComponent(adv.id)}/campaigns/${id}`;
+        const campaign = await taboolaFetch(env, adv.conn, base);
+        const items = await taboolaFetch(env, adv.conn, `${base}/items/`).catch(() => null);
+        return json({ campaign, firstItem: (items && items.results && items.results[0]) || null, itemCount: (items && items.results && items.results.length) || 0 }, 200, origin);
+      } catch (err) { return json({ error: "taboola_failed", detail: String((err && err.message) || err).slice(0, 200) }, 502, origin); }
+    }
     if (url.pathname === "/taboola/dict" && request.method === "GET") {
       const key = request.headers.get("X-Access-Key");
       if (key !== env.ACCESS_KEY) return json({ error: "unauthorized" }, 401, origin);
