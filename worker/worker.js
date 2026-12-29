@@ -2446,7 +2446,8 @@ async function mgidPatchCampaign(conn, id, change) {
 
 // ---- Taboola rules: (1) block_pattern = account-level blocklist by site NAME; (2) site_optimize = per-campaign site rules. ----
 // Mode (KV taboola_engine_mode): "off" | "notify" (default: only logs/warns what it WOULD do) | "on" (acts).
-const TBR_METRICS = ["cost", "clicks", "impressions", "conversions", "cpa", "cpc", "ctr"];
+const TBR_METRICS = ["cost", "clicks", "impressions", "sales", "ic", "conversions", "cpa", "cpc", "ctr"];
+const TBR_MONEY = ["cost", "cpa", "cpc"]; // compared in the account's own currency
 const TBR_OPS = [">", ">=", "<", "<=", "="];
 const TBR_ACTIONS = ["block_site", "notify"];
 
@@ -2496,6 +2497,9 @@ function tbrClean(b, existingId) {
     const act = b.action && b.action.type;
     if (TBR_ACTIONS.indexOf(act) === -1) return { error: "action_invalid" };
     rule.action = { type: act };
+    // money conditions are in ONE currency: accounts in another currency are skipped by this rule
+    rule.currency = /^[A-Z]{3}$/.test(String(b.currency || "")) ? String(b.currency) : null;
+    if (act !== "notify") rule.notify = false;
   }
   return { rule };
 }
@@ -2603,6 +2607,41 @@ function tbrMatches(rule, m) {
   rule.conditions.forEach((c, i) => { if (i === 0 || c.join === "or") groups.push([c]); else groups[groups.length - 1].push(c); });
   return groups.some((g) => g.every((c) => tbrCond(c, m)));
 }
+// ---- sale and checkout (IC) read apart ----
+// "Conversões" (cpa_actions_num) is whatever the pixel rules marked "include in total" add up to (on the real accounts: start_checkout + make_purchase),
+// so a rule about SALES cannot use it. Pixel rules of the account, by kind:
+async function tbrConvRules(env, a) {
+  return getCached(env, `tbr_conv:${a.id}`, 600, async () => {
+    const j = await taboolaFetch(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/universal_pixel/conversion_rule`);
+    const act = ((j && j.results) || []).filter((r) => String(r.status || "").toUpperCase() === "ACTIVE");
+    const pick = (cat) => act.filter((r) => String(r.category || "").toUpperCase() === cat).map((r) => ({ id: String(r.id), name: String(r.display_name || r.event_name || ""), total: r.include_in_total_conversions === true }));
+    return { sale: pick("MAKE_PURCHASE"), ic: pick("START_CHECKOUT") };
+  });
+}
+// Columns of a report asked with include_multi_conversions=true that hold the COUNT of the given pixel rules.
+// The docs give no example of these "custom conversion columns", so this reads tolerantly (column tied to the rule by its number or its name,
+// money/rate columns left out) and answers null when it cannot tell: an unknown number never makes a rule act.
+function tbrDynColumns(rep, rules) {
+  if (!rules || !rules.length) return null;
+  const cols = ((rep && rep.metadata && rep.metadata.dynamic_fields) || []).filter((f) => f && f.id != null);
+  const text = (f) => (String(f.id) + " " + String(f.caption || f.name || "")).toLowerCase();
+  const out = [];
+  for (const r of rules) {
+    const mine = cols.filter((f) => new RegExp("(^|\\D)" + r.id + "(\\D|$)").test(String(f.id)) || (r.name.length > 2 && text(f).includes(r.name.toLowerCase())))
+      .filter((f) => !/cpa|cvr|rate|value|roas|revenue|cost|spent/.test(text(f)) && (!f.data_type || String(f.data_type).toUpperCase() === "NUMERIC"));
+    const whole = mine.filter((f) => !/click|view/.test(text(f)));
+    const use = whole.length ? whole.slice(0, 1) : mine; // only "from clicks" + "from views" columns: add them up
+    if (!use.length) return null;
+    out.push(...use.map((f) => String(f.id)));
+  }
+  return out;
+}
+function tbrDynValue(row, id) {
+  const d = row.dynamic_fields;
+  if (Array.isArray(d)) { const f = d.find((x) => x && String(x.id) === id); if (f) return tbNum(f.value); }
+  else if (d && typeof d === "object" && d[id] != null) return tbNum(d[id]);
+  return row[id] != null ? tbNum(row[id]) : 0;
+}
 function tbrMetrics(r) {
   const x = tbMetrics(r);
   return { cost: x.spent, clicks: x.clicks, impressions: x.impressions, conversions: x.conversions, cpa: x.cpa, cpc: x.cpc, ctr: x.ctr };
@@ -2655,6 +2694,7 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
   const active = rules.filter((r) => r.enabled);
   const blockRules = active.filter((r) => r.type === "block_pattern");
   const optRules = active.filter((r) => r.type === "site_optimize");
+  const notes = new Set(), unread = new Set();
   const inScope = (r, a) => !r.accounts || !r.accounts.length || r.accounts.includes(a.id);
   const done = (k) => !ignoreState && state.done && state.done[k];
   const simmed = (k) => !ignoreState && state.sim && state.sim[k];
@@ -2698,35 +2738,49 @@ async function planTaboolaRules(env, rules, state, ignoreState) {
         for (const h of ready) if (!h.siteId || !blocked.has(h.siteId.toLowerCase())) plan.push(h);
       }
     }
-    const opts = optRules.filter((r) => inScope(r, a));
+    // a rule with money conditions belongs to one currency: it does not touch an account in another one
+    const opts = optRules.filter((r) => inScope(r, a)).filter((r) => !(r.currency && a.currency && r.currency !== a.currency && r.conditions.some((c) => TBR_MONEY.indexOf(c.metric) !== -1)));
     if (opts.length) {
+      const wantsSplit = opts.some((r) => r.conditions.some((c) => c.metric === "sales" || c.metric === "ic"));
+      let conv = null; if (wantsSplit) { try { conv = await tbrConvRules(env, a); } catch { conv = null; } }
       let camps; try { camps = (await taboolaFetch(env, a.conn, `/api/1.0/${encodeURIComponent(a.id)}/campaigns/`)).results || []; } catch { continue; }
       const from = shiftDayKeySP(today, -29);
       for (const c of camps.filter((x) => x.status === "RUNNING")) {
-        let rows; try {
-          const rep = await getCached(env, `tbr_life:${a.id}:${c.id}`, 240, () => taboolaReport(env, a.conn, a.id, "campaign-summary", "campaign_site_day_breakdown", { start_date: from, end_date: today, campaign: String(c.id) }));
+        // said only for an account that is actually running something
+        if (wantsSplit && (!conv || !conv.sale.length)) notes.add(`A conta ${a.name} não tem evento de compra ativo no pixel do Taboola: lá a regra não consegue ler vendas e não age.`);
+        let rows, saleCols = null, icCols = null; try {
+          const rep = await getCached(env, `tbr_life2:${a.id}:${c.id}`, 240, () => taboolaReport(env, a.conn, a.id, "campaign-summary", "campaign_site_day_breakdown", { start_date: from, end_date: today, campaign: String(c.id), include_multi_conversions: "true" }));
+          saleCols = conv ? tbrDynColumns(rep, conv.sale) : null; icCols = conv ? tbrDynColumns(rep, conv.ic) : null;
           const agg = new Map();
           for (const r of (rep && rep.results) || []) {
-            const k = String(r.site || r.site_id); const cur = agg.get(k) || { site: r.site, site_id: r.site_id, site_name: r.site_name, spent: 0, clicks: 0, impressions: 0, cpa_actions_num: 0 };
-            cur.spent += tbNum(r.spent); cur.clicks += tbNum(r.clicks); cur.impressions += tbNum(r.impressions); cur.cpa_actions_num += tbNum(r.cpa_actions_num); agg.set(k, cur);
+            const k = String(r.site || r.site_id); const cur = agg.get(k) || { site: r.site, site_id: r.site_id, site_name: r.site_name, spent: 0, clicks: 0, impressions: 0, cpa_actions_num: 0, sales: 0, ic: 0 };
+            cur.spent += tbNum(r.spent); cur.clicks += tbNum(r.clicks); cur.impressions += tbNum(r.impressions); cur.cpa_actions_num += tbNum(r.cpa_actions_num);
+            if (saleCols) for (const id of saleCols) cur.sales += tbrDynValue(r, id);
+            if (icCols) for (const id of icCols) cur.ic += tbrDynValue(r, id);
+            agg.set(k, cur);
           }
           rows = [...agg.values()];
         } catch { continue; }
         for (const r of rows) {
           evaluated++;
           const m = tbrMetrics(r), id = String(r.site || r.site_id || "");
+          // sale / IC: the per-event column when Taboola sends it; else 0 only when it is certain (the event counts in the total and the total is 0); else unknown
+          const split = (cols, sum, list) => cols ? sum : (conv && list.length && list.every((x) => x.total) && m.conversions === 0 ? 0 : null);
+          m.sales = conv ? split(saleCols, r.sales, conv.sale) : null; m.ic = conv ? split(icCols, r.ic, conv.ic) : null;
+          if (wantsSplit && conv && conv.sale.length && m.sales === null) unread.add(a.name);
           for (const rule of opts) {
             if (!tbrMatches(rule, m)) continue;
             const key = `${rule.id}:${a.id}:${c.id}:${id}`;
             if (done(key)) continue;
-            plan.push({ kind: rule.action.type === "block_site" ? "block_campaign_site" : "notify", rule, account: a.id, accountName: a.name, conn: a.conn, campaignId: String(c.id), campaign: c.name, siteId: id, site: r.site_name || id, metrics: m, key, simulated: !!simmed(key) });
+            plan.push({ kind: rule.action.type === "block_site" ? "block_campaign_site" : "notify", rule, account: a.id, accountName: a.name, currency: a.currency || null, conn: a.conn, campaignId: String(c.id), campaign: c.name, siteId: id, site: r.site_name || id, metrics: m, key, simulated: !!simmed(key) });
             break;
           }
         }
       }
     }
   }
-  return { plan, evaluated, mode: null };
+  for (const n of unread) notes.add(`Na conta ${n} há sites em que o Taboola não mandou venda e IC separados: nesses a regra não age.`);
+  return { plan, evaluated, mode: null, notes: [...notes] };
 }
 
 function shiftDayKeySP(key, delta) {
@@ -2787,7 +2841,7 @@ async function runTaboolaRules(env, opts) {
     log.unshift(entry);
     if (!failed) { if (mode === "on") state.done[p.key] = Date.now(); else state.sim[p.key] = Date.now(); }
     if (p.kind === "block_account") blockedAdd.push({ ruleId: p.rule.id, siteId: p.siteId || p.siteNum || "", siteNum: p.siteNum || "", site: p.site, prefix: p.prefix || "", account: p.accountName, at: Date.now(), simulated: mode !== "on" && !failed, trigger: p.trigger || null, metrics: { clicks: p.metrics.clicks, impressions: p.metrics.impressions, cost: p.metrics.cost }, ...(failed ? { failed: true, error: p.error } : {}) });
-    if (p.kind !== "block_account" && (p.rule.notify !== false || p.kind === "notify" || failed)) lines.push((failed ? "NÃO bloqueou (veja o motivo na regra): " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
+    if (p.kind === "notify") lines.push((failed ? "NÃO bloqueou (veja o motivo na regra): " : mode === "on" ? (p.kind === "notify" ? "Aviso: " : "Bloqueado: ") : "Teria bloqueado: ") + p.site + " · " + p.accountName + (p.campaign ? " · " + p.campaign : "") + " (" + p.rule.name + ", " + (p.trigger ? "por " + p.trigger + ": " : "") + p.metrics.impressions + " impr., " + p.metrics.clicks + " cliques, $" + p.metrics.cost + ")");
   }
   if (blockedAdd.length) {
     const braw = await env.COSTS_KV.get("taboola_blocked");
@@ -5138,7 +5192,10 @@ async function handleRequest(request, env) {
             try {
               const r = await taboolaReport(env, adv.conn, adv.id, "campaign-summary", dim, { start_date: from, end_date: day, ...extra });
               const rows = (r && r.results) || [], withConv = rows.filter((x) => tbNum(x.cpa_actions_num) > 0);
-              out[k] = { rows: rows.length, withConv: withConv.length, keys: Object.keys(rows[0] || {}), metadata: (r && r.metadata) || null, first: (withConv.length ? withConv : rows).slice(0, 2) };
+              const cr = await tbrConvRules(env, adv).catch(() => null), sc = cr ? tbrDynColumns(r, cr.sale) : null, ic = cr ? tbrDynColumns(r, cr.ic) : null;
+              const sum = (cols, f) => rows.reduce((t, x) => t + (cols ? cols.reduce((u, id) => u + tbrDynValue(x, id), 0) : f(x)), 0);
+              out[k] = { rows: rows.length, withConv: withConv.length, keys: Object.keys(rows[0] || {}), metadata: (r && r.metadata) || null, first: (withConv.length ? withConv : rows).slice(0, 2),
+                read: { saleCols: sc, icCols: ic, sales: sc ? sum(sc) : null, ic: ic ? sum(ic) : null, total: sum(null, (x) => tbNum(x.cpa_actions_num)) } };
             } catch (e) { out[k] = { error: String((e && e.message) || e).slice(0, 200) }; }
           }
           return json(out, 200, origin);
@@ -5271,8 +5328,8 @@ async function handleRequest(request, env) {
       if (request.method === "POST" && sub === "preview") {
         try {
           const rules = await tbrLoadRules(env);
-          const { plan, evaluated } = await planTaboolaRules(env, rules, {}, true);
-          return json({ evaluated, mode: await tbrMode(env), wouldDo: plan.map((p) => ({ rule: p.rule.name, action: p.kind, account: p.accountName, campaign: p.campaign || null, site: p.site, metrics: p.metrics })) }, 200, origin);
+          const { plan, evaluated, notes } = await planTaboolaRules(env, rules, {}, true);
+          return json({ evaluated, mode: await tbrMode(env), notes: notes || [], wouldDo: plan.map((p) => ({ rule: p.rule.name, action: p.kind, account: p.accountName, currency: p.currency || null, campaign: p.campaign || null, site: p.site, metrics: p.metrics })) }, 200, origin);
         } catch (e) { return json({ error: "preview_failed", detail: String((e && e.message) || e).slice(0, 200) }, 502, origin); }
       }
       if (request.method === "POST" && !sub) {

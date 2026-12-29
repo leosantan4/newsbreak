@@ -2058,6 +2058,9 @@
   .rule-sheet .assign-sheet-title{font-size:17px; font-weight:600; margin-bottom:16px;}
   .rule-sheet .rule-block{padding:14px 16px;}
   .rule-sheet .rule-cond{grid-template-columns:56px 1.7fr .7fr .9fr auto;}
+  .rule-sheet .rule-cond.rule-cond-w{grid-template-columns:56px 1.45fr 1.3fr .6fr auto;}
+  .tbr-curwarn{margin:10px 0 0;padding:10px 12px;border:1px solid var(--bad);border-radius:var(--radius-sm);background:var(--bad-bg);font-size:12.5px;line-height:1.5;color:var(--ink);}
+  .tbr-curbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
     .tbr-blocked{max-height:56vh;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-sm);margin-bottom:12px;}
     .tbr-blocked-row{padding:10px 12px;border-top:1px solid var(--line);font-size:13.5px;}
     .tbr-blocked-row:first-child{border-top:0;}
@@ -2093,7 +2096,7 @@
   .rule-sheet .rule-foot .rename-cancel{flex:1; width:auto; margin-top:0;}
   .rule-sheet .rule-foot .assign-sheet-close{flex:2; width:auto;}
   .rule-sheet .rej-summary:empty{display:none;}
-  @media (max-width:520px){ .assign-sheet-card.rule-sheet{padding:18px 16px 16px;} .rule-sheet .rule-block{padding:12px;} .rule-sheet .rule-cond{grid-template-columns:48px 1.5fr 62px .8fr auto; gap:6px;} .rule-sheet .rule-cond select, .rule-sheet .rule-cond input{padding:8px 6px;} }
+  @media (max-width:520px){ .assign-sheet-card.rule-sheet{padding:18px 16px 16px;} .rule-sheet .rule-block{padding:12px;} .rule-sheet .rule-cond{grid-template-columns:48px 1.5fr 62px .8fr auto; gap:6px;} .rule-sheet .rule-cond.rule-cond-w{grid-template-columns:44px 1fr 84px 26px; margin-bottom:12px;} .rule-sheet .rule-cond-w > [data-cond=metric]{grid-column:2 / 5;} .rule-sheet .rule-cond-w > [data-cond=op]{grid-column:2 / 3;} .rule-sheet .rule-cond-w > [data-cond=value]{grid-column:3 / 4;} .rule-sheet .rule-cond-w > button{grid-column:4 / 5;} .rule-sheet .rule-cond select, .rule-sheet .rule-cond input{padding:8px 6px;} }
   .tbr-modes{display:flex; gap:6px; flex-wrap:wrap;}
   .tbr-form{border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin:0 0 16px; background:var(--surface-raised);}
   .tbr-form input, .tbr-form select, .tbr-form textarea{padding:7px 10px; font-size:13px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--bg); color:var(--ink); font-family:inherit; min-width:0;}
@@ -4922,6 +4925,9 @@
 
   // ---------- MGID: Regras — duas seções separadas: "Regras condicionais" (por site, como no NB) e "Regras de sites" (bloqueio por nome na conta) ----------
   let mgrData = null, mgrErr = '', mgrPreview = null, mgrBusy = false;
+  // operators in plain words (the bare ">=" was hard to read); the symbol comes first so it still shows when the box is narrow
+  const RULE_OPS = [['>', '> maior que'], ['>=', '≥ maior ou igual a'], ['<', '< menor que'], ['<=', '≤ menor ou igual a'], ['=', '= igual a']];
+  function ruleOpSym(op){ return ({ '>=': '≥', '<=': '≤' })[op] || op; }
   const MGR_METRIC_LABEL = { cost: 'Gasto ($)', clicks: 'Cliques', impressions: 'Impressões', ic: 'Checkouts (IC)', custoIc: 'Custo por IC ($)', conversions: 'Conversões (vendas)', cpa: 'CPA ($)', cpc: 'CPC ($)', ctr: 'CTR (%)' };
   const MGR_MODES = [['off', 'Desligado', 'Não avalia nada.'], ['notify', 'Só avisar', 'Avalia e avisa no celular o que FARIA, sem mexer em nada no MGID.'], ['on', 'Agir', 'Bloqueia de verdade no MGID.']];
   const MGR_IC = {
@@ -4937,7 +4943,7 @@
   function mgrLoad(){ return mgrApi().then(j => { mgrData = j; mgrErr = ''; }).catch(e => { mgrErr = friendlyError(e.message); }).finally(() => { if (view === 'regras') renderSourcePanels(); }); }
   function mgrErrText(code){ return ({ patterns_invalid: 'Informe pelo menos um prefixo (2 a 60 letras).', name_required: 'Dê um nome à regra.', conditions_invalid: 'Adicione pelo menos uma condição.', condition_invalid: 'Confira os valores das condições.', too_many_rules: 'Limite de regras atingido.' })[code] || friendlyError(code); }
   function mgrAccounts(){ const ov = mgGet('overview'); return ov.data ? ov.data.accounts.map(a => ({ id: a.id, name: a.name })) : []; }
-  function mgrCondText(c){ return MGR_METRIC_LABEL[c.metric] + ' ' + c.op + ' ' + c.value; }
+  function mgrCondText(c){ return MGR_METRIC_LABEL[c.metric] + ' ' + ruleOpSym(c.op) + ' ' + c.value; }
   function mgrScopeText(r){ const n = (r.accounts || []).length; return n ? n + (n === 1 ? ' conta' : ' contas') : 'Todas as contas'; }
   function mgrSheet(inner){
     const el = document.createElement('div'); el.className = 'assign-sheet'; el.innerHTML = '<div class="assign-sheet-card rule-sheet" role="dialog" aria-modal="true">' + inner + '</div>';
@@ -4961,7 +4967,7 @@
   // ----- editor: regra condicional -----
   function mgrCondRow(c, first){
     const sel = (attr, opts, cur) => '<select ' + attr + '>' + opts.map(o => '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
-    return '<div class="rule-cond">' + (first ? '<span class="cell-muted" style="font-size:12.5px;">Se</span>' : sel('data-cond="join"', [['and', 'E'], ['or', 'OU']], c.join)) + sel('data-cond="metric"', Object.keys(MGR_METRIC_LABEL).map(k => [k, MGR_METRIC_LABEL[k]]), c.metric) + sel('data-cond="op"', ['>', '>=', '<', '<=', '='].map(x => [x, x]), c.op) + '<input type="number" step="any" data-cond="value" value="' + ccEsc(c.value) + '"><button type="button" data-cond-del title="Tirar">×</button></div>';
+    return '<div class="rule-cond rule-cond-w">' + (first ? '<span class="cell-muted" style="font-size:12.5px;">Se</span>' : sel('data-cond="join"', [['and', 'E'], ['or', 'OU']], c.join)) + sel('data-cond="metric"', Object.keys(MGR_METRIC_LABEL).map(k => [k, MGR_METRIC_LABEL[k]]), c.metric) + sel('data-cond="op"', RULE_OPS, c.op) + '<input type="number" step="any" data-cond="value" value="' + ccEsc(c.value) + '"><button type="button" data-cond-del title="Tirar">×</button></div>';
   }
   function openMgrCondSheet(rule){
     const r = rule || { name: '', accounts: [], conditions: [{ metric: 'cost', op: '>=', value: 50, join: 'and' }, { metric: 'conversions', op: '=', value: 0, join: 'and' }], action: { type: 'block_site' }, notify: true, enabled: true };
@@ -5042,7 +5048,9 @@
 
   // ---------- Taboola: Regras — duas seções separadas: "Regras condicionais" (por site, como no NB) e "Regras de sites" (bloqueio por nome na conta) ----------
   let tbrData = null, tbrErr = '', tbrPreview = null, tbrBusy = false, tbrSection = loadPref('tbrSection', 'cond');
-  const TBR_METRIC_LABEL = { cost: 'Gasto ($)', clicks: 'Cliques', impressions: 'Impressões', conversions: 'Conversões', cpa: 'CPA ($)', cpc: 'CPC ($)', ctr: 'CTR (%)' };
+  const TBR_METRIC_LABEL = { cost: 'Gasto', clicks: 'Cliques', impressions: 'Impressões', sales: 'Vendas (compra)', ic: 'IC (checkout)', conversions: 'Conversões (total)', cpa: 'CPA', cpc: 'CPC', ctr: 'CTR (%)' };
+  const TBR_MONEY = ['cost', 'cpa', 'cpc'];
+  function tbCur(code){ return ({ USD: 'US$', BRL: 'R$', EUR: '€', GBP: '£' })[code] || code || ''; }
   const TBR_IC = {
     play: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l13 8-13 8z"/></svg>',
     eye: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -5055,8 +5063,8 @@
   }
   function tbrLoad(){ return tbrApi().then(j => { tbrData = j; tbrErr = ''; }).catch(e => { tbrErr = friendlyError(e.message); }).finally(() => { if (view === 'regras') renderSourcePanels(); }); }
   function tbrErrText(code){ return ({ patterns_invalid: 'Informe pelo menos um prefixo ou site (mínimo 2 letras).', patterns_too_many: 'São nomes demais numa regra só (máximo 2.000). Divida em duas regras.', name_required: 'Dê um nome à regra.', conditions_invalid: 'Adicione pelo menos uma condição.', condition_invalid: 'Confira os valores das condições.', too_many_rules: 'Limite de regras atingido.' })[code] || friendlyError(code); }
-  function tbrAccounts(){ const ov = tbGet('overview'); return ov.data ? ov.data.accounts.map(a => ({ id: a.id, name: a.name })) : []; }
-  function tbrCondText(c){ return TBR_METRIC_LABEL[c.metric] + ' ' + c.op + ' ' + c.value; }
+  function tbrAccounts(){ const ov = tbGet('overview'); return ov.data ? ov.data.accounts.map(a => ({ id: a.id, name: a.name, currency: a.currency || 'USD' })) : []; }
+  function tbrCondText(c, cur){ const money = TBR_MONEY.indexOf(c.metric) !== -1; return (TBR_METRIC_LABEL[c.metric] || c.metric).replace(/ \(.*\)$/, '') + ' ' + ruleOpSym(c.op) + ' ' + (money && cur ? tbCur(cur) + ' ' : '') + c.value; }
   function tbrPatKey(x){ return String(x || '').trim().toLowerCase().replace(/\s*-\s*/g, '-').replace(/\s+/g, ' '); }
   function tbrParsePatterns(text){
     const seen = new Set(), list = []; let dup = 0, short = 0;
@@ -5082,9 +5090,9 @@
     el.addEventListener('click', e => { if (e.target === el) el.remove(); });
     document.body.appendChild(el); return el;
   }
-  function tbrAccPicker(selected){
+  function tbrAccPicker(selected, withCur){
     const accs = tbrAccounts();
-    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-tbr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-tbr-acc="' + ccEsc(a.id) + '"' + (!(selected || []).length || (selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + '</label>').join('') + '</div></div>';
+    return '<div class="rule-lbl full">Contas<div class="tbr-accs"><label class="rule-notify"><input type="checkbox" data-tbr-allacc' + (!(selected || []).length ? ' checked' : '') + '> Todas as contas</label>' + accs.map(a => '<label class="rule-notify sub"><input type="checkbox" data-tbr-acc="' + ccEsc(a.id) + '"' + (!(selected || []).length || (selected || []).indexOf(a.id) !== -1 ? ' checked' : '') + '> ' + ccEsc(a.name) + (withCur ? ' <span class="cell-muted" style="font-weight:400;">· ' + ccEsc(tbCur(a.currency)) + '</span>' : '') + '</label>').join('') + '</div></div>';
   }
   function tbrReadAccs(root){
     if (root.querySelector('[data-tbr-allacc]').checked) return [];
@@ -5097,32 +5105,65 @@
     each.forEach(c => c.addEventListener('change', () => { all.checked = each.every(x => x.checked); }));
   }
   // ----- editor: regra condicional -----
-  function tbrCondRow(c, first){
+  function tbrCondRow(c, first, sym){
     const sel = (attr, opts, cur) => '<select ' + attr + '>' + opts.map(o => '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
-    return '<div class="rule-cond">' + (first ? '<span class="cell-muted" style="font-size:12.5px;">Se</span>' : sel('data-cond="join"', [['and', 'E'], ['or', 'OU']], c.join)) + sel('data-cond="metric"', Object.keys(TBR_METRIC_LABEL).map(k => [k, TBR_METRIC_LABEL[k]]), c.metric) + sel('data-cond="op"', ['>', '>=', '<', '<=', '='].map(x => [x, x]), c.op) + '<input type="number" step="any" data-cond="value" value="' + ccEsc(c.value) + '"><button type="button" data-cond-del title="Tirar">×</button></div>';
+    return '<div class="rule-cond rule-cond-w">' + (first ? '<span class="cell-muted" style="font-size:12.5px;">Se</span>' : sel('data-cond="join"', [['and', 'E'], ['or', 'OU']], c.join)) + sel('data-cond="metric"', Object.keys(TBR_METRIC_LABEL).map(k => [k, TBR_METRIC_LABEL[k] + (TBR_MONEY.indexOf(k) !== -1 && sym ? ' (' + sym + ')' : '')]), c.metric) + sel('data-cond="op"', RULE_OPS, c.op) + '<input type="number" step="any" data-cond="value" value="' + ccEsc(c.value) + '"><button type="button" data-cond-del title="Tirar">×</button></div>';
   }
   function openTbrCondSheet(rule){
-    const r = rule || { name: '', accounts: [], conditions: [{ metric: 'cost', op: '>=', value: 50, join: 'and' }, { metric: 'conversions', op: '=', value: 0, join: 'and' }], action: { type: 'block_site' }, notify: true, enabled: true };
+    const r = rule || { name: '', accounts: [], conditions: [{ metric: 'cost', op: '>=', value: 50, join: 'and' }, { metric: 'sales', op: '=', value: 0, join: 'and' }], action: { type: 'block_site' }, enabled: true };
     const el = tbrSheet('<div class="assign-sheet-title">' + (rule ? 'Editar regra condicional' : 'Nova regra condicional') + '</div>' +
-      '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: Site gastou $50 sem venda" value="' + ccEsc(r.name) + '"></label></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts) + '</div></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint">Conta os últimos 30 dias do site dentro da campanha. <b>E</b> = as duas ao mesmo tempo · <b>OU</b> = basta uma.</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button></div>' +
-      '<div class="rule-block"><div class="rule-block-title">Então</div><div class="rule-grid"><label>Ação <select data-f="action"><option value="block_site"' + (r.action.type === 'block_site' ? ' selected' : '') + '>Bloquear o site nessa campanha</option><option value="notify"' + (r.action.type === 'notify' ? ' selected' : '') + '>Só avisar (sem fazer nada)</option></select></label></div>' +
-      '<label class="rule-notify"><input type="checkbox" data-f="notify"' + (r.notify !== false ? ' checked' : '') + '> Receber notificação no celular quando a regra agir</label></div>' +
+      '<div class="rej-form"><label>Nome <input type="text" data-f="name" maxlength="120" placeholder="Ex.: Site gastou 50 sem venda" value="' + ccEsc(r.name) + '"></label></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Onde vale</div><div class="rule-grid">' + tbrAccPicker(r.accounts, true) + '</div></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Quando</div><div class="rule-hint">Conta os últimos 30 dias do site dentro da campanha. <b>E</b> = as duas ao mesmo tempo · <b>OU</b> = basta uma.</div><div data-conds></div><button type="button" class="bell-pop-link" data-addcond>+ Adicionar condição</button><div class="tbr-curwarn" data-curwarn hidden></div><div class="rule-hint" data-convinfo style="margin:10px 0 0;"></div></div>' +
+      '<div class="rule-block"><div class="rule-block-title">Então</div><div class="rule-hint" style="margin:0;">Bloqueia o site <b>só nessa campanha</b>. Nas outras campanhas ele continua rodando.</div></div>' +
       '<div class="rej-summary" data-msg></div><div class="rule-foot"><button type="button" class="rename-cancel" data-close>Fechar</button><button type="button" class="assign-sheet-close" data-save>Salvar regra</button></div>');
     tbrWireAccs(el);
+    const accs = tbrAccounts();
     let conds = r.conditions.map(c => ({ ...c }));
-    const box = el.querySelector('[data-conds]');
+    const box = el.querySelector('[data-conds]'), warn = el.querySelector('[data-curwarn]'), info = el.querySelector('[data-convinfo]');
+    const picked = () => { const ids = tbrReadAccs(el); return ids === null ? [] : ids.length ? accs.filter(a => ids.indexOf(a.id) !== -1) : accs; };
+    const curs = () => [...new Set(picked().map(a => a.currency))];
     const readConds = () => [...box.querySelectorAll('.rule-cond')].map((row, i) => ({ metric: row.querySelector('[data-cond=metric]').value, op: row.querySelector('[data-cond=op]').value, value: Number(row.querySelector('[data-cond=value]').value), join: i === 0 ? 'and' : row.querySelector('[data-cond=join]').value }));
-    const drawConds = () => { box.innerHTML = conds.map((c, i) => tbrCondRow(c, i === 0)).join(''); box.querySelectorAll('[data-cond-del]').forEach(b => b.addEventListener('click', () => { if (conds.length > 1) { conds = readConds(); conds.splice([...box.children].indexOf(b.closest('.rule-cond')), 1); drawConds(); } })); };
+    const usesMoney = () => readConds().some(c => TBR_MONEY.indexOf(c.metric) !== -1);
+    // accounts in real and in dollar: a money value means a different thing in each, so a rule with money keeps to one currency
+    const mixed = () => curs().length > 1 && usesMoney();
+    const drawWarn = () => {
+      if (!mixed()) { warn.hidden = true; warn.innerHTML = ''; return; }
+      const v = (readConds().find(c => TBR_MONEY.indexOf(c.metric) !== -1) || {}).value;
+      warn.hidden = false;
+      warn.innerHTML = '<b>As contas marcadas têm moedas diferentes.</b> O valor valeria na moeda de cada conta: ' + curs().map(c => ccEsc(tbCur(c)) + ' ' + ccEsc(v)).join(' numa e ') + ' na outra. Faça uma regra para cada moeda:<div class="tbr-curbtns">' + curs().map(c => '<button type="button" class="select-all-btn" data-onlycur="' + ccEsc(c) + '">Deixar só as contas em ' + ccEsc(tbCur(c)) + '</button>').join('') + '</div>';
+    };
+    // what "Conversões" adds up in the ticked accounts (it depends on how each pixel event is marked), and whether there is a purchase event to read
+    const convCache = {}; let convSeq = 0;
+    const drawInfo = () => {
+      const cs = readConds(), split = cs.some(c => c.metric === 'sales' || c.metric === 'ic'), total = cs.some(c => c.metric === 'conversions' || c.metric === 'cpa');
+      if (!split && !total) { info.innerHTML = ''; return; }
+      const base = '<b>Vendas</b> = compra marcada pelo pixel do Taboola. <b>IC</b> = início de checkout.';
+      const list = picked().slice(0, 8), seq = ++convSeq;
+      info.innerHTML = base;
+      Promise.all(list.map(a => convCache[a.id] ? convCache[a.id] : (convCache[a.id] = fetch(TB_API + 'dict?kind=conversions&account=' + encodeURIComponent(a.id), { cache: 'no-store', headers: { 'X-Access-Key': COSTS_API_KEY } }).then(x => x.json()).then(j => j.items || []).catch(() => null)))).then(res => {
+        if (seq !== convSeq || !document.body.contains(el)) return;
+        const kind = it => it.category === 'MAKE_PURCHASE' ? 'compra' : it.category === 'START_CHECKOUT' ? 'IC' : it.name;
+        const noSale = list.filter((a, i) => res[i] && !res[i].some(it => it.category === 'MAKE_PURCHASE')).map(a => a.name);
+        const sums = [...new Set(res.filter(Boolean).map(items => items.filter(it => it.total).map(kind).sort().join(' + ') || 'nada'))];
+        info.innerHTML = base + (sums.length === 1 ? ' Nas contas marcadas, <b>Conversões</b> soma: <b>' + ccEsc(sums[0]) + '</b>' + (/IC/.test(sums[0]) && /compra/.test(sums[0]) ? ' (ou seja, um IC sem venda já conta como conversão)' : '') + '.' : sums.length > 1 ? ' <b>Conversões</b> soma coisas diferentes em cada conta marcada (' + sums.map(ccEsc).join(' / ') + '): prefira Vendas ou IC.' : '') +
+          (split && noSale.length ? ' <span style="color:var(--bad);">Sem evento de compra no pixel: ' + noSale.map(ccEsc).join(', ') + '. Nessas contas a regra com Vendas não age.</span>' : '');
+      });
+    };
+    const drawConds = () => { const cu = curs(), sym = cu.length === 1 ? tbCur(cu[0]) : ''; box.innerHTML = conds.map((c, i) => tbrCondRow(c, i === 0, sym)).join(''); box.querySelectorAll('[data-cond-del]').forEach(b => b.addEventListener('click', () => { if (conds.length > 1) { conds = readConds(); conds.splice([...box.children].indexOf(b.closest('.rule-cond')), 1); drawConds(); } })); drawWarn(); drawInfo(); };
     drawConds();
+    box.addEventListener('change', e => { if (e.target.matches('[data-cond=metric]')) { drawWarn(); drawInfo(); } });
+    box.addEventListener('input', e => { if (e.target.matches('[data-cond=value]')) drawWarn(); });
+    el.querySelectorAll('[data-tbr-allacc], [data-tbr-acc]').forEach(c => c.addEventListener('change', () => { conds = readConds(); drawConds(); }));
+    warn.addEventListener('click', e => { const b = e.target.closest('[data-onlycur]'); if (!b) return; el.querySelector('[data-tbr-allacc]').checked = false; el.querySelectorAll('[data-tbr-acc]').forEach(c => { const a = accs.find(x => x.id === c.dataset.tbrAcc); c.checked = !!a && a.currency === b.dataset.onlycur; }); conds = readConds(); drawConds(); });
     el.querySelector('[data-addcond]').addEventListener('click', () => { if (conds.length < 8) { conds = readConds(); conds.push({ metric: 'clicks', op: '>=', value: 10, join: 'and' }); drawConds(); } });
     el.querySelector('[data-close]').addEventListener('click', () => el.remove());
     el.querySelector('[data-save]').addEventListener('click', () => {
       const msg = el.querySelector('[data-msg]'); msg.textContent = 'Salvando…';
-      const act = el.querySelector('[data-f=action]').value;
-      const accs = tbrReadAccs(el); if (!accs) { msg.textContent = 'Marque pelo menos uma conta em “Onde vale”.'; return; }
-      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: accs, conditions: readConds(), action: { type: act }, notify: act === 'notify' ? true : el.querySelector('[data-f=notify]').checked };
+      const ids = tbrReadAccs(el); if (!ids) { msg.textContent = 'Marque pelo menos uma conta em “Onde vale”.'; return; }
+      if (mixed()) { msg.textContent = 'As contas marcadas têm moedas diferentes. Escolha uma das moedas no aviso acima.'; return; }
+      const cu = curs();
+      const body = { id: rule ? rule.id : undefined, type: 'site_optimize', name: el.querySelector('[data-f=name]').value, enabled: r.enabled !== false, accounts: ids, conditions: readConds(), action: { type: 'block_site' }, notify: false, currency: cu.length === 1 ? cu[0] : null };
       tbrApi('', 'POST', body).then(() => tbrLoad()).then(() => el.remove()).catch(e => { msg.textContent = tbrErrText(e.message); });
     });
   }
@@ -5218,9 +5259,9 @@
   // ----- telas -----
   function tbrCondHtml(){
     const rules = tbrData.rules.filter(r => r.type === 'site_optimize');
-    const prev = tbrPreview ? '<section class="panel" style="margin:12px 18px 0;"><div class="step-head"><div class="step-head-left"><span class="step-title" style="font-size:14px;">Teste agora (nada é executado)</span></div></div><div class="rules-pad" style="padding:6px 16px 14px;">' + (tbrPreview.wouldDo.filter(w => w.action !== 'block_account').length ? tbrPreview.wouldDo.filter(w => w.action !== 'block_account').map(w => '<div class="rule-line">' + ccEsc(w.site) + ' · ' + ccEsc(w.account) + (w.campaign ? ' · ' + ccEsc(w.campaign) : '') + ' — ' + (w.action === 'block_campaign_site' ? 'bloquear na campanha' : 'avisar') + ' (' + ccEsc(w.rule) + ', ' + w.metrics.clicks + ' cliques, $' + w.metrics.cost + ')</div>').join('') : '<div class="rule-line cell-muted">Agora nenhuma regra condicional faria nada.</div>') + '</div></section>' : '';
+    const prev = tbrPreview ? '<section class="panel" style="margin:12px 18px 0;"><div class="step-head"><div class="step-head-left"><span class="step-title" style="font-size:14px;">Teste agora (nada é executado)</span></div></div><div class="rules-pad" style="padding:6px 16px 14px;">' + (tbrPreview.wouldDo.filter(w => w.action !== 'block_account').length ? tbrPreview.wouldDo.filter(w => w.action !== 'block_account').map(w => '<div class="rule-line">' + ccEsc(w.site) + ' · ' + ccEsc(w.account) + (w.campaign ? ' · ' + ccEsc(w.campaign) : '') + ' — ' + (w.action === 'block_campaign_site' ? 'bloquear na campanha' : 'avisar') + ' (' + ccEsc(w.rule) + ', ' + w.metrics.clicks + ' cliques, ' + ccEsc(tbCur(w.currency) || '$') + ' ' + w.metrics.cost + (w.metrics.sales != null ? ', ' + w.metrics.sales + (w.metrics.sales === 1 ? ' venda' : ' vendas') : '') + (w.metrics.ic != null ? ', ' + w.metrics.ic + ' IC' : '') + ')</div>').join('') : '<div class="rule-line cell-muted">Agora nenhuma regra condicional faria nada.</div>') + (tbrPreview.notes || []).map(n => '<div class="rule-line" style="color:var(--bad);">' + ccEsc(n) + '</div>').join('') + '</div></section>' : '';
     return '<div class="step-head"><div class="step-head-left"><span class="step-title">Regras condicionais</span></div><div class="rules-head-actions"><button type="button" class="select-all-btn" data-tbr-preview' + (tbrBusy ? ' disabled' : '') + '>' + (tbrBusy ? 'Verificando…' : 'Testar agora') + '</button><button type="button" class="select-all-btn" data-tbr-hist>Histórico</button><button type="button" class="rej-edit-btn" data-tbr-new-cond>Nova regra</button></div><span class="step-desc">Cada regra olha o <b>site</b> dentro da campanha (nunca a campanha), a cada minuto, com os números acumulados dos últimos 30 dias. O Taboola atualiza por hora, então os números podem atrasar um pouco.</span></div>' + prev +
-      (rules.length ? rules.map(r => '<div class="rule-row' + (r.enabled ? '' : ' off') + '"><div><div class="rule-name">' + ccEsc(r.name) + '</div><div class="rule-line">' + r.conditions.map((c, i) => (i ? '<span class="rule-join">' + (c.join === 'or' ? 'OU' : 'E') + '</span>' : '') + '<span class="rule-chip">' + ccEsc(tbrCondText(c)) + '</span>').join('') + '<span class="rule-join">→</span><span class="rule-chip ' + (r.action.type === 'notify' ? '' : 'act') + '">' + (r.action.type === 'block_site' ? 'Bloquear o site na campanha' : 'Só avisar') + '</span>' + (r.action.type !== 'notify' && r.notify !== false ? '<span class="rule-chip">avisa no celular</span>' : '') + '</div><div class="rule-line">' + ccEsc(tbrScopeText(r)) + '</div></div><div class="rule-actions"><label class="switch" title="' + (r.enabled ? 'Ligada' : 'Desligada') + '"><input type="checkbox" data-tbr-toggle="' + ccEsc(r.id) + '"' + (r.enabled ? ' checked' : '') + '><span class="switch-track"></span></label><button type="button" data-tbr-rhist="' + ccEsc(r.id) + '">Histórico</button><button type="button" data-tbr-edit="' + ccEsc(r.id) + '">Editar</button><button type="button" class="danger" data-tbr-del="' + ccEsc(r.id) + '">Excluir</button></div></div>').join('') : '<div class="empty-state">Nenhuma regra condicional ainda. Clique em "Nova regra".</div>');
+      (rules.length ? rules.map(r => '<div class="rule-row' + (r.enabled ? '' : ' off') + '"><div><div class="rule-name">' + ccEsc(r.name) + '</div><div class="rule-line">' + r.conditions.map((c, i) => (i ? '<span class="rule-join">' + (c.join === 'or' ? 'OU' : 'E') + '</span>' : '') + '<span class="rule-chip">' + ccEsc(tbrCondText(c, r.currency)) + '</span>').join('') + '<span class="rule-join">→</span><span class="rule-chip ' + (r.action.type === 'notify' ? '' : 'act') + '">' + (r.action.type === 'block_site' ? 'Bloquear o site na campanha' : 'Só avisar') + '</span></div><div class="rule-line">' + ccEsc(tbrScopeText(r)) + '</div></div><div class="rule-actions"><label class="switch" title="' + (r.enabled ? 'Ligada' : 'Desligada') + '"><input type="checkbox" data-tbr-toggle="' + ccEsc(r.id) + '"' + (r.enabled ? ' checked' : '') + '><span class="switch-track"></span></label><button type="button" data-tbr-rhist="' + ccEsc(r.id) + '">Histórico</button><button type="button" data-tbr-edit="' + ccEsc(r.id) + '">Editar</button><button type="button" class="danger" data-tbr-del="' + ccEsc(r.id) + '">Excluir</button></div></div>').join('') : '<div class="empty-state">Nenhuma regra condicional ainda. Clique em "Nova regra".</div>');
   }
   function tbrSitesHtml(){
     const rules = tbrData.rules.filter(r => r.type === 'block_pattern');
